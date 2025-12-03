@@ -1,0 +1,195 @@
+// Super Lawyer System - Database Schema
+// Multi-Tenant SaaS Application
+
+generator erd {
+  provider = "prisma-erd-generator"
+  output   = "../docs/erd.svg"
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================
+// MULTI-TENANT TABLES
+// ============================================
+
+model Company {
+  id             Int          @id @default(autoincrement())
+  name           String
+  subscriptionId Int          @unique
+  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  users          User[]
+  clients        Client[]
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@map("companies")
+}
+
+model Subscription {
+  id               Int      @id @default(autoincrement())
+  moduleMarketing  Boolean  @default(false)
+  modulePOT        Boolean  @default(false)
+  moduleLitigation Boolean  @default(false)
+  moduleAccounts   Boolean  @default(false)
+  moduleHR         Boolean  @default(false)
+  moduleCOTAT      Boolean  @default(false)
+  maxUsers         Int      @default(5)
+  maxFiles         Int      @default(1000)
+  isActive         Boolean  @default(true)
+  company          Company?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("subscriptions")
+}
+
+model User {
+  id         Int      @id @default(autoincrement())
+  email      String   @unique
+  password   String // bcrypt hashed
+  name       String
+  role       String // Admin, Manager, User
+  department String // Marketing, POT/POC, Litigation, CO TAT, Accounts, HR
+  companyId  Int
+  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([email])
+  @@map("users")
+}
+
+// ============================================
+// CORE BUSINESS TABLES
+// ============================================
+
+model Client {
+  id        Int      @id @default(autoincrement())
+  name      String
+  nric      String?
+  phone     String?
+  address   String?  @db.Text
+  companyId Int
+  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  files     File[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([companyId])
+  @@index([name])
+  @@map("clients")
+}
+
+model Property {
+  id              Int       @id @default(autoincrement())
+  propertyAddress String?   @db.Text
+  propertyType    String?
+  developerName   String?
+  unitNo          String?
+  purchasePrice   Decimal?  @db.Decimal(15, 2)
+  loanAmount      Decimal?  @db.Decimal(15, 2)
+  projectName     String?
+  title           String?
+  files           File[]
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  @@map("properties")
+}
+
+model Financial {
+  id               Int      @id @default(autoincrement())
+  totalQuotation   Decimal? @db.Decimal(15, 2)
+  legalFees        Decimal? @db.Decimal(15, 2)
+  subsidiaryFees   Decimal? @db.Decimal(15, 2)
+  disbursement     Decimal? @db.Decimal(15, 2)
+  sst              Decimal? @db.Decimal(15, 2)
+  stampDuty        Decimal? @db.Decimal(15, 2)
+  paidToDate       Decimal? @db.Decimal(15, 2)
+  balanceUnpaid    Decimal? @db.Decimal(15, 2)
+  statusPayment    String?
+  remarks          String?  @db.Text
+  file             File?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@map("financials")
+}
+
+model File {
+  id                  Int         @id @default(autoincrement())
+  refNumber           String      @unique
+  pic                 String? // Person in charge
+  fileType            String // SPA, LOAN, POT, POC, Litigation, Developer
+  dof                 DateTime? // Date of file
+  handoverDate        DateTime?
+  fileStatus          String?
+  fileFrom            String? // Lead source
+  internalIntroducer  String?
+  typeOfCase          String?
+  pairingFile         String?
+  year                Int?
+  sourceSheet         String? // For import tracking
+  department          String? // Marketing, POT, CO TAT, etc
+
+  // Relationships
+  clientId            Int
+  client              Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+
+  propertyId          Int?
+  property            Property?   @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+
+  financialId         Int?        @unique
+  financial           Financial?  @relation(fields: [financialId], references: [id], onDelete: SetNull)
+
+  fileStages          FileStage[]
+
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  @@index([clientId])
+  @@index([refNumber])
+  @@index([fileType])
+  @@index([fileStatus])
+  @@map("files")
+}
+
+model StageMaster {
+  id               Int         @id @default(autoincrement())
+  stageCode        String      @unique
+  stageName        String
+  stageDescription String?     @db.Text
+  category         String // SE, OFS, LOD, POT, TAT, Litigation
+  sequenceOrder    Int
+  fileStages       FileStage[]
+  createdAt        DateTime    @default(now())
+  updatedAt        DateTime    @updatedAt
+
+  @@index([category])
+  @@map("stage_masters")
+}
+
+model FileStage {
+  id        Int          @id @default(autoincrement())
+  fileId    Int
+  file      File         @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  stageId   Int
+  stage     StageMaster  @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  date      DateTime?
+  remarks   String?      @db.Text
+  status    String? // Pending, Completed, Overdue
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([fileId])
+  @@index([stageId])
+  @@map("file_stages")
+}

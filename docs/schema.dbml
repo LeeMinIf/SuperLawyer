@@ -1,0 +1,148 @@
+// Super Lawyer System - Database Schema (DBML)
+// Paste this into https://dbdiagram.io/d
+
+Table companies {
+  id int [pk, increment]
+  name varchar
+  subscriptionId int [unique, ref: > subscriptions.id]
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table subscriptions {
+  id int [pk, increment]
+  moduleMarketing boolean
+  modulePOT boolean
+  moduleLitigation boolean
+  moduleAccounts boolean
+  moduleHR boolean
+  moduleCOTAT boolean
+  maxUsers int
+  maxFiles int
+  isActive boolean
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table users {
+  id int [pk, increment]
+  email varchar [unique]
+  password varchar
+  name varchar
+  role varchar
+  department varchar
+  companyId int [ref: > companies.id]
+  createdAt timestamp
+  updatedAt timestamp
+
+  indexes {
+    companyId
+    email
+  }
+}
+
+Table clients {
+  id int [pk, increment]
+  name varchar
+  nric varchar
+  phone varchar
+  address text
+  companyId int [ref: > companies.id]
+  createdAt timestamp
+  updatedAt timestamp
+
+  indexes {
+    companyId
+    name
+  }
+}
+
+Table properties {
+  id int [pk, increment]
+  propertyAddress text
+  propertyType varchar
+  developerName varchar
+  unitNo varchar
+  purchasePrice decimal
+  loanAmount decimal
+  projectName varchar
+  title varchar
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table financials {
+  id int [pk, increment]
+  totalQuotation decimal
+  legalFees decimal
+  subsidiaryFees decimal
+  disbursement decimal
+  sst decimal
+  stampDuty decimal
+  paidToDate decimal
+  balanceUnpaid decimal
+  statusPayment varchar
+  remarks text
+  createdAt timestamp
+  updatedAt timestamp
+}
+
+Table files {
+  id int [pk, increment]
+  refNumber varchar [unique]
+  pic varchar
+  fileType varchar
+  dof timestamp
+  handoverDate timestamp
+  fileStatus varchar
+  fileFrom varchar
+  internalIntroducer varchar
+  typeOfCase varchar
+  pairingFile varchar
+  year int
+  sourceSheet varchar
+  department varchar
+  clientId int [ref: > clients.id]
+  propertyId int [ref: > properties.id]
+  financialId int [unique, ref: - financials.id]
+  createdAt timestamp
+  updatedAt timestamp
+
+  indexes {
+    clientId
+    refNumber
+    fileType
+    fileStatus
+  }
+}
+
+Table stage_masters {
+  id int [pk, increment]
+  stageCode varchar [unique]
+  stageName varchar
+  stageDescription text
+  category varchar
+  sequenceOrder int
+  createdAt timestamp
+  updatedAt timestamp
+
+  indexes {
+    category
+  }
+}
+
+Table file_stages {
+  id int [pk, increment]
+  fileId int [ref: > files.id]
+  stageId int [ref: > stage_masters.id]
+  date timestamp
+  remarks text
+  status varchar
+  createdAt timestamp
+  updatedAt timestamp
+
+  indexes {
+    fileId
+    stageId
+  }
+}
