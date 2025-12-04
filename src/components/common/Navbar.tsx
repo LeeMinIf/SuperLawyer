@@ -1,11 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { Menu, X, LogOut, User } from 'lucide-react';
-import { useState } from 'react';
+import { LogOut, User, Menu } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
-import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,21 +13,12 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
-export default function Navbar() {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const pathname = usePathname();
+interface NavbarProps {
+  onMenuClick: () => void;
+}
+
+export default function Navbar({ onMenuClick }: NavbarProps) {
   const { data: session } = useSession();
-
-  const navItems = [
-    { href: '/dashboard', label: 'Dashboard' },
-    { href: '/files', label: 'Files' },
-    { href: '/clients', label: 'Clients' },
-    { href: '/property', label: 'Property' },
-    { href: '/financial', label: 'Financial' },
-    { href: '/stages', label: 'Stages' },
-  ];
-
-  const isActive = (path: string) => pathname === path;
 
   const handleLogout = async () => {
     await signOut({ callbackUrl: '/login' });
@@ -42,106 +30,59 @@ export default function Navbar() {
   };
 
   return (
-    <nav className="bg-blue-600 text-white shadow-lg" suppressHydrationWarning>
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between h-16">
-          <div className="flex items-center">
+    <nav className="bg-black text-white border-b border-gray-800 sticky top-0 z-50" suppressHydrationWarning>
+      <div className="px-4 sm:px-6 lg:px-8">
+        <div className="flex justify-between items-center h-16">
+          {/* Left side - Hamburger + Logo */}
+          <div className="flex items-center gap-4">
+            <button
+              onClick={onMenuClick}
+              className="p-2 rounded-lg hover:bg-gray-800 transition-colors"
+              aria-label="Toggle menu"
+            >
+              <Menu size={24} />
+            </button>
             <Link href="/dashboard" className="text-xl font-bold" suppressHydrationWarning>
               Super Lawyer System
             </Link>
           </div>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-4">
-            {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                suppressHydrationWarning
-                className={`px-3 py-2 rounded-md text-sm font-medium transition-colors ${
-                  isActive(item.href)
-                    ? 'bg-blue-700'
-                    : 'hover:bg-blue-500'
-                }`}
-              >
-                {item.label}
-              </Link>
-            ))}
-
-            {/* User Menu */}
+          {/* Right side - User Menu */}
+          <div className="flex items-center">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <Button variant="ghost" className="relative h-10 w-10 rounded-full">
+                <button className="relative h-10 w-10 rounded-full hover:ring-2 hover:ring-gray-700 transition-all">
                   <Avatar className="h-10 w-10">
-                    <AvatarFallback className="bg-blue-500 text-white">
+                    <AvatarFallback className="bg-white text-black font-semibold">
                       {getUserInitials()}
                     </AvatarFallback>
                   </Avatar>
-                </Button>
+                </button>
               </DropdownMenuTrigger>
-              <DropdownMenuContent className="w-56" align="end" forceMount>
+              <DropdownMenuContent className="w-56 bg-white text-gray-900 border border-gray-200" align="end" forceMount>
                 <DropdownMenuLabel className="font-normal">
                   <div className="flex flex-col space-y-1">
-                    <p className="text-sm font-medium leading-none">{session?.user?.name}</p>
-                    <p className="text-xs leading-none text-muted-foreground">
-                      {session?.user?.email}
+                    <p className="text-sm font-medium leading-none">{session?.user?.name || 'User'}</p>
+                    <p className="text-xs leading-none text-gray-500">
+                      {session?.user?.email || 'user@example.com'}
                     </p>
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>
+                <DropdownMenuItem className="cursor-pointer hover:bg-gray-100">
                   <User className="mr-2 h-4 w-4" />
                   <span>Profile</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout}>
+                <DropdownMenuItem onClick={handleLogout} className="cursor-pointer hover:bg-gray-100 text-red-600">
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-
-          {/* Mobile menu button */}
-          <div className="md:hidden flex items-center">
-            <button
-              onClick={() => setIsMenuOpen(!isMenuOpen)}
-              className="p-2 rounded-md hover:bg-blue-500"
-            >
-              {isMenuOpen ? <X size={24} /> : <Menu size={24} />}
-            </button>
-          </div>
         </div>
       </div>
-
-      {/* Mobile Navigation */}
-      {isMenuOpen && (
-        <div className="md:hidden">
-          <div className="px-2 pt-2 pb-3 space-y-1">
-            {navItems.map((item) => (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`block px-3 py-2 rounded-md text-base font-medium ${
-                  isActive(item.href)
-                    ? 'bg-blue-700'
-                    : 'hover:bg-blue-500'
-                }`}
-                onClick={() => setIsMenuOpen(false)}
-              >
-                {item.label}
-              </Link>
-            ))}
-            <button
-              onClick={handleLogout}
-              className="w-full text-left block px-3 py-2 rounded-md text-base font-medium hover:bg-blue-500"
-            >
-              <LogOut className="inline mr-2 h-4 w-4" />
-              Log out
-            </button>
-          </div>
-        </div>
-      )}
     </nav>
   );
 }

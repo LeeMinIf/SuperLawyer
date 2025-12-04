@@ -177,6 +177,7 @@ Comprehensive documentation is available in the [docs/](docs/) folder:
 - [08-Seed-Data.md](docs/08-Seed-Data.md) - Database seeding
 - [09-Deployment.md](docs/09-Deployment.md) - Deployment guide
 - [10-Environment-Setup.md](docs/10-Environment-Setup.md) - Environment variables
+- [14-Folder-Structure-By-Role.md](docs/14-Folder-Structure-By-Role.md) - RBAC folder structure
 - [11-Multi-Tenancy-SaaS.md](docs/11-Multi-Tenancy-SaaS.md) - SaaS architecture
 - [12-GitHub-Workflow.md](docs/12-GitHub-Workflow.md) - Git workflow
 - [13-AWS-Deployment.md](docs/13-AWS-Deployment.md) - AWS infrastructure

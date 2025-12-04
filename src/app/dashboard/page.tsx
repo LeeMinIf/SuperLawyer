@@ -1,8 +1,89 @@
 import { auth } from "@/lib/auth"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { prisma } from "@/lib/prisma"
+import {
+  FolderOpen,
+  Users,
+  DollarSign,
+  TrendingUp,
+  FileText,
+  Clock,
+  CheckCircle2,
+  AlertCircle
+} from "lucide-react"
+import Link from "next/link"
 
 export default async function DashboardPage() {
   const session = await auth()
+  const companyId = parseInt(session?.user?.companyId as string)
+
+  // Fetch real data from database
+  const [
+    totalFiles,
+    totalClients,
+    activeFiles,
+    completedFiles,
+    totalRevenue,
+    outstandingPayments,
+    recentFiles,
+    filesByType
+  ] = await Promise.all([
+    // Total files count
+    prisma.file.count({
+      where: { client: { companyId } }
+    }),
+
+    // Total clients count
+    prisma.client.count({
+      where: { companyId }
+    }),
+
+    // Active files (not completed or cancelled)
+    prisma.file.count({
+      where: {
+        client: { companyId },
+        fileStatus: { notIn: ['Completed', 'Cancelled'] }
+      }
+    }),
+
+    // Completed files
+    prisma.file.count({
+      where: {
+        client: { companyId },
+        fileStatus: 'Completed'
+      }
+    }),
+
+    // Total revenue (sum of paid amounts)
+    prisma.financial.aggregate({
+      _sum: { paidToDate: true },
+      where: { file: { client: { companyId } } }
+    }),
+
+    // Outstanding payments (sum of balance unpaid)
+    prisma.financial.aggregate({
+      _sum: { balanceUnpaid: true },
+      where: { file: { client: { companyId } } }
+    }),
+
+    // Recent files (last 5)
+    prisma.file.findMany({
+      where: { client: { companyId } },
+      include: { client: true },
+      orderBy: { createdAt: 'desc' },
+      take: 5
+    }),
+
+    // Files grouped by type
+    prisma.file.groupBy({
+      by: ['fileType'],
+      where: { client: { companyId } },
+      _count: { id: true }
+    })
+  ])
+
+  const revenue = totalRevenue._sum.paidToDate || 0
+  const outstanding = outstandingPayments._sum.balanceUnpaid || 0
 
   return (
     <div className="space-y-6">
@@ -11,48 +92,161 @@ export default async function DashboardPage() {
         <p className="text-gray-500">Welcome back, {session?.user?.name}</p>
       </div>
 
+      {/* Stats Cards */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Files</CardTitle>
+            <FolderOpen className="h-4 w-4 text-gray-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">1,234</div>
-            <p className="text-xs text-muted-foreground">+12.5% from last month</p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Active Cases</CardTitle>
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">456</div>
-            <p className="text-xs text-muted-foreground">+5.2% from last month</p>
+            <div className="text-2xl font-bold">{totalFiles}</div>
+            <p className="text-xs text-gray-500">{activeFiles} active cases</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Clients</CardTitle>
+            <Users className="h-4 w-4 text-gray-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">789</div>
-            <p className="text-xs text-muted-foreground">+8.1% from last month</p>
+            <div className="text-2xl font-bold">{totalClients}</div>
+            <p className="text-xs text-gray-500">Registered clients</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Revenue (RM)</CardTitle>
+            <DollarSign className="h-4 w-4 text-gray-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">2.5M</div>
-            <p className="text-xs text-muted-foreground">+15.3% from last month</p>
+            <div className="text-2xl font-bold">{revenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <p className="text-xs text-gray-500">Total collected</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Outstanding (RM)</CardTitle>
+            <TrendingUp className="h-4 w-4 text-gray-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{outstanding.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <p className="text-xs text-gray-500">Pending payment</p>
           </CardContent>
         </Card>
       </div>
 
+      {/* File Status Overview */}
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Active Files</CardTitle>
+            <Clock className="h-4 w-4 text-orange-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{activeFiles}</div>
+            <p className="text-xs text-gray-500">In progress</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Completed Files</CardTitle>
+            <CheckCircle2 className="h-4 w-4 text-green-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{completedFiles}</div>
+            <p className="text-xs text-gray-500">Successfully closed</p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Completion Rate</CardTitle>
+            <TrendingUp className="h-4 w-4 text-blue-500" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">
+              {totalFiles > 0 ? ((completedFiles / totalFiles) * 100).toFixed(1) : 0}%
+            </div>
+            <p className="text-xs text-gray-500">Overall performance</p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Files by Type & Recent Files */}
+      <div className="grid gap-4 md:grid-cols-2">
+        {/* Files by Type */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Files by Type</CardTitle>
+            <CardDescription>Distribution of file categories</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {filesByType.length > 0 ? (
+              <div className="space-y-3">
+                {filesByType.map((type) => (
+                  <div key={type.fileType} className="flex items-center justify-between">
+                    <div className="flex items-center space-x-2">
+                      <FileText className="h-4 w-4 text-gray-500" />
+                      <span className="text-sm font-medium">{type.fileType}</span>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                      <div className="text-sm text-gray-500">
+                        {((type._count.id / totalFiles) * 100).toFixed(1)}%
+                      </div>
+                      <div className="text-sm font-bold">{type._count.id}</div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500">No files available</p>
+            )}
+          </CardContent>
+        </Card>
+
+        {/* Recent Files */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Recent Files</CardTitle>
+            <CardDescription>Latest 5 files created</CardDescription>
+          </CardHeader>
+          <CardContent>
+            {recentFiles.length > 0 ? (
+              <div className="space-y-3">
+                {recentFiles.map((file) => (
+                  <Link
+                    key={file.id}
+                    href={`/dashboard/files/${file.id}`}
+                    className="block p-2 rounded-lg hover:bg-gray-50 transition-colors"
+                    suppressHydrationWarning
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex-1 min-w-0">
+                        <p className="text-sm font-medium truncate">{file.refNumber}</p>
+                        <p className="text-xs text-gray-500 truncate">{file.client.name}</p>
+                      </div>
+                      <div className="flex items-center space-x-2">
+                        <span className="text-xs bg-gray-100 px-2 py-1 rounded">
+                          {file.fileType}
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-gray-500">No recent files</p>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* User Information */}
       <Card>
         <CardHeader>
           <CardTitle>User Information</CardTitle>

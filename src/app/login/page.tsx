@@ -102,7 +102,7 @@ export default function LoginPage() {
           <div className="mt-4 text-center text-sm text-gray-500">
             <p>Demo Credentials:</p>
             <p className="font-mono text-xs">admin@superlawyer.com</p>
-            <p className="font-mono text-xs">Password: SuperLawyer@2024!</p>
+            <p className="font-mono text-xs">Password: SuperLawyer@2025!</p>
           </div>
         </CardContent>
       </Card>

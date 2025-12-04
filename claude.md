@@ -13,6 +13,37 @@ Claude should use this file as its **primary knowledge base** when helping with 
 ---
 
 # ===================================================================
+# 0. IMPLEMENTATION PROGRESS TRACKER
+# ===================================================================
+
+**IMPORTANT**: Before starting any task, Claude should:
+1. Check `IMPLEMENTATION-PROGRESS.md` to see what's already completed
+2. Update the progress file after completing tasks
+3. Reference completed features to avoid duplication
+
+**Current Status**: See [IMPLEMENTATION-PROGRESS.md](IMPLEMENTATION-PROGRESS.md)
+- Phase 1-3: ✅ Complete (Setup, Database, Authentication)
+- Phase 4: 🔄 In Progress (API Routes - 30%)
+- Phase 5: 🔄 In Progress (Frontend - 40%)
+- Phase 6-8: ⏳ Pending (Excel Import, Testing, Deployment)
+
+**Already Implemented**:
+- ✅ Database schema with Prisma (9 tables)
+- ✅ NextAuth.js authentication
+- ✅ Basic UI components (shadcn/ui)
+- ✅ Dashboard layout with Sidebar/Navbar
+- ✅ Login page
+- ✅ Prisma Client connected to database
+
+**Next Priorities**:
+1. Build core API routes (Files, Clients, Properties, Financials)
+2. Implement RBAC middleware
+3. Create file management UI
+4. Build department-specific dashboards
+
+---
+
+# ===================================================================
 # 1. PROJECT OVERVIEW (FOR CLAUDE)
 # ===================================================================
 
@@ -512,6 +543,8 @@ Reusable UI components
 ===================================================================
 8. CODING & NAMING CONVENTIONS
 ===================================================================
+
+## 8.1 Naming Conventions
 Variables
 scss
 
@@ -527,6 +560,254 @@ bash
 /api/files
 /api/clients
 /api/stages
+
+## 8.2 DRY Principle & Code Reusability (CRITICAL)
+
+### ✅ **Golden Rule**: REUSE existing components, functions, and patterns
+Claude MUST follow these principles to keep code clean and maintainable:
+
+#### 1. Component Reusability
+- **ALWAYS check** if a similar component already exists before creating new ones
+- **REUSE** existing UI components from:
+  - `src/components/ui/` (shadcn/ui components)
+  - `src/components/common/` (shared components)
+  - `src/components/forms/` (form components)
+  - `src/components/tables/` (table components)
+
+**Example - BAD** ❌:
+```tsx
+// Creating duplicate button components
+<button className="px-4 py-2 bg-blue-500">Save</button>
+<button className="px-4 py-2 bg-blue-500">Submit</button>
+```
+
+**Example - GOOD** ✅:
+```tsx
+// Reusing the Button component
+import { Button } from "@/components/ui/button"
+<Button>Save</Button>
+<Button>Submit</Button>
+```
+
+#### 2. API Pattern Reusability
+- **CREATE** reusable API utility functions in `src/lib/api-utils.ts`
+- **STANDARDIZE** API response formats
+- **REUSE** error handling patterns
+- **SHARE** authentication middleware
+
+**Pattern to follow**:
+```typescript
+// src/lib/api-utils.ts - Create once, use everywhere
+export function successResponse(data: any, message?: string) {
+  return NextResponse.json({ success: true, data, message })
+}
+
+export function errorResponse(error: string, status = 400) {
+  return NextResponse.json({ success: false, error }, { status })
+}
+
+export async function requireAuth(req: Request) {
+  const session = await getServerSession(authOptions)
+  if (!session) throw new Error("Unauthorized")
+  return session
+}
+```
+
+#### 3. Database Query Patterns
+- **CREATE** reusable Prisma query helpers in `src/lib/db-helpers.ts`
+- **SHARE** common filters (company isolation, department filtering)
+- **REUSE** pagination logic
+
+**Pattern to follow**:
+```typescript
+// src/lib/db-helpers.ts
+export function withCompanyFilter(companyId: number) {
+  return { where: { companyId } }
+}
+
+export function withPagination(page: number, limit: number) {
+  return {
+    skip: (page - 1) * limit,
+    take: limit,
+  }
+}
+```
+
+#### 4. Form Pattern Reusability
+- **REUSE** form validation schemas (Zod)
+- **STANDARDIZE** form submission handlers
+- **SHARE** form field components
+
+**Pattern to follow**:
+```typescript
+// src/lib/validations.ts - Share validation schemas
+export const clientSchema = z.object({
+  name: z.string().min(1, "Name required"),
+  nric: z.string().optional(),
+  phone: z.string().optional(),
+})
+
+// Reuse in multiple places
+import { clientSchema } from "@/lib/validations"
+```
+
+#### 5. Consistent File Structure
+Every API route should follow this pattern:
+```typescript
+// Standard API route structure (REUSE THIS PATTERN)
+import { NextRequest, NextResponse } from "next/server"
+import { getServerSession } from "next-auth"
+import { authOptions } from "@/lib/auth"
+import { prisma } from "@/lib/prisma"
+import { successResponse, errorResponse } from "@/lib/api-utils"
+
+export async function GET(req: NextRequest) {
+  try {
+    const session = await requireAuth(req)
+    const data = await prisma.model.findMany(
+      withCompanyFilter(session.user.companyId)
+    )
+    return successResponse(data)
+  } catch (error) {
+    return errorResponse(error.message)
+  }
+}
+```
+
+#### 6. Component Organization Rules
+```
+src/components/
+├── ui/              # Reusable shadcn/ui components (Button, Card, Input, etc.)
+├── common/          # Shared layout components (Navbar, Sidebar, PageHeader)
+├── forms/           # Reusable form components (FileForm, ClientForm, etc.)
+├── tables/          # Reusable table components (FileTable, ClientTable, etc.)
+└── dashboard/       # Dashboard-specific widgets (StatsCard, Chart, etc.)
+```
+
+**Rule**: Before creating a component, check if it exists in these folders!
+
+#### 6.1 Folder Structure by Role/Department (CRITICAL FOR RBAC)
+**See docs/14-Folder-Structure-By-Role.md for complete details**
+
+The dashboard is organized using Next.js route groups `(folder)` to separate features by department:
+
+```
+src/app/dashboard/
+├── (admin)/         # 🔴 Admin-only features
+├── (marketing)/     # 🟢 Marketing module (moduleMarketing flag)
+├── (pot-poc)/       # 🟣 POT/POC module (modulePOT flag)
+├── (litigation)/    # 🔴 Litigation module (moduleLitigation flag)
+├── (accounts)/      # 💰 Accounts module (moduleAccounts flag)
+├── (hr)/            # 👥 HR module (moduleHR flag)
+├── (co-tat)/        # ⏱️ CO TAT module (moduleCOTAT flag)
+└── (shared)/        # 📁 Shared features (all departments)
+```
+
+**Benefits:**
+- Easy to enable/disable features via subscription flags
+- Clear separation of concerns by department
+- Self-documenting code structure
+- Easy to apply route-specific middleware
+
+**RBAC Utilities:**
+Use `src/lib/rbac.ts` helper functions:
+```typescript
+import { canAccessModule, isAdmin, getAllowedFileTypes } from "@/lib/rbac"
+
+// Check module access
+if (!canAccessModule(session, "marketing")) {
+  return redirect("/dashboard/unauthorized")
+}
+
+// Check admin
+if (!isAdmin(session)) {
+  return <div>Admin only</div>
+}
+
+// Get allowed file types
+const allowedTypes = getAllowedFileTypes(session)
+```
+
+#### 7. Utility Functions
+- **CREATE ONCE** in `src/lib/utils.ts`
+- **REUSE EVERYWHERE**
+
+Common utilities to create:
+```typescript
+// src/lib/utils.ts
+export function formatDate(date: Date) { ... }
+export function formatCurrency(amount: number) { ... }
+export function formatRefNumber(type: string, year: number) { ... }
+export function getDepartmentColor(dept: string) { ... }
+```
+
+#### 8. Type Definitions
+- **DEFINE ONCE** in `src/types/`
+- **IMPORT** everywhere
+- **NEVER** duplicate type definitions
+
+```typescript
+// src/types/file.ts
+export type FileType = 'SPA' | 'LOAN' | 'POT' | 'POC' | 'Litigation' | 'Developer'
+export type FileStatus = 'Active' | 'Completed' | 'Cancelled'
+
+// Use everywhere
+import type { FileType, FileStatus } from "@/types/file"
+```
+
+### ✅ Code Review Checklist (Claude must follow)
+Before writing ANY code, Claude should ask:
+1. ☑️ Does a similar component/function already exist?
+2. ☑️ Can I reuse an existing pattern?
+3. ☑️ Should this be extracted into a reusable utility?
+4. ☑️ Is this code easy for the team to understand?
+5. ☑️ Am I following the project's established patterns?
+
+### ✅ Team Readability Standards
+All code must be:
+- **Self-documenting**: Clear variable/function names
+- **Commented**: Complex logic must have comments
+- **Consistent**: Follow existing patterns
+- **Modular**: Break down into small, reusable pieces
+- **Typed**: Use TypeScript types everywhere
+
+**Example - GOOD Code** ✅:
+```typescript
+// Clear, reusable, and well-documented
+import { Button } from "@/components/ui/button"
+import { successResponse, errorResponse } from "@/lib/api-utils"
+import { withCompanyFilter } from "@/lib/db-helpers"
+import type { FileType } from "@/types/file"
+
+// Fetch files for the current user's company
+export async function GET(req: NextRequest) {
+  try {
+    const session = await requireAuth(req)
+
+    // Get files with company isolation
+    const files = await prisma.file.findMany({
+      ...withCompanyFilter(session.user.companyId),
+      include: {
+        client: true,
+        property: true,
+        financial: true,
+      },
+    })
+
+    return successResponse(files, "Files fetched successfully")
+  } catch (error) {
+    return errorResponse(error.message)
+  }
+}
+```
+
+### 🎯 Summary: Code Reusability Principles
+1. ✅ **Always reuse** existing components
+2. ✅ **Create shared utilities** for common logic
+3. ✅ **Standardize patterns** across the codebase
+4. ✅ **Use TypeScript types** for consistency
+5. ✅ **Keep it DRY** - Don't Repeat Yourself
+6. ✅ **Make it readable** for the entire team
 
 ===================================================================
 9. ROLE-BASED ACCESS CONTROL (RBAC)

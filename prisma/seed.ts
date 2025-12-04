@@ -44,7 +44,7 @@ async function main() {
   // 3. Create Users (one for each department)
   console.log('👥 Creating test users...')
   // Using a secure password that won't trigger data breach warnings
-  const hashedPassword = await bcrypt.hash('SuperLawyer@2024!', 10)
+  const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
 
   const users = [
     {
@@ -109,7 +109,7 @@ async function main() {
     })
   }
 
-  console.log(`✅ Created ${users.length} users (password: SuperLawyer@2024!)`)
+  console.log(`✅ Created ${users.length} users (password: SuperLawyer@2025!)`)
 
   // 4. Create Stage Masters
   console.log('📋 Creating stage definitions...')
@@ -268,19 +268,19 @@ async function main() {
   // 8. Create Sample Files
   console.log('📁 Creating sample files...')
   const file1 = await prisma.file.upsert({
-    where: { refNumber: 'SPA-2024-001' },
+    where: { refNumber: 'SPA-2025-001' },
     update: {},
     create: {
-      refNumber: 'SPA-2024-001',
+      refNumber: 'SPA-2025-001',
       pic: 'Marketing Manager',
       fileType: 'SPA',
-      dof: new Date('2024-01-15'),
-      handoverDate: new Date('2024-02-01'),
+      dof: new Date('2025-01-15'),
+      handoverDate: new Date('2025-02-01'),
       fileStatus: 'In Progress',
       fileFrom: 'Walk-in',
       internalIntroducer: 'Ahmad',
       typeOfCase: 'Property Purchase',
-      year: 2024,
+      year: 2025,
       department: 'POT/POC',
       clientId: createdClients[0].id,
       propertyId: property1.id,
@@ -289,19 +289,19 @@ async function main() {
   })
 
   const file2 = await prisma.file.upsert({
-    where: { refNumber: 'LOAN-2024-002' },
+    where: { refNumber: 'LOAN-2025-002' },
     update: {},
     create: {
-      refNumber: 'LOAN-2024-002',
+      refNumber: 'LOAN-2025-002',
       pic: 'POT Officer',
       fileType: 'LOAN',
-      dof: new Date('2024-01-20'),
-      handoverDate: new Date('2024-02-15'),
+      dof: new Date('2025-01-20'),
+      handoverDate: new Date('2025-02-15'),
       fileStatus: 'Completed',
       fileFrom: 'Bank Referral',
       internalIntroducer: 'Siti',
       typeOfCase: 'Loan Agreement',
-      year: 2024,
+      year: 2025,
       department: 'POT/POC',
       clientId: createdClients[1].id,
       propertyId: property2.id,
@@ -310,35 +310,35 @@ async function main() {
   })
 
   const file3 = await prisma.file.upsert({
-    where: { refNumber: 'LIT-2024-003' },
+    where: { refNumber: 'LIT-2025-003' },
     update: {},
     create: {
-      refNumber: 'LIT-2024-003',
+      refNumber: 'LIT-2025-003',
       pic: 'Litigation Officer',
       fileType: 'Litigation',
-      dof: new Date('2024-02-01'),
+      dof: new Date('2025-02-01'),
       fileStatus: 'Active',
       fileFrom: 'Client Direct',
       typeOfCase: 'Civil Dispute',
-      year: 2024,
+      year: 2025,
       department: 'Litigation',
       clientId: createdClients[2].id,
     },
   })
 
   const file4 = await prisma.file.upsert({
-    where: { refNumber: 'POT-2024-004' },
+    where: { refNumber: 'POT-2025-004' },
     update: {},
     create: {
-      refNumber: 'POT-2024-004',
+      refNumber: 'POT-2025-004',
       pic: 'POT Officer',
       fileType: 'POT',
-      dof: new Date('2024-02-10'),
+      dof: new Date('2025-02-10'),
       fileStatus: 'Pending',
       fileFrom: 'Introducer',
       internalIntroducer: 'Lee',
       typeOfCase: 'Title Transfer',
-      year: 2024,
+      year: 2025,
       department: 'POT/POC',
       clientId: createdClients[3].id,
     },
@@ -351,19 +351,19 @@ async function main() {
   await prisma.fileStage.createMany({
     data: [
       // File 1 stages
-      { fileId: file1.id, stageId: 10, date: new Date('2024-01-15'), status: 'Completed', remarks: 'Booking confirmed' },
-      { fileId: file1.id, stageId: 11, date: new Date('2024-01-20'), status: 'Completed', remarks: 'Scheduled for next week' },
-      { fileId: file1.id, stageId: 12, date: new Date('2024-01-25'), status: 'In Progress', remarks: 'Awaiting client' },
+      { fileId: file1.id, stageId: 10, date: new Date('2025-01-15'), status: 'Completed', remarks: 'Booking confirmed' },
+      { fileId: file1.id, stageId: 11, date: new Date('2025-01-20'), status: 'Completed', remarks: 'Scheduled for next week' },
+      { fileId: file1.id, stageId: 12, date: new Date('2025-01-25'), status: 'In Progress', remarks: 'Awaiting client' },
 
       // File 2 stages
-      { fileId: file2.id, stageId: 15, date: new Date('2024-01-20'), status: 'Completed', remarks: 'File opened' },
-      { fileId: file2.id, stageId: 16, date: new Date('2024-01-25'), status: 'Completed', remarks: 'All documents received' },
-      { fileId: file2.id, stageId: 19, date: new Date('2024-02-15'), status: 'Completed', remarks: 'File successfully closed' },
+      { fileId: file2.id, stageId: 15, date: new Date('2025-01-20'), status: 'Completed', remarks: 'File opened' },
+      { fileId: file2.id, stageId: 16, date: new Date('2025-01-25'), status: 'Completed', remarks: 'All documents received' },
+      { fileId: file2.id, stageId: 19, date: new Date('2025-02-15'), status: 'Completed', remarks: 'File successfully closed' },
 
       // File 3 stages (Litigation)
-      { fileId: file3.id, stageId: 20, date: new Date('2024-02-01'), status: 'Completed', remarks: 'Case filed in court' },
-      { fileId: file3.id, stageId: 21, date: new Date('2024-02-10'), status: 'Completed', remarks: 'Documents submitted' },
-      { fileId: file3.id, stageId: 22, date: new Date('2024-03-01'), status: 'Pending', remarks: 'Hearing date set' },
+      { fileId: file3.id, stageId: 20, date: new Date('2025-02-01'), status: 'Completed', remarks: 'Case filed in court' },
+      { fileId: file3.id, stageId: 21, date: new Date('2025-02-10'), status: 'Completed', remarks: 'Documents submitted' },
+      { fileId: file3.id, stageId: 22, date: new Date('2025-03-01'), status: 'Pending', remarks: 'Hearing date set' },
     ],
   })
 
@@ -372,11 +372,11 @@ async function main() {
   console.log('\n🎉 Database seeding completed successfully!')
   console.log('\n📝 Test Credentials:')
   console.log('━'.repeat(50))
-  console.log('Email: admin@superlawyer.com | Password: SuperLawyer@2024!')
-  console.log('Email: marketing@superlawyer.com | Password: SuperLawyer@2024!')
-  console.log('Email: accounts@superlawyer.com | Password: SuperLawyer@2024!')
-  console.log('Email: pot@superlawyer.com | Password: SuperLawyer@2024!')
-  console.log('Email: litigation@superlawyer.com | Password: SuperLawyer@2024!')
+  console.log('Email: admin@superlawyer.com | Password: SuperLawyer@2025!')
+  console.log('Email: marketing@superlawyer.com | Password: SuperLawyer@2025!')
+  console.log('Email: accounts@superlawyer.com | Password: SuperLawyer@2025!')
+  console.log('Email: pot@superlawyer.com | Password: SuperLawyer@2025!')
+  console.log('Email: litigation@superlawyer.com | Password: SuperLawyer@2025!')
   console.log('━'.repeat(50))
 }
 
