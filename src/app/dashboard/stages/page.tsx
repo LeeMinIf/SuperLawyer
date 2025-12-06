@@ -1,0 +1,417 @@
+"use client"
+
+/**
+ * Stage Management Page
+ * Admin/Manager interface to create and customize workflow stages
+ * Each company can define their own stages for different file types
+ */
+
+import { useState, useEffect } from "react"
+import { useSession } from "next-auth/react"
+import { useRouter } from "next/navigation"
+import { Plus, Filter } from "lucide-react"
+import { StageTable } from "@/components/stages/StageTable"
+import { Button } from "@/components/ui/button"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import { Input } from "@/components/ui/input"
+import { Label } from "@/components/ui/label"
+import { Textarea } from "@/components/ui/textarea"
+import { Skeleton } from "@/components/ui/skeleton"
+
+interface Stage {
+  id: number
+  stageCode: string
+  stageName: string
+  stageDescription?: string | null
+  category: string
+  fileType?: string | null
+  sequenceOrder: number
+}
+
+export default function StagesPage() {
+  const { data: session, status } = useSession()
+  const router = useRouter()
+
+  const [stages, setStages] = useState<Stage[]>([])
+  const [loading, setLoading] = useState(true)
+  const [fileTypeFilter, setFileTypeFilter] = useState<string>("all")
+
+  // Dialog state
+  const [dialogOpen, setDialogOpen] = useState(false)
+  const [editingStage, setEditingStage] = useState<Stage | null>(null)
+  const [formData, setFormData] = useState({
+    stageCode: "",
+    stageName: "",
+    stageDescription: "",
+    category: "",
+    fileType: "",
+    sequenceOrder: 1,
+  })
+  const [saving, setSaving] = useState(false)
+
+  // Redirect if not authenticated
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      router.push("/login")
+    }
+  }, [status, router])
+
+  // Fetch stages
+  useEffect(() => {
+    if (status === "authenticated") {
+      fetchStages()
+    }
+  }, [status, fileTypeFilter])
+
+  async function fetchStages() {
+    try {
+      setLoading(true)
+
+      const params = new URLSearchParams()
+      if (fileTypeFilter !== "all") {
+        params.append("fileType", fileTypeFilter)
+      }
+
+      const response = await fetch(`/api/stages?${params.toString()}`)
+      const data = await response.json()
+
+      if (data.success) {
+        setStages(data.data)
+      } else {
+        console.error("Failed to fetch stages:", data.error)
+      }
+    } catch (error) {
+      console.error("Error fetching stages:", error)
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  function handleCreate() {
+    setEditingStage(null)
+    setFormData({
+      stageCode: "",
+      stageName: "",
+      stageDescription: "",
+      category: "",
+      fileType: "",
+      sequenceOrder: stages.length + 1,
+    })
+    setDialogOpen(true)
+  }
+
+  function handleEdit(stage: Stage) {
+    setEditingStage(stage)
+    setFormData({
+      stageCode: stage.stageCode,
+      stageName: stage.stageName,
+      stageDescription: stage.stageDescription || "",
+      category: stage.category,
+      fileType: stage.fileType || "",
+      sequenceOrder: stage.sequenceOrder,
+    })
+    setDialogOpen(true)
+  }
+
+  async function handleSave() {
+    try {
+      setSaving(true)
+
+      const url = editingStage ? `/api/stages/${editingStage.id}` : "/api/stages"
+      const method = editingStage ? "PUT" : "POST"
+
+      const response = await fetch(url, {
+        method,
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...formData,
+          fileType: formData.fileType || null,
+          stageDescription: formData.stageDescription || null,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        setDialogOpen(false)
+        fetchStages()
+      } else {
+        alert(data.error || "Failed to save stage")
+      }
+    } catch (error) {
+      console.error("Error saving stage:", error)
+      alert("An error occurred while saving the stage")
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  async function handleDelete(id: number) {
+    if (!confirm("Are you sure you want to delete this stage? This action cannot be undone.")) {
+      return
+    }
+
+    try {
+      const response = await fetch(`/api/stages/${id}`, {
+        method: "DELETE",
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        fetchStages()
+      } else {
+        alert(data.error || "Failed to delete stage")
+      }
+    } catch (error) {
+      console.error("Error deleting stage:", error)
+      alert("An error occurred while deleting the stage")
+    }
+  }
+
+  // Check permissions
+  const canManageStages = session?.user?.role && ["Admin", "Manager"].includes(session.user.role)
+  const isAdmin = session?.user?.role === "Admin"
+
+  if (status === "loading" || loading) {
+    return (
+      <div className="container mx-auto py-6 space-y-6">
+        <div className="flex items-center justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-9 w-48" />
+            <Skeleton className="h-5 w-96" />
+          </div>
+          <Skeleton className="h-10 w-32" />
+        </div>
+
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-24" />
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-10 w-48" />
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardContent className="pt-6">
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  if (!session) {
+    return null
+  }
+
+  if (!canManageStages) {
+    return (
+      <div className="container mx-auto py-6">
+        <Card>
+          <CardContent className="pt-6">
+            <p className="text-center text-muted-foreground">
+              You don't have permission to manage stages. Only admins and managers can access this page.
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+    )
+  }
+
+  return (
+    <div className="container mx-auto py-6 space-y-6">
+      {/* Header */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Stage Management</h1>
+          <p className="text-muted-foreground">
+            Customize workflow stages for your file types
+          </p>
+        </div>
+        <Button onClick={handleCreate}>
+          <Plus className="mr-2 h-4 w-4" />
+          New Stage
+        </Button>
+      </div>
+
+      {/* Filters */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-lg flex items-center">
+            <Filter className="mr-2 h-5 w-5" />
+            Filter by File Type
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <Select value={fileTypeFilter} onValueChange={setFileTypeFilter}>
+            <SelectTrigger className="w-[200px]">
+              <SelectValue placeholder="All File Types" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All File Types</SelectItem>
+              <SelectItem value="SPA">SPA</SelectItem>
+              <SelectItem value="LOAN">LOAN</SelectItem>
+              <SelectItem value="POT">POT</SelectItem>
+              <SelectItem value="POC">POC</SelectItem>
+              <SelectItem value="Litigation">Litigation</SelectItem>
+              <SelectItem value="Developer">Developer</SelectItem>
+            </SelectContent>
+          </Select>
+        </CardContent>
+      </Card>
+
+      {/* Stages Table */}
+      <Card>
+        <CardContent className="pt-6">
+          <StageTable
+            stages={stages}
+            onEdit={handleEdit}
+            onDelete={handleDelete}
+            isAdmin={isAdmin}
+          />
+        </CardContent>
+      </Card>
+
+      {/* Create/Edit Dialog */}
+      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
+        <DialogContent className="sm:max-w-[500px]">
+          <DialogHeader>
+            <DialogTitle>{editingStage ? "Edit Stage" : "Create New Stage"}</DialogTitle>
+            <DialogDescription>
+              {editingStage
+                ? "Update the stage details below."
+                : "Define a new workflow stage for your files."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4 py-4">
+            {/* Stage Code */}
+            <div className="grid gap-2">
+              <Label htmlFor="stageCode">
+                Stage Code <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="stageCode"
+                placeholder="e.g., SPA01, LOAN02"
+                value={formData.stageCode}
+                onChange={(e) => setFormData({ ...formData, stageCode: e.target.value.toUpperCase() })}
+                disabled={!!editingStage}
+              />
+              <p className="text-xs text-muted-foreground">
+                Unique identifier (cannot be changed after creation)
+              </p>
+            </div>
+
+            {/* Stage Name */}
+            <div className="grid gap-2">
+              <Label htmlFor="stageName">
+                Stage Name <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="stageName"
+                placeholder="e.g., SPA Draft Prepared"
+                value={formData.stageName}
+                onChange={(e) => setFormData({ ...formData, stageName: e.target.value })}
+              />
+            </div>
+
+            {/* File Type */}
+            <div className="grid gap-2">
+              <Label htmlFor="fileType">File Type</Label>
+              <Select
+                value={formData.fileType}
+                onValueChange={(value) => setFormData({ ...formData, fileType: value })}
+              >
+                <SelectTrigger id="fileType">
+                  <SelectValue placeholder="All file types" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="">All file types</SelectItem>
+                  <SelectItem value="SPA">SPA</SelectItem>
+                  <SelectItem value="LOAN">LOAN</SelectItem>
+                  <SelectItem value="POT">POT</SelectItem>
+                  <SelectItem value="POC">POC</SelectItem>
+                  <SelectItem value="Litigation">Litigation</SelectItem>
+                  <SelectItem value="Developer">Developer</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Category */}
+            <div className="grid gap-2">
+              <Label htmlFor="category">
+                Category <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="category"
+                placeholder="e.g., SPA, LOAN, POT"
+                value={formData.category}
+                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
+              />
+            </div>
+
+            {/* Sequence Order */}
+            <div className="grid gap-2">
+              <Label htmlFor="sequenceOrder">
+                Sequence Order <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="sequenceOrder"
+                type="number"
+                min="1"
+                value={formData.sequenceOrder}
+                onChange={(e) =>
+                  setFormData({ ...formData, sequenceOrder: parseInt(e.target.value) || 1 })
+                }
+              />
+              <p className="text-xs text-muted-foreground">Order in which stages appear</p>
+            </div>
+
+            {/* Description */}
+            <div className="grid gap-2">
+              <Label htmlFor="stageDescription">Description</Label>
+              <Textarea
+                id="stageDescription"
+                placeholder="Optional description of this stage"
+                value={formData.stageDescription}
+                onChange={(e) => setFormData({ ...formData, stageDescription: e.target.value })}
+                rows={3}
+              />
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDialogOpen(false)} disabled={saving}>
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={saving}>
+              {saving ? "Saving..." : editingStage ? "Update Stage" : "Create Stage"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}

@@ -3,11 +3,13 @@
 import { useState } from "react"
 import { signIn } from "next-auth/react"
 import { useRouter } from "next/navigation"
-import { Eye, EyeOff } from "lucide-react"
+import Link from "next/link"
+import { Eye, EyeOff, Home } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { ThemeToggle } from "@/components/theme-toggle"
 
 export default function LoginPage() {
   const router = useRouter()
@@ -43,11 +45,25 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-gray-50 px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+      {/* Home Button - Top Left */}
+      <div className="fixed top-4 left-4 z-50">
+        <Link href="/">
+          <Button variant="outline" size="icon">
+            <Home className="h-4 w-4" />
+          </Button>
+        </Link>
+      </div>
+
+      {/* Theme Toggle - Top Right */}
+      <div className="fixed top-4 right-4 z-50">
+        <ThemeToggle />
+      </div>
+
       <Card className="w-full max-w-md">
         <CardHeader className="space-y-1">
-          <CardTitle className="text-2xl font-bold">Super Lawyer System</CardTitle>
-          <CardDescription>Enter your credentials to access the system</CardDescription>
+          <CardTitle className="text-2xl font-bold">RBX Super Lawyer System</CardTitle>
+          <CardDescription>Multi-Tenant Law Firm Management Platform</CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleSubmit} className="space-y-4">
@@ -95,11 +111,19 @@ export default function LoginPage() {
                 {error}
               </div>
             )}
-            <Button type="submit" className="w-full" disabled={loading}>
+            <Button
+              type="submit"
+              className="w-full transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: 'hsl(var(--foreground))',
+                color: 'hsl(var(--background))'
+              }}
+              disabled={loading}
+            >
               {loading ? "Signing in..." : "Sign In"}
             </Button>
           </form>
-          <div className="mt-4 text-center text-sm text-gray-500">
+          <div className="mt-4 text-center text-sm text-muted-foreground">
             <p>Demo Credentials:</p>
             <p className="font-mono text-xs">admin@superlawyer.com</p>
             <p className="font-mono text-xs">Password: SuperLawyer@2025!</p>

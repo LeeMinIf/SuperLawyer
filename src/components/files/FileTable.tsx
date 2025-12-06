@@ -35,6 +35,14 @@ interface FileData {
   client: {
     name: string
   }
+  fileStages?: Array<{
+    stage: {
+      stageName: string
+      stageCode: string
+    }
+    status?: string
+    date?: Date | string
+  }>
 }
 
 interface FileTableProps {
@@ -79,6 +87,34 @@ function formatDate(date?: Date | string) {
   })
 }
 
+// Helper function to get current stage from file
+function getCurrentStage(file: FileData): string {
+  // If file has stages, get the most recent one
+  if (file.fileStages && file.fileStages.length > 0) {
+    const latestStage = file.fileStages[0] // Already ordered by createdAt DESC
+    return latestStage.stage.stageName
+  }
+
+  // Fallback to fileStatus if no stages
+  return file.fileStatus || "Active"
+}
+
+// Helper function to get stage status color
+function getStageStatusColor(file: FileData): string {
+  if (file.fileStages && file.fileStages.length > 0) {
+    const latestStage = file.fileStages[0]
+    const status = latestStage.status
+
+    if (status === "Completed") return "bg-green-500"
+    if (status === "Overdue") return "bg-red-500"
+    if (status === "Pending") return "bg-yellow-500"
+    return "bg-blue-500" // Default for "In Progress"
+  }
+
+  // Fallback to fileStatus color
+  return getStatusBadgeColor(file.fileStatus)
+}
+
 export function FileTable({ files, onDelete }: FileTableProps) {
   if (files.length === 0) {
     return (
@@ -102,7 +138,7 @@ export function FileTable({ files, onDelete }: FileTableProps) {
             <TableHead>Type</TableHead>
             <TableHead>PIC</TableHead>
             <TableHead>Date Opened</TableHead>
-            <TableHead>Status</TableHead>
+            <TableHead>Current Stage</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -129,9 +165,9 @@ export function FileTable({ files, onDelete }: FileTableProps) {
               <TableCell>{formatDate(file.dof)}</TableCell>
               <TableCell>
                 <Badge
-                  className={`${getStatusBadgeColor(file.fileStatus)} text-white`}
+                  className={`${getStageStatusColor(file)} text-white text-xs`}
                 >
-                  {file.fileStatus || "Active"}
+                  {getCurrentStage(file)}
                 </Badge>
               </TableCell>
               <TableCell className="text-right">

@@ -29,6 +29,22 @@ Welcome to the Super Lawyer System documentation. This folder contains all the t
 - [11-Multi-Tenancy-SaaS.md](11-Multi-Tenancy-SaaS.md) - Multi-tenant architecture with feature flags
 - [12-GitHub-Workflow.md](12-GitHub-Workflow.md) - Team collaboration and Git workflow
 
+### Code Quality & Best Practices
+- [14-Folder-Structure-By-Role.md](14-Folder-Structure-By-Role.md) - RBAC folder organization
+- [15-Loading-Skeletons.md](15-Loading-Skeletons.md) - Loading states and UX patterns
+- [16-Logging-System.md](16-Logging-System.md) - Smart logging with auto-cleanup
+- [CODE-REUSABILITY-GUIDE.md](CODE-REUSABILITY-GUIDE.md) - DRY principles and code reuse
+- [RBAC-QUICK-REFERENCE.md](RBAC-QUICK-REFERENCE.md) - Quick RBAC reference guide
+- [stage.md](stage.md) - Stage definitions and workflow
+
+### Project Progress & Fixes
+- [progress/](progress/) - Implementation progress, summaries, and fix logs
+  - [IMPLEMENTATION-PROGRESS.md](progress/IMPLEMENTATION-PROGRESS.md) - Overall project progress
+  - [STAGE-TRACKING-FIX.md](progress/STAGE-TRACKING-FIX.md) - Stage tracking system fixes
+  - [PUBLIC-TRACKER-SUMMARY.md](progress/PUBLIC-TRACKER-SUMMARY.md) - Public tracker feature
+  - [COMPLETION-SUMMARY.md](progress/COMPLETION-SUMMARY.md) - Completed features
+  - And more...
+
 ## 🚀 Quick Start
 
 1. Read [01-Tech-Stack.md](01-Tech-Stack.md) to understand the technology choices

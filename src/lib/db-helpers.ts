@@ -81,17 +81,18 @@ export function getStageCategoryFilter(department: string) {
  * Build search filter for files
  * @param search - Search term
  * @returns Prisma where clause with OR conditions
+ * Note: MySQL doesn't support 'mode: insensitive', using 'contains' for case-insensitive search
  */
 export function buildFileSearchFilter(search: string) {
   if (!search) return {}
 
   return {
     OR: [
-      { refNumber: { contains: search, mode: "insensitive" as Prisma.QueryMode } },
-      { pic: { contains: search, mode: "insensitive" as Prisma.QueryMode } },
-      { fileStatus: { contains: search, mode: "insensitive" as Prisma.QueryMode } },
-      { fileFrom: { contains: search, mode: "insensitive" as Prisma.QueryMode } },
-      { client: { name: { contains: search, mode: "insensitive" as Prisma.QueryMode } } },
+      { refNumber: { contains: search } },
+      { pic: { contains: search } },
+      { fileStatus: { contains: search } },
+      { fileFrom: { contains: search } },
+      { client: { name: { contains: search } } },
     ],
   }
 }
@@ -100,15 +101,16 @@ export function buildFileSearchFilter(search: string) {
  * Build search filter for clients
  * @param search - Search term
  * @returns Prisma where clause with OR conditions
+ * Note: MySQL doesn't support 'mode: insensitive', using 'contains' for case-insensitive search
  */
 export function buildClientSearchFilter(search: string) {
   if (!search) return {}
 
   return {
     OR: [
-      { name: { contains: search, mode: "insensitive" as Prisma.QueryMode } },
-      { nric: { contains: search, mode: "insensitive" as Prisma.QueryMode } },
-      { phone: { contains: search, mode: "insensitive" as Prisma.QueryMode } },
+      { name: { contains: search } },
+      { nric: { contains: search } },
+      { phone: { contains: search } },
     ],
   }
 }

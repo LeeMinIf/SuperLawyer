@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { X } from 'lucide-react';
 import { useSession } from 'next-auth/react';
+import { useState, useEffect } from 'react';
 import {
   LayoutDashboard,
   FolderOpen,
@@ -15,6 +16,7 @@ import {
   Calculator,
   Megaphone,
   Settings,
+  Search,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
@@ -22,20 +24,48 @@ interface SidebarItem {
   href: string;
   label: string;
   icon: React.ReactNode;
+  badge?: number;
 }
 
 interface SidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  isCollapsed: boolean;
 }
 
-export default function Sidebar({ isOpen, onClose }: SidebarProps) {
+interface SidebarStats {
+  files: number;
+  clients: number;
+  stages: number;
+}
+
+export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
+  const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0 });
+
+  // Fetch sidebar stats
+  useEffect(() => {
+    if (session?.user) {
+      fetchStats();
+    }
+  }, [session]);
+
+  async function fetchStats() {
+    try {
+      const response = await fetch('/api/stats/sidebar');
+      const data = await response.json();
+      if (data.success) {
+        setStats(data.data);
+      }
+    } catch (error) {
+      console.error('Error fetching sidebar stats:', error);
+    }
+  }
 
   // Only close sidebar on mobile when clicking a link
   const handleLinkClick = () => {
-    if (typeof window !== 'undefined' && window.innerWidth < 1024) { // lg breakpoint
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
       onClose();
     }
   };
@@ -47,11 +77,11 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
   const menuItems: SidebarItem[] = [
     { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { href: '/dashboard/files', label: 'Files', icon: <FolderOpen size={20} /> },
-    { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} /> },
+    { href: '/dashboard/files', label: 'Files', icon: <FolderOpen size={20} />, badge: stats.files },
+    { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} />, badge: stats.clients },
     { href: '/dashboard/property', label: 'Property', icon: <Building2 size={20} /> },
     { href: '/dashboard/financial', label: 'Financial', icon: <DollarSign size={20} /> },
-    { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} /> },
+    { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
   ];
 
   const departmentItems: SidebarItem[] = [
@@ -67,45 +97,62 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
       {/* Sidebar */}
       <aside
         className={`
-          fixed lg:relative top-0 left-0 z-50
-          min-h-screen bg-black text-white
+          fixed top-0 left-0 z-50
+          h-screen bg-[#1a1a1a] text-white
           lg:border-r lg:border-gray-800
           transition-all duration-300 ease-in-out overflow-hidden
-          ${isOpen ? 'w-full lg:w-64' : 'w-0'}
+          ${isOpen ? (isCollapsed ? 'w-20' : 'w-full lg:w-64') : 'w-0'}
         `}
         suppressHydrationWarning
       >
-        <div className="flex flex-col h-full">
-          {/* Mobile Profile Header */}
-          <div className="lg:hidden p-6 border-b border-gray-800">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center space-x-3">
-                <Avatar className="h-12 w-12">
-                  <AvatarFallback className="bg-blue-500 text-white font-semibold text-lg">
-                    {getUserInitials()}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <p className="text-sm font-medium">Hello,</p>
-                  <p className="text-xs text-gray-400">{session?.user?.name || 'User'}</p>
+        <div className="flex flex-col h-screen">
+          {/* Header - Logo & Close - Same height as navbar (h-16) */}
+          <div className="h-16 px-4 border-b border-gray-800 flex items-center">
+            <div className="flex items-center justify-between w-full">
+              {/* Logo */}
+              <div className={`flex items-center space-x-3 transition-opacity ${isCollapsed ? 'opacity-0 w-0' : 'opacity-100'}`}>
+                <div className="w-8 h-8 bg-blue-500 rounded-lg flex items-center justify-center flex-shrink-0">
+                  <span className="text-white font-bold text-xl">SL</span>
                 </div>
+                <span className="text-lg font-bold whitespace-nowrap">Super Lawyer</span>
               </div>
-              <button
-                onClick={onClose}
-                className="p-2 rounded-lg hover:bg-gray-800 transition-colors"
-              >
-                <X size={20} />
-              </button>
+
+              {/* Close Button - visible on all devices when not collapsed */}
+              {!isCollapsed && (
+                <button
+                  onClick={onClose}
+                  className="p-2 rounded-lg hover:bg-gray-800 transition-colors"
+                  aria-label="Close sidebar"
+                >
+                  <X size={18} />
+                </button>
+              )}
             </div>
           </div>
 
+          {/* Search - Fixed at top */}
+          <div className="p-3 border-b border-gray-800">
+            <button className={`w-full flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all text-gray-400 hover:bg-gray-800 hover:text-white ${isCollapsed ? 'justify-center' : ''}`}>
+              <Search size={20} />
+              {!isCollapsed && (
+                <>
+                  <span className="flex-1 text-left">Search</span>
+                  <kbd className="px-2 py-0.5 text-xs bg-gray-800 rounded">⌘F</kbd>
+                </>
+              )}
+            </button>
+          </div>
+
           {/* Scrollable Content */}
-          <div className="flex-1 overflow-y-auto p-4">
+          <div className="flex-1 overflow-y-auto p-3 sidebar-scroll">
+
             {/* Main Menu */}
-            <div className="mb-8">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3 px-3">
-                Main Menu
-              </h2>
+            <div className="mb-6">
+              {!isCollapsed && (
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3 px-3">
+                  Main Menu
+                </h2>
+              )}
               <nav className="space-y-1">
                 {menuItems.map((item) => (
                   <Link
@@ -113,24 +160,52 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                     key={item.href}
                     href={item.href}
                     onClick={handleLinkClick}
-                    className={`flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
                       isActive(item.href)
-                        ? 'bg-white text-black font-medium'
-                        : 'text-gray-300 hover:bg-gray-900 hover:text-white'
-                    }`}
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
                   >
-                    {item.icon}
-                    <span>{item.label}</span>
+                    <span className={isActive(item.href) ? 'text-blue-500' : ''}>
+                      {item.icon}
+                    </span>
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1">{item.label}</span>
+                        {item.badge && (
+                          <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                            {item.badge}
+                          </span>
+                        )}
+                      </>
+                    )}
+
+                    {/* Tooltip for collapsed mode */}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        {item.label}
+                        {item.badge && (
+                          <span className="ml-2 px-2 py-0.5 text-xs bg-gray-700 rounded-full">
+                            {item.badge}
+                          </span>
+                        )}
+                      </div>
+                    )}
                   </Link>
                 ))}
               </nav>
             </div>
 
             {/* Departments */}
-            <div className="mb-8">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-3 px-3">
-                Departments
-              </h2>
+            <div className="mb-6">
+              {!isCollapsed && (
+                <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3 px-3">
+                  Departments
+                </h2>
+              )}
+              {isCollapsed && (
+                <div className="h-px bg-gray-800 my-3"></div>
+              )}
               <nav className="space-y-1">
                 {departmentItems.map((item) => (
                   <Link
@@ -138,14 +213,23 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
                     key={item.href}
                     href={item.href}
                     onClick={handleLinkClick}
-                    className={`flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
                       isActive(item.href)
-                        ? 'bg-white text-black font-medium'
-                        : 'text-gray-300 hover:bg-gray-900 hover:text-white'
-                    }`}
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
                   >
-                    {item.icon}
-                    <span>{item.label}</span>
+                    <span className={isActive(item.href) ? 'text-blue-500' : ''}>
+                      {item.icon}
+                    </span>
+                    {!isCollapsed && <span className="flex-1">{item.label}</span>}
+
+                    {/* Tooltip for collapsed mode */}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        {item.label}
+                      </div>
+                    )}
                   </Link>
                 ))}
               </nav>
@@ -153,21 +237,61 @@ export default function Sidebar({ isOpen, onClose }: SidebarProps) {
 
             {/* Settings */}
             <div>
+              {!isCollapsed && isCollapsed && (
+                <div className="h-px bg-gray-800 my-3"></div>
+              )}
               <Link
                 suppressHydrationWarning
                 href="/dashboard/settings"
                 onClick={handleLinkClick}
-                className={`flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
                   isActive('/dashboard/settings')
-                    ? 'bg-white text-black font-medium'
-                    : 'text-gray-300 hover:bg-gray-900 hover:text-white'
-                }`}
+                    ? 'bg-gray-800 text-white font-medium'
+                    : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                } ${isCollapsed ? 'justify-center' : ''}`}
               >
-                <Settings size={20} />
-                <span>Settings</span>
+                <span className={isActive('/dashboard/settings') ? 'text-purple-500' : ''}>
+                  <Settings size={20} />
+                </span>
+                {!isCollapsed && <span className="flex-1">Settings</span>}
+
+                {/* Tooltip for collapsed mode */}
+                {isCollapsed && (
+                  <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                    Settings
+                  </div>
+                )}
               </Link>
             </div>
           </div>
+
+          {/* User Profile at Bottom */}
+          {!isCollapsed && (
+            <div className="p-4 border-t border-gray-800">
+              <div className="flex items-center space-x-3">
+                <Avatar className="h-10 w-10">
+                  <AvatarFallback className="bg-blue-500 text-white font-semibold">
+                    {getUserInitials()}
+                  </AvatarFallback>
+                </Avatar>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-medium truncate">{session?.user?.name || 'User'}</p>
+                  <p className="text-xs text-gray-400 truncate">{session?.user?.role}</p>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Collapsed User Icon */}
+          {isCollapsed && (
+            <div className="p-4 border-t border-gray-800 flex justify-center">
+              <Avatar className="h-10 w-10">
+                <AvatarFallback className="bg-blue-500 text-white font-semibold">
+                  {getUserInitials()}
+                </AvatarFallback>
+              </Avatar>
+            </div>
+          )}
         </div>
       </aside>
     </>

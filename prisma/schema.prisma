@@ -20,14 +20,15 @@ datasource db {
 // ============================================
 
 model Company {
-  id             Int          @id @default(autoincrement())
+  id             Int           @id @default(autoincrement())
   name           String
-  subscriptionId Int          @unique
-  subscription   Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
+  subscriptionId Int           @unique
+  subscription   Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   users          User[]
   clients        Client[]
-  createdAt      DateTime     @default(now())
-  updatedAt      DateTime     @updatedAt
+  stageMasters   StageMaster[]
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
 
   @@map("companies")
 }
@@ -53,10 +54,11 @@ model Subscription {
 model User {
   id         Int      @id @default(autoincrement())
   email      String   @unique
-  password   String // bcrypt hashed
+  password   String   // bcrypt hashed
   name       String
-  role       String // Admin, Manager, User
-  department String // Marketing, POT/POC, Litigation, CO TAT, Accounts, HR
+  role       String   // Admin, Manager, User - Permission level
+  department String   // Marketing, POT/POC, Litigation, CO TAT, Accounts, HR - Module assignment
+  isActive   Boolean  @default(true) // Account status
   companyId  Int
   company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdAt  DateTime @default(now())
@@ -64,6 +66,8 @@ model User {
 
   @@index([companyId])
   @@index([email])
+  @@index([role])
+  @@index([department])
   @@map("users")
 }
 
@@ -72,88 +76,118 @@ model User {
 // ============================================
 
 model Client {
-  id        Int      @id @default(autoincrement())
-  name      String
-  nric      String?
-  phone     String?
-  address   String?  @db.Text
-  companyId Int
-  company   Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  files     File[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  id              Int      @id @default(autoincrement())
+  name            String
+  nric            String?
+  phone           String?
+  address         String?  @db.Text
+  email           String? // Client email address
+  businessLicense String? // Business license for litigation business clients
+  companyId       Int
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  files           File[]
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
 
   @@index([companyId])
   @@index([name])
+  @@index([email])
   @@map("clients")
 }
 
 model Property {
-  id              Int       @id @default(autoincrement())
-  propertyAddress String?   @db.Text
+  id              Int      @id @default(autoincrement())
+  propertyAddress String?  @db.Text
   propertyType    String?
   developerName   String?
   unitNo          String?
-  purchasePrice   Decimal?  @db.Decimal(15, 2)
-  loanAmount      Decimal?  @db.Decimal(15, 2)
+  purchasePrice   Decimal? @db.Decimal(15, 2)
+  loanAmount      Decimal? @db.Decimal(15, 2)
   projectName     String?
   title           String?
-  files           File[]
-  createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+
+  // Additional fields from old database
+  markupPrice Decimal? @db.Decimal(15, 2) // Markup/selling price for SPA
+  consent     String? // Consent status for POT/POC
+  titleType   String? // Title type for TAT manager
+
+  files     File[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@map("properties")
 }
 
 model Financial {
-  id               Int      @id @default(autoincrement())
-  totalQuotation   Decimal? @db.Decimal(15, 2)
-  legalFees        Decimal? @db.Decimal(15, 2)
-  subsidiaryFees   Decimal? @db.Decimal(15, 2)
-  disbursement     Decimal? @db.Decimal(15, 2)
-  sst              Decimal? @db.Decimal(15, 2)
-  stampDuty        Decimal? @db.Decimal(15, 2)
-  paidToDate       Decimal? @db.Decimal(15, 2)
-  balanceUnpaid    Decimal? @db.Decimal(15, 2)
-  statusPayment    String?
-  remarks          String?  @db.Text
-  file             File?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
+  id             Int      @id @default(autoincrement())
+  totalQuotation Decimal? @db.Decimal(15, 2)
+  legalFees      Decimal? @db.Decimal(15, 2)
+  subsidiaryFees Decimal? @db.Decimal(15, 2)
+  disbursement   Decimal? @db.Decimal(15, 2)
+  sst            Decimal? @db.Decimal(15, 2)
+  stampDuty      Decimal? @db.Decimal(15, 2)
+  paidToDate     Decimal? @db.Decimal(15, 2)
+  balanceUnpaid  Decimal? @db.Decimal(15, 2)
+  statusPayment  String?
+  remarks        String?  @db.Text
+  file           File?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
   @@map("financials")
 }
 
 model File {
-  id                  Int         @id @default(autoincrement())
-  refNumber           String      @unique
-  pic                 String? // Person in charge
-  fileType            String // SPA, LOAN, POT, POC, Litigation, Developer
-  dof                 DateTime? // Date of file
-  handoverDate        DateTime?
-  fileStatus          String?
-  fileFrom            String? // Lead source
-  internalIntroducer  String?
-  typeOfCase          String?
-  pairingFile         String?
-  year                Int?
-  sourceSheet         String? // For import tracking
-  department          String? // Marketing, POT, CO TAT, etc
+  id                 Int       @id @default(autoincrement())
+  refNumber          String    @unique
+  pic                String? // Person in charge
+  fileType           String // SPA, LOAN, POT, POC, Litigation, Developer
+  dof                DateTime? // Date of file
+  handoverDate       DateTime?
+  fileStatus         String?
+  fileFrom           String? // Lead source
+  internalIntroducer String?
+  typeOfCase         String?
+  pairingFile        String?
+  year               Int?
+  sourceSheet        String? // For import tracking
+  department         String? // Marketing, POT, CO TAT, etc
+
+  // Additional fields from old database
+  actingFor          String? // P/V/P&V (Purchaser/Vendor/Both) for SPA files
+  bank               String? // Bank name for LOAN files
+  bankBranch         String? // CAWANGAN BANK
+  agentBanker        String? // Agent or banker name
+  agencyBank         String? // Agency or bank name
+  loanSolicitor      String? // Loan solicitor name
+  purchaserSolicitor String? // Purchaser solicitor name
+  vendorSolicitor    String? // Vendor solicitor name
+
+  // Date tracking fields for TAT management
+  dateReceivedLI    DateTime? // Date received Letter of Instruction
+  dateClosedFile    DateTime? // Date file was closed
+  spaDate           DateTime? // Sale & Purchase Agreement date
+  completionDate    DateTime? // Actual completion date
+  estimatedCompDate DateTime? // Estimated completion date
+
+  // Current stage tracking
+  currentStageId Int?         // Current stage the file is at
+  currentStage   StageMaster? @relation("CurrentFileStage", fields: [currentStageId], references: [id], onDelete: SetNull)
 
   // Relationships
-  clientId            Int
-  client              Client      @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  clientId Int
+  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
 
-  propertyId          Int?
-  property            Property?   @relation(fields: [propertyId], references: [id], onDelete: SetNull)
+  propertyId Int?
+  property   Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
 
-  financialId         Int?        @unique
-  financial           Financial?  @relation(fields: [financialId], references: [id], onDelete: SetNull)
+  financialId Int?       @unique
+  financial   Financial? @relation(fields: [financialId], references: [id], onDelete: SetNull)
 
-  fileStages          FileStage[]
+  fileStages FileStage[]
 
-  createdAt           DateTime    @default(now())
-  updatedAt           DateTime    @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
   @@index([clientId])
   @@index([refNumber])
@@ -164,30 +198,37 @@ model File {
 
 model StageMaster {
   id               Int         @id @default(autoincrement())
-  stageCode        String      @unique
+  companyId        Int
+  company          Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  stageCode        String
   stageName        String
   stageDescription String?     @db.Text
-  category         String // SE, OFS, LOD, POT, TAT, Litigation
+  category         String // SE, OFS, LOD, POT, TAT, Litigation, SPA, LOAN, POC, Developer
+  fileType         String? // SPA, LOAN, POT, POC, Litigation, Developer (which file type this stage applies to)
   sequenceOrder    Int
   fileStages       FileStage[]
+  currentFiles     File[]      @relation("CurrentFileStage") // Files currently at this stage
   createdAt        DateTime    @default(now())
   updatedAt        DateTime    @updatedAt
 
+  @@unique([companyId, stageCode])
+  @@index([companyId])
   @@index([category])
+  @@index([fileType])
   @@map("stage_masters")
 }
 
 model FileStage {
-  id        Int          @id @default(autoincrement())
+  id        Int         @id @default(autoincrement())
   fileId    Int
-  file      File         @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  file      File        @relation(fields: [fileId], references: [id], onDelete: Cascade)
   stageId   Int
-  stage     StageMaster  @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  stage     StageMaster @relation(fields: [stageId], references: [id], onDelete: Cascade)
   date      DateTime?
-  remarks   String?      @db.Text
+  remarks   String?     @db.Text
   status    String? // Pending, Completed, Overdue
-  createdAt DateTime     @default(now())
-  updatedAt DateTime     @updatedAt
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
   @@index([fileId])
   @@index([stageId])

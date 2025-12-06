@@ -1,4 +1,5 @@
-// Database Seed Script
+// Database Seed Script for RBX Super Lawyer System
+// Developer: RUBIX TECHNOLOGY (M) SDN. BHD.
 // Run: npm run db:seed
 
 import 'dotenv/config'
@@ -7,16 +8,67 @@ import bcrypt from 'bcryptjs'
 
 const prisma = new PrismaClient()
 
-async function main() {
-  console.log('🌱 Starting database seed...')
+/**
+ * Reset auto-increment IDs for MySQL
+ */
+async function resetAutoIncrement() {
+  console.log('🔄 Resetting auto-increment IDs...')
 
-  // 1. Create Subscription
+  const tables = [
+    'subscriptions',
+    'companies',
+    'users',
+    'clients',
+    'properties',
+    'financials',
+    'files',
+    'stage_masters',
+    'file_stages',
+  ]
+
+  for (const table of tables) {
+    try {
+      await prisma.$executeRawUnsafe(`ALTER TABLE ${table} AUTO_INCREMENT = 1`)
+      console.log(`  ✓ Reset ${table}`)
+    } catch (error) {
+      console.log(`  ⚠ Skipped ${table} (might not exist yet)`)
+    }
+  }
+}
+
+/**
+ * Clear all data from tables
+ */
+async function clearDatabase() {
+  console.log('🗑️  Clearing existing data...')
+
+  // Delete in correct order (respect foreign key constraints)
+  await prisma.fileStage.deleteMany({})
+  await prisma.file.deleteMany({})
+  await prisma.financial.deleteMany({})
+  await prisma.property.deleteMany({})
+  await prisma.client.deleteMany({})
+  await prisma.stageMaster.deleteMany({})
+  await prisma.user.deleteMany({})
+  await prisma.company.deleteMany({})
+  await prisma.subscription.deleteMany({})
+
+  console.log('  ✓ All tables cleared')
+}
+
+async function main() {
+  console.log('🌱 Starting database seed for RBX Super Lawyer System...')
+  console.log('   Developed by RUBIX TECHNOLOGY (M) SDN. BHD.')
+  console.log('')
+
+  // Clear existing data and reset IDs
+  await clearDatabase()
+  await resetAutoIncrement()
+
+  // 1. Create Subscription (All modules enabled for demo)
   console.log('📦 Creating subscription...')
-  const subscription = await prisma.subscription.upsert({
-    where: { id: 1 },
-    update: {},
-    create: {
-      id: 1,
+  const subscription = await prisma.subscription.create({
+    data: {
       moduleMarketing: true,
       modulePOT: true,
       moduleLitigation: true,
@@ -29,133 +81,226 @@ async function main() {
     },
   })
 
-  // 2. Create Company
-  console.log('🏢 Creating demo company...')
-  const company = await prisma.company.upsert({
-    where: { id: 1 },
-    update: {},
-    create: {
-      id: 1,
-      name: 'Super Lawyer Demo Firm',
+  // 2. Create Company (First Client: Asiah Hisam & Co)
+  console.log('🏢 Creating company: Asiah Hisam & Co...')
+  const company = await prisma.company.create({
+    data: {
+      name: 'Asiah Hisam & Co',
       subscriptionId: subscription.id,
     },
   })
 
-  // 3. Create Users (one for each department)
+  // 3. Create Users (one for each department with proper roles)
   console.log('👥 Creating test users...')
-  // Using a secure password that won't trigger data breach warnings
   const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
 
-  const users = [
-    {
-      email: 'admin@superlawyer.com',
-      name: 'Admin User',
+  // All 6 departments
+  const departments = ['Marketing', 'Accounts', 'POT/POC', 'Litigation', 'CO TAT', 'HR']
+
+  const users = []
+
+  // ============================================
+  // ADMIN ROLE - All Departments
+  // ============================================
+  departments.forEach((dept) => {
+    users.push({
+      email: `admin.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@superlawyer.com`,
+      name: `Admin - ${dept}`,
       role: 'Admin',
-      department: 'Admin',
-    },
-    {
-      email: 'marketing@superlawyer.com',
-      name: 'Marketing Manager',
+      department: dept,
+      isActive: true,
+    })
+  })
+
+  // ============================================
+  // MANAGER ROLE - All Departments
+  // ============================================
+  departments.forEach((dept) => {
+    users.push({
+      email: `manager.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@superlawyer.com`,
+      name: `Manager - ${dept}`,
       role: 'Manager',
-      department: 'Marketing',
-    },
+      department: dept,
+      isActive: true,
+    })
+  })
+
+  // ============================================
+  // USER ROLE - All Departments
+  // ============================================
+  departments.forEach((dept) => {
+    users.push({
+      email: `user.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@superlawyer.com`,
+      name: `User - ${dept}`,
+      role: 'User',
+      department: dept,
+      isActive: true,
+    })
+  })
+
+  // ============================================
+  // PIC/AGENTS (for Agent Performance Module)
+  // ============================================
+  users.push(
     {
-      email: 'accounts@superlawyer.com',
-      name: 'Accounts Manager',
-      role: 'Manager',
-      department: 'Accounts',
-    },
-    {
-      email: 'pot@superlawyer.com',
-      name: 'POT Officer',
+      email: 'ahmad.hafiz@superlawyer.com',
+      name: 'Ahmad Hafiz',
       role: 'User',
       department: 'POT/POC',
+      isActive: true,
     },
     {
-      email: 'litigation@superlawyer.com',
-      name: 'Litigation Officer',
+      email: 'siti.nurhaliza@superlawyer.com',
+      name: 'Siti Nurhaliza',
+      role: 'User',
+      department: 'POT/POC',
+      isActive: true,
+    },
+    {
+      email: 'lee.weiming@superlawyer.com',
+      name: 'Lee Wei Ming',
       role: 'User',
       department: 'Litigation',
+      isActive: true,
     },
     {
-      email: 'cotat@superlawyer.com',
-      name: 'CO TAT Officer',
+      email: 'rajesh.kumar@superlawyer.com',
+      name: 'Rajesh Kumar',
       role: 'User',
-      department: 'CO TAT',
-    },
-    {
-      email: 'hr@superlawyer.com',
-      name: 'HR Manager',
-      role: 'Manager',
-      department: 'HR',
-    },
-    {
-      email: 'user@superlawyer.com',
-      name: 'General User',
-      role: 'User',
-      department: 'Marketing',
-    },
-  ]
+      department: 'Accounts',
+      isActive: true,
+    }
+  )
 
+  const createdUsers = []
   for (const userData of users) {
-    await prisma.user.upsert({
-      where: { email: userData.email },
-      update: {},
-      create: {
+    const user = await prisma.user.create({
+      data: {
         ...userData,
         password: hashedPassword,
         companyId: company.id,
       },
     })
+    createdUsers.push(user)
   }
 
   console.log(`✅ Created ${users.length} users (password: SuperLawyer@2025!)`)
 
-  // 4. Create Stage Masters
-  console.log('📋 Creating stage definitions...')
+  // 4. Create Stage Masters (Based on stage.md)
+  console.log('📋 Creating stage definitions from stage.md...')
+
   const stages = [
-    // SE Category
-    { stageCode: 'SE01', stageName: 'Search Received', category: 'SE', sequenceOrder: 1 },
-    { stageCode: 'SE02', stageName: 'Search Completed', category: 'SE', sequenceOrder: 2 },
-    { stageCode: 'SE03', stageName: 'Search Sent to Client', category: 'SE', sequenceOrder: 3 },
+    // ============================================
+    // CONVEYANCING STAGES (17 stages)
+    // ============================================
+    { stageCode: 'CONV01', stageName: 'Initial File Opening & Setup', stageDescription: 'The law firm opens the case file, assigns it internally, contacts the client, and begins preparing documents including early drafting.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 1 },
+    { stageCode: 'CONV02', stageName: 'Consent & MOT Prep', stageDescription: 'The firm applies for necessary consents like developer consent, PR1MA consent, or prepares for transfer of ownership (MOT).', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 2 },
+    { stageCode: 'CONV03', stageName: 'Agreement Execution', stageDescription: 'All parties (buyer, seller, borrower) sign the Sale and Purchase Agreement (SPA) and Loan Agreement (LA), which are then stamped.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 3 },
+    { stageCode: 'CONV04', stageName: 'Developer & SPA Solicitor Correspondence', stageDescription: 'The firm communicates with the developer or liquidator to obtain required property documents such as Letter of No Objection (LONO) or Redemption Statement (RS).', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 4 },
+    { stageCode: 'CONV05', stageName: 'Loan Agreement Execution', stageDescription: 'The firm finalizes execution of the Loan Agreement and submits it as per the bank\'s legal documentation process.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 5 },
+    { stageCode: 'CONV06', stageName: 'FA Stamping', stageDescription: 'Stamp duty for the Facility Agreement is paid and the stamped documents are forwarded to the lending bank.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 6 },
+    { stageCode: 'CONV07', stageName: 'Consent & Low-Cost Application', stageDescription: 'Applications for developer consent and low-cost housing approvals are submitted and monitored.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 7 },
+    { stageCode: 'CONV08', stageName: 'Kaveat Registration', stageDescription: 'The firm registers a caveat on behalf of the bank to protect the bank\'s interest in the property.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 8 },
+    { stageCode: 'CONV09', stageName: 'Redeem Preparation', stageDescription: 'The firm compiles all necessary documents to allow the buyer\'s bank to redeem (settle) the seller\'s outstanding loan.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 9 },
+    { stageCode: 'CONV10', stageName: 'Redeem Execution', stageDescription: 'The buyer\'s bank disburses the redemption sum to the seller\'s bank to remove the existing charge.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 10 },
+    { stageCode: 'CONV11', stageName: 'Discharge of Charge Process', stageDescription: 'The seller\'s bank provides discharge documents, and the firm ensures they are received and forwarded for title updates.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 11 },
+    { stageCode: 'CONV12', stageName: 'Stamp Duty & Adjudication', stageDescription: 'Stamp duty for transfer documents (Form 16A/16N, DRR) is calculated, paid, and documents are stamped.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 12 },
+    { stageCode: 'CONV13', stageName: 'Blanket Consent & PA', stageDescription: 'The firm obtains blanket consent from the developer and files additional documents like Power of Attorney.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 13 },
+    { stageCode: 'CONV14', stageName: 'Land Office Presentation', stageDescription: 'The complete set of title transfer documents is presented to the Land Office for official processing.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 14 },
+    { stageCode: 'CONV15', stageName: 'Bank Payment Processing (BPP)', stageDescription: 'The firm advises the bank to prepare the final disbursement (BPP) to the seller after presentation.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 15 },
+    { stageCode: 'CONV16', stageName: 'Bank Disbursement BPP', stageDescription: 'The buyer\'s bank releases the balance purchase price to the seller and confirms it to the firm.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 16 },
+    { stageCode: 'CONV17', stageName: 'Finalization & Vacant Possession', stageDescription: 'The firm arranges for vacant possession (handover of keys) and sends original documents for safekeeping.', category: 'Conveyancing', fileType: 'SPA', sequenceOrder: 17 },
 
-    // OFS Category
-    { stageCode: 'OFS01', stageName: 'OFS Draft Prepared', category: 'OFS', sequenceOrder: 1 },
-    { stageCode: 'OFS02', stageName: 'OFS Sent to Bank', category: 'OFS', sequenceOrder: 2 },
-    { stageCode: 'OFS03', stageName: 'OFS Approved', category: 'OFS', sequenceOrder: 3 },
+    // ============================================
+    // POT/POC STAGES (11 stages)
+    // ============================================
+    { stageCode: 'POT01', stageName: 'Request Docs (Client)', stageDescription: 'Requesting initial documents from the client to begin the process.', category: 'POT', fileType: 'POT', sequenceOrder: 1 },
+    { stageCode: 'POT02', stageName: 'Drafting Docs & Set Appointment', stageDescription: 'Preparing all necessary legal documents and scheduling an appointment for signing.', category: 'POT', fileType: 'POT', sequenceOrder: 2 },
+    { stageCode: 'POT03', stageName: 'Signing', stageDescription: 'All relevant parties are signing the legal documents.', category: 'POT', fileType: 'POT', sequenceOrder: 3 },
+    { stageCode: 'POT04', stageName: 'Submit Execution MOT (Dev)', stageDescription: 'Submitting the executed Memorandum of Transfer (MOT) to the developer.', category: 'POT', fileType: 'POT', sequenceOrder: 4 },
+    { stageCode: 'POT05', stageName: 'Submit Execution MOC (Bank)', stageDescription: 'Submitting the executed Memorandum of Charge (MOC) to the bank.', category: 'POT', fileType: 'POT', sequenceOrder: 5 },
+    { stageCode: 'POT06', stageName: 'Request Ori Title (Dev)', stageDescription: 'Requesting the original title document from the developer.', category: 'POT', fileType: 'POT', sequenceOrder: 6 },
+    { stageCode: 'POT07', stageName: 'Request Settlement of Legal Fees, Quit Rent & Assessment', stageDescription: 'Requesting final payment for legal fees and settlement of quit rent and assessment taxes.', category: 'POT', fileType: 'POT', sequenceOrder: 7 },
+    { stageCode: 'POT08', stageName: 'Stamping LHDN (14A & 16A)', stageDescription: 'Getting the transfer (14A) and charge (16A) forms stamped by the Inland Revenue Board (LHDN).', category: 'POT', fileType: 'POT', sequenceOrder: 8 },
+    { stageCode: 'POT09', stageName: 'Request Original FA (Bank)', stageDescription: 'Requesting the original Facility Agreement from the financing bank.', category: 'POT', fileType: 'POT', sequenceOrder: 9 },
+    { stageCode: 'POT10', stageName: 'Presentation / Registration Land Office', stageDescription: 'Presenting all stamped documents to the Land Office for official registration of transfer and charge.', category: 'POT', fileType: 'POT', sequenceOrder: 10 },
+    { stageCode: 'POT11', stageName: 'Safekeeping', stageDescription: 'Placing all original and registered documents into secure storage.', category: 'POT', fileType: 'POT', sequenceOrder: 11 },
 
-    // LOD Category
-    { stageCode: 'LOD01', stageName: 'LOD Request Sent', category: 'LOD', sequenceOrder: 1 },
-    { stageCode: 'LOD02', stageName: 'LOD Received', category: 'LOD', sequenceOrder: 2 },
-    { stageCode: 'LOD03', stageName: 'LOD Verified', category: 'LOD', sequenceOrder: 3 },
+    // POC Stages (same as POT but for POC file type)
+    { stageCode: 'POC01', stageName: 'Request Docs (Client)', stageDescription: 'Requesting initial documents from the client to begin the process.', category: 'POC', fileType: 'POC', sequenceOrder: 1 },
+    { stageCode: 'POC02', stageName: 'Drafting Docs & Set Appointment', stageDescription: 'Preparing all necessary legal documents and scheduling an appointment for signing.', category: 'POC', fileType: 'POC', sequenceOrder: 2 },
+    { stageCode: 'POC03', stageName: 'Signing', stageDescription: 'All relevant parties are signing the legal documents.', category: 'POC', fileType: 'POC', sequenceOrder: 3 },
+    { stageCode: 'POC04', stageName: 'Submit Execution MOC (Bank)', stageDescription: 'Submitting the executed Memorandum of Charge (MOC) to the bank.', category: 'POC', fileType: 'POC', sequenceOrder: 4 },
+    { stageCode: 'POC05', stageName: 'Request Settlement of Legal Fees', stageDescription: 'Requesting final payment for legal fees.', category: 'POC', fileType: 'POC', sequenceOrder: 5 },
+    { stageCode: 'POC06', stageName: 'Stamping LHDN (16A)', stageDescription: 'Getting the charge (16A) forms stamped by the Inland Revenue Board (LHDN).', category: 'POC', fileType: 'POC', sequenceOrder: 6 },
+    { stageCode: 'POC07', stageName: 'Request Original FA (Bank)', stageDescription: 'Requesting the original Facility Agreement from the financing bank.', category: 'POC', fileType: 'POC', sequenceOrder: 7 },
+    { stageCode: 'POC08', stageName: 'Presentation / Registration Land Office', stageDescription: 'Presenting all stamped documents to the Land Office for official registration of charge.', category: 'POC', fileType: 'POC', sequenceOrder: 8 },
+    { stageCode: 'POC09', stageName: 'Safekeeping', stageDescription: 'Placing all original and registered documents into secure storage.', category: 'POC', fileType: 'POC', sequenceOrder: 9 },
 
-    // POT Category
-    { stageCode: 'POT01', stageName: 'Booking Form Received', category: 'POT', sequenceOrder: 1 },
-    { stageCode: 'POT02', stageName: 'SPA Signing Scheduled', category: 'POT', sequenceOrder: 2 },
-    { stageCode: 'POT03', stageName: 'SPA Signed', category: 'POT', sequenceOrder: 3 },
-    { stageCode: 'POT04', stageName: 'Stamp Duty Paid', category: 'POT', sequenceOrder: 4 },
-    { stageCode: 'POT05', stageName: 'Title Transfer Completed', category: 'POT', sequenceOrder: 5 },
+    // ============================================
+    // SMALL ESTATE STAGES (10 stages)
+    // ============================================
+    { stageCode: 'SE01', stageName: 'Meeting Determination & Appointment Confirmation', stageDescription: 'Initial meeting with the client to understand the issue, discuss strategy, and confirm our appointment.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 1 },
+    { stageCode: 'SE02', stageName: 'Submission of Final & Complete Documents', stageDescription: 'Collection of all necessary and final documents from the client and heirs.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 2 },
+    { stageCode: 'SE03', stageName: 'Drafting, System Entry & Filing', stageDescription: 'Preparing drafts (Form A), entering details into the system (Myland), and filing the application.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 3 },
+    { stageCode: 'SE04', stageName: 'Draft Review & Confirmation by Client', stageDescription: 'Client and heirs review and confirm the accuracy of the prepared drafts.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 4 },
+    { stageCode: 'SE05', stageName: 'Follow-up on Hearing Date (Recurring)', stageDescription: 'Contacting the registrar every 2 weeks to check for the hearing date status.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 5 },
+    { stageCode: 'SE06', stageName: 'Receive Hearing Date via Land Office System', stageDescription: 'The hearing date is officially received and recorded from the Land Office system.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 6 },
+    { stageCode: 'SE07', stageName: 'Completing Attendance Docs & Oath Affirmation', stageDescription: 'Preparing attendance forms and Commissioner for Oaths affirmations for the heirs.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 7 },
+    { stageCode: 'SE08', stageName: 'Small Estate Hearing', stageDescription: 'Attending the hearing, bringing all supporting documents and original assets for the magistrate.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 8 },
+    { stageCode: 'SE09', stageName: 'Payment of Order', stageDescription: 'Making the required payment for the official order at the Land Office.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 9 },
+    { stageCode: 'SE10', stageName: 'Order Stamping & Confirmation by Land Office', stageDescription: 'Receiving the stamped and officially recognized order, then delivering it to the client.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 10 },
 
-    // TAT Category (Turnaround Time Tracking)
-    { stageCode: 'TAT01', stageName: 'File Opened', category: 'TAT', sequenceOrder: 1 },
-    { stageCode: 'TAT02', stageName: 'Documents Received', category: 'TAT', sequenceOrder: 2 },
-    { stageCode: 'TAT03', stageName: 'Processing In Progress', category: 'TAT', sequenceOrder: 3 },
-    { stageCode: 'TAT04', stageName: 'Pending Client Action', category: 'TAT', sequenceOrder: 4 },
-    { stageCode: 'TAT05', stageName: 'File Completed', category: 'TAT', sequenceOrder: 5 },
+    // ============================================
+    // ORDER FOR SALE STAGES (10 stages)
+    // ============================================
+    { stageCode: 'OFS01', stageName: 'Meeting Determination & Appointment Confirmation', stageDescription: 'Initial meeting with the client to understand the case, strategize, and confirm our appointment.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 11 },
+    { stageCode: 'OFS02', stageName: 'Submission of Final & Complete Documents', stageDescription: 'Collection of all necessary and final documents from the client and heirs.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 12 },
+    { stageCode: 'OFS03', stageName: 'Drafting, System Entry & Filing', stageDescription: 'Reviewing documents, drafting the summons and all affidavits, and filing with the court.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 13 },
+    { stageCode: 'OFS04', stageName: 'Draft Review & Confirmation by Client', stageDescription: 'Client reviews and confirms all court documents and affidavits before they are finalized and filed.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 14 },
+    { stageCode: 'OFS05', stageName: 'Follow-up on Hearing Date (Recurring)', stageDescription: 'Checking the court system every 2 weeks for the updated hearing schedule.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 15 },
+    { stageCode: 'OFS06', stageName: 'Receive Hearing Date via Court System', stageDescription: 'The official hearing date is received and recorded from the court system.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 16 },
+    { stageCode: 'OFS07', stageName: 'First Hearing at Court', stageDescription: 'Lawyer appears before the magistrate/judge to receive further directions from the court.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 17 },
+    { stageCode: 'OFS08', stageName: 'Hearing for Order for Sale Application', stageDescription: 'Lawyer presents the application, bringing all supporting documents for the court\'s decision.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 18 },
+    { stageCode: 'OFS09', stageName: 'Drafting of Order & Payment', stageDescription: 'Preparing the draft order for the court and making the necessary payment.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 19 },
+    { stageCode: 'OFS10', stageName: 'Order Stamping & Confirmation by Court', stageDescription: 'Receiving the officially sealed order from the court and proceeding with the subsequent sale process.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 20 },
 
-    // Litigation Category
-    { stageCode: 'LIT01', stageName: 'Case Filed', category: 'Litigation', sequenceOrder: 1 },
-    { stageCode: 'LIT02', stageName: 'Documents Submitted', category: 'Litigation', sequenceOrder: 2 },
-    { stageCode: 'LIT03', stageName: 'Hearing Scheduled', category: 'Litigation', sequenceOrder: 3 },
-    { stageCode: 'LIT04', stageName: 'Judgment Received', category: 'Litigation', sequenceOrder: 4 },
-    { stageCode: 'LIT05', stageName: 'Case Closed', category: 'Litigation', sequenceOrder: 5 },
+    // ============================================
+    // LETTER OF DEMAND STAGES (7 stages)
+    // ============================================
+    { stageCode: 'LOD01', stageName: 'Meeting & Appointment Confirmation', stageDescription: 'Initial meeting with the client to understand the issue, review facts, and confirm our appointment.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 21 },
+    { stageCode: 'LOD02', stageName: 'Submission of Complete Documents', stageDescription: 'Gathering all relevant and final documents from the client.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 22 },
+    { stageCode: 'LOD03', stageName: 'Drafting Preparation', stageDescription: 'Preparing the draft Letter of Demand based on the documents and case facts.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 23 },
+    { stageCode: 'LOD04', stageName: 'Draft Review & Confirmation by Client', stageDescription: 'The client reviews and approves the final draft of the Letter of Demand.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 24 },
+    { stageCode: 'LOD05', stageName: 'Service to the Demanded Party', stageDescription: 'Sending the official letter to the party from whom payment or action is being demanded.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 25 },
+    { stageCode: 'LOD06', stageName: 'Monitor for Reply (If any)', stageDescription: 'Awaiting a response from the demanded party; may involve negotiations or settlement discussions.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 26 },
+    { stageCode: 'LOD07', stageName: 'File Closure or Further Legal Action', stageDescription: 'Closing the file if the matter is resolved, or proceeding with further legal action if required.', category: 'Litigation', fileType: 'Litigation', sequenceOrder: 27 },
+
+    // ============================================
+    // LOAN FILE TYPE STAGES (5 stages)
+    // ============================================
+    { stageCode: 'LOAN01', stageName: 'Loan Application Received', stageDescription: 'Initial loan application documents received from client or bank.', category: 'LOAN', fileType: 'LOAN', sequenceOrder: 1 },
+    { stageCode: 'LOAN02', stageName: 'Documents Submitted to Bank', stageDescription: 'All required loan documents compiled and submitted to lending bank.', category: 'LOAN', fileType: 'LOAN', sequenceOrder: 2 },
+    { stageCode: 'LOAN03', stageName: 'Loan Approved', stageDescription: 'Bank approves loan and issues letter of offer.', category: 'LOAN', fileType: 'LOAN', sequenceOrder: 3 },
+    { stageCode: 'LOAN04', stageName: 'Loan Agreement Signed', stageDescription: 'Borrower signs loan agreement and all related documents.', category: 'LOAN', fileType: 'LOAN', sequenceOrder: 4 },
+    { stageCode: 'LOAN05', stageName: 'Loan Disbursed', stageDescription: 'Bank disburses loan amount to seller or developer.', category: 'LOAN', fileType: 'LOAN', sequenceOrder: 5 },
+
+    // ============================================
+    // DEVELOPER FILE TYPE STAGES (5 stages)
+    // ============================================
+    { stageCode: 'DEV01', stageName: 'Developer Documents Received', stageDescription: 'Initial developer sale documents and project information received.', category: 'Developer', fileType: 'Developer', sequenceOrder: 1 },
+    { stageCode: 'DEV02', stageName: 'Project Review', stageDescription: 'Review of developer project, approvals, and compliance status.', category: 'Developer', fileType: 'Developer', sequenceOrder: 2 },
+    { stageCode: 'DEV03', stageName: 'Agreement Prepared', stageDescription: 'Developer sale agreement prepared and reviewed.', category: 'Developer', fileType: 'Developer', sequenceOrder: 3 },
+    { stageCode: 'DEV04', stageName: 'Agreement Executed', stageDescription: 'All parties sign developer sale agreement.', category: 'Developer', fileType: 'Developer', sequenceOrder: 4 },
+    { stageCode: 'DEV05', stageName: 'Project Completed', stageDescription: 'Developer project completion and handover to purchasers.', category: 'Developer', fileType: 'Developer', sequenceOrder: 5 },
   ]
 
   for (const stage of stages) {
-    await prisma.stageMaster.upsert({
-      where: { stageCode: stage.stageCode },
-      update: {},
-      create: stage,
+    await prisma.stageMaster.create({
+      data: {
+        ...stage,
+        companyId: company.id,
+      },
     })
   }
 
@@ -165,31 +310,35 @@ async function main() {
   console.log('👤 Creating sample clients...')
   const clients = [
     {
-      name: 'Ahmad bin Abdullah',
+      name: 'Farah Aisyah binti Ismail',
       nric: '880123-10-1234',
       phone: '012-3456789',
-      address: 'No 123, Jalan Bukit, 50000 Kuala Lumpur',
+      email: 'farah@example.com',
+      address: 'No 123, Jalan Bukit, 15000 Kota Bharu, Kelantan',
       companyId: company.id,
     },
     {
-      name: 'Siti Nurhaliza binti Hassan',
+      name: 'Mohamad Azlan bin Yusof',
       nric: '900505-08-5678',
       phone: '019-8765432',
-      address: 'No 456, Taman Melati, 54000 Kuala Lumpur',
+      email: 'azlan@example.com',
+      address: 'No 456, Taman Melati, 16000 Kota Bharu, Kelantan',
       companyId: company.id,
     },
     {
-      name: 'Lee Wei Ming',
+      name: 'Tan Chee Keong',
       nric: '850720-05-9012',
       phone: '016-2345678',
-      address: 'No 789, Jalan Raja, 47000 Petaling Jaya',
+      email: 'tanck@example.com',
+      address: 'No 789, Jalan Raja, 15050 Kota Bharu, Kelantan',
       companyId: company.id,
     },
     {
-      name: 'Rajesh Kumar',
+      name: 'Kavitha a/p Subramaniam',
       nric: '920315-14-3456',
       phone: '012-9876543',
-      address: 'No 321, Bangsar Heights, 59000 Kuala Lumpur',
+      email: 'kavitha@example.com',
+      address: 'No 321, Taman Desa, 15100 Kota Bharu, Kelantan',
       companyId: company.id,
     },
   ]
@@ -206,26 +355,26 @@ async function main() {
   console.log('🏠 Creating sample properties...')
   const property1 = await prisma.property.create({
     data: {
-      propertyAddress: 'Condominium Unit 12-03, Tower A, KLCC Residence',
+      propertyAddress: 'Condominium Unit 12-03, Tower A, Kelantan City Residence',
       propertyType: 'Condominium',
-      developerName: 'Premier Properties Sdn Bhd',
+      developerName: 'Kelantan Properties Sdn Bhd',
       unitNo: '12-03',
-      purchasePrice: 850000,
-      loanAmount: 680000,
-      projectName: 'KLCC Residence',
+      purchasePrice: 450000,
+      loanAmount: 360000,
+      projectName: 'Kelantan City Residence',
       title: 'Strata Title',
     },
   })
 
   const property2 = await prisma.property.create({
     data: {
-      propertyAddress: 'Landed House, Lot 456, Taman Subang Jaya',
+      propertyAddress: 'Landed House, Lot 456, Taman Kota Bharu',
       propertyType: 'Landed',
-      developerName: 'Sunway Development',
+      developerName: 'KB Development',
       unitNo: 'Lot 456',
-      purchasePrice: 1200000,
-      loanAmount: 960000,
-      projectName: 'Taman Subang Jaya Phase 2',
+      purchasePrice: 650000,
+      loanAmount: 520000,
+      projectName: 'Taman Kota Bharu Phase 2',
       title: 'Individual Title',
     },
   })
@@ -235,31 +384,31 @@ async function main() {
   // 7. Create Sample Financials
   const financial1 = await prisma.financial.create({
     data: {
-      totalQuotation: 25000,
-      legalFees: 15000,
-      subsidiaryFees: 5000,
-      disbursement: 3000,
-      sst: 1200,
-      stampDuty: 800,
-      paidToDate: 10000,
-      balanceUnpaid: 15000,
-      statusPayment: 'Partial',
-      remarks: 'Initial payment received',
+      totalQuotation: 18000,
+      legalFees: 12000,
+      subsidiaryFees: 3000,
+      disbursement: 2000,
+      sst: 900,
+      stampDuty: 100,
+      paidToDate: 8000,
+      balanceUnpaid: 10000,
+      statusPayment: 'Partial Payment',
+      remarks: 'Initial payment received, balance pending',
     },
   })
 
   const financial2 = await prisma.financial.create({
     data: {
-      totalQuotation: 35000,
-      legalFees: 20000,
-      subsidiaryFees: 8000,
-      disbursement: 5000,
-      sst: 1600,
-      stampDuty: 400,
-      paidToDate: 35000,
+      totalQuotation: 25000,
+      legalFees: 18000,
+      subsidiaryFees: 4000,
+      disbursement: 2500,
+      sst: 1200,
+      stampDuty: 300,
+      paidToDate: 25000,
       balanceUnpaid: 0,
-      statusPayment: 'Paid',
-      remarks: 'Fully settled',
+      statusPayment: 'Paid in Full',
+      remarks: 'Fully settled - thank you!',
     },
   })
 
@@ -267,117 +416,214 @@ async function main() {
 
   // 8. Create Sample Files
   console.log('📁 Creating sample files...')
-  const file1 = await prisma.file.upsert({
-    where: { refNumber: 'SPA-2025-001' },
-    update: {},
-    create: {
-      refNumber: 'SPA-2025-001',
-      pic: 'Marketing Manager',
+  const file1 = await prisma.file.create({
+    data: {
+      refNumber: 'AHS/SPA/KB/01/12-24/AHM',
+      pic: 'Ahmad Hafiz',
       fileType: 'SPA',
-      dof: new Date('2025-01-15'),
-      handoverDate: new Date('2025-02-01'),
-      fileStatus: 'In Progress',
-      fileFrom: 'Walk-in',
+      dof: new Date('2024-12-15'),
+      handoverDate: new Date('2025-03-01'),
+      fileFrom: 'Walk-in Client',
       internalIntroducer: 'Ahmad',
-      typeOfCase: 'Property Purchase',
-      year: 2025,
+      typeOfCase: 'Property Purchase - Condominium',
+      year: 2024,
       department: 'POT/POC',
+      estimatedCompDate: new Date('2025-04-30'),
+      currentStageId: 3, // Currently at CONV03: Agreement Execution
       clientId: createdClients[0].id,
       propertyId: property1.id,
       financialId: financial1.id,
     },
   })
 
-  const file2 = await prisma.file.upsert({
-    where: { refNumber: 'LOAN-2025-002' },
-    update: {},
-    create: {
-      refNumber: 'LOAN-2025-002',
-      pic: 'POT Officer',
-      fileType: 'LOAN',
-      dof: new Date('2025-01-20'),
+  const file2 = await prisma.file.create({
+    data: {
+      refNumber: 'AHS/POT/KB/02/01-25/SIT',
+      pic: 'Siti Nurhaliza',
+      fileType: 'POT',
+      dof: new Date('2025-01-10'),
       handoverDate: new Date('2025-02-15'),
-      fileStatus: 'Completed',
-      fileFrom: 'Bank Referral',
-      internalIntroducer: 'Siti',
-      typeOfCase: 'Loan Agreement',
+      fileFrom: 'Bank Referral - Maybank',
+      internalIntroducer: 'Marketing Team',
+      typeOfCase: 'Property Transfer of Ownership',
       year: 2025,
       department: 'POT/POC',
+      completionDate: new Date('2025-02-28'),
+      estimatedCompDate: new Date('2025-02-28'),
+      currentStageId: 28, // Currently at POT11: Safekeeping (Completed)
       clientId: createdClients[1].id,
       propertyId: property2.id,
       financialId: financial2.id,
     },
   })
 
-  const file3 = await prisma.file.upsert({
-    where: { refNumber: 'LIT-2025-003' },
-    update: {},
-    create: {
-      refNumber: 'LIT-2025-003',
-      pic: 'Litigation Officer',
+  const file3 = await prisma.file.create({
+    data: {
+      refNumber: 'AHS/LIT/KB/03/01-25/LEE',
+      pic: 'Lee Wei Ming',
       fileType: 'Litigation',
-      dof: new Date('2025-02-01'),
-      fileStatus: 'Active',
+      dof: new Date('2025-01-20'),
       fileFrom: 'Client Direct',
-      typeOfCase: 'Civil Dispute',
+      typeOfCase: 'Civil Dispute - Land Ownership',
       year: 2025,
       department: 'Litigation',
+      estimatedCompDate: new Date('2025-06-30'),
+      currentStageId: 62, // Currently at LOD05: Service to the Demanded Party (stage ID 62)
       clientId: createdClients[2].id,
     },
   })
 
-  const file4 = await prisma.file.upsert({
-    where: { refNumber: 'POT-2025-004' },
-    update: {},
-    create: {
-      refNumber: 'POT-2025-004',
-      pic: 'POT Officer',
-      fileType: 'POT',
-      dof: new Date('2025-02-10'),
-      fileStatus: 'Pending',
-      fileFrom: 'Introducer',
-      internalIntroducer: 'Lee',
-      typeOfCase: 'Title Transfer',
+  const file4 = await prisma.file.create({
+    data: {
+      refNumber: 'AHS/LOAN/KB/04/02-25/RAJ',
+      pic: 'Rajesh Kumar',
+      fileType: 'LOAN',
+      dof: new Date('2025-02-01'),
+      fileFrom: 'Bank Introducer - CIMB',
+      internalIntroducer: 'Accounts Team',
+      typeOfCase: 'Housing Loan Agreement',
       year: 2025,
-      department: 'POT/POC',
+      department: 'Accounts',
+      estimatedCompDate: new Date('2025-03-31'),
+      currentStageId: 66, // Currently at LOAN02: Documents Submitted to Bank (stage ID 66)
       clientId: createdClients[3].id,
     },
   })
 
   console.log('✅ Created 4 sample files')
 
-  // 9. Create File Stages
-  console.log('📊 Creating file stages...')
+  // 9. Create File Stages (tracking progress)
+  console.log('📊 Creating file stage tracking...')
+
+  // Helper function to create file stages
+  async function createFileStages(
+    fileId: number,
+    startStageId: number,
+    endStageId: number,
+    currentStageId: number,
+    baseDate: Date
+  ) {
+    const stages = []
+    let dayCounter = 0
+
+    for (let stageId = startStageId; stageId <= endStageId; stageId++) {
+      const isCompleted = stageId < currentStageId
+      const isCurrent = stageId === currentStageId
+
+      if (isCompleted) {
+        // Completed stages - add date and completed status
+        stages.push({
+          fileId,
+          stageId,
+          date: new Date(baseDate.getTime() + dayCounter * 24 * 60 * 60 * 1000),
+          status: 'Completed',
+          remarks: `Completed stage ${stageId}`,
+        })
+        dayCounter += 3 // 3 days between each completed stage
+      } else if (isCurrent) {
+        // Current stage - In Progress with recent date
+        stages.push({
+          fileId,
+          stageId,
+          date: new Date(baseDate.getTime() + dayCounter * 24 * 60 * 60 * 1000),
+          status: 'In Progress',
+          remarks: 'Currently working on this stage',
+        })
+      }
+      // Pending stages are NOT created in file_stages table yet
+      // They will show up in timeline from stage_masters but with no file_stage record
+    }
+
+    return stages
+  }
+
+  // File 1 (SPA Conveyancing - 17 stages total, currently at stage 3)
+  const file1Stages = await createFileStages(
+    file1.id,
+    1, // Start at CONV01
+    17, // End at CONV17
+    3, // Current stage: CONV03 - Agreement Execution
+    new Date('2024-12-15')
+  )
+
+  // File 2 (POT - 11 stages total, currently at stage 28 which is POT11 - Completed)
+  const file2Stages = await createFileStages(
+    file2.id,
+    18, // Start at POT01 (stage ID 18)
+    28, // End at POT11 (stage ID 28)
+    28, // Current stage: POT11 - Completed (all stages done)
+    new Date('2025-01-10')
+  )
+
+  // File 3 (Litigation LOD - 7 stages, currently at LOD05)
+  const file3Stages = await createFileStages(
+    file3.id,
+    58, // Start at LOD01 (stage ID 58)
+    64, // End at LOD07 (stage ID 64)
+    62, // Current stage: LOD05 - Service to the Demanded Party (stage ID 62)
+    new Date('2025-01-20')
+  )
+
+  // File 4 (LOAN - 5 stages, currently at LOAN02)
+  const file4Stages = await createFileStages(
+    file4.id,
+    65, // Start at LOAN01 (stage ID 65)
+    69, // End at LOAN05 (stage ID 69)
+    66, // Current stage: LOAN02 - Documents Submitted to Bank (stage ID 66)
+    new Date('2025-02-01')
+  )
+
+  // Combine all stages and create them
+  const allFileStages = [...file1Stages, ...file2Stages, ...file3Stages, ...file4Stages]
+
   await prisma.fileStage.createMany({
-    data: [
-      // File 1 stages
-      { fileId: file1.id, stageId: 10, date: new Date('2025-01-15'), status: 'Completed', remarks: 'Booking confirmed' },
-      { fileId: file1.id, stageId: 11, date: new Date('2025-01-20'), status: 'Completed', remarks: 'Scheduled for next week' },
-      { fileId: file1.id, stageId: 12, date: new Date('2025-01-25'), status: 'In Progress', remarks: 'Awaiting client' },
-
-      // File 2 stages
-      { fileId: file2.id, stageId: 15, date: new Date('2025-01-20'), status: 'Completed', remarks: 'File opened' },
-      { fileId: file2.id, stageId: 16, date: new Date('2025-01-25'), status: 'Completed', remarks: 'All documents received' },
-      { fileId: file2.id, stageId: 19, date: new Date('2025-02-15'), status: 'Completed', remarks: 'File successfully closed' },
-
-      // File 3 stages (Litigation)
-      { fileId: file3.id, stageId: 20, date: new Date('2025-02-01'), status: 'Completed', remarks: 'Case filed in court' },
-      { fileId: file3.id, stageId: 21, date: new Date('2025-02-10'), status: 'Completed', remarks: 'Documents submitted' },
-      { fileId: file3.id, stageId: 22, date: new Date('2025-03-01'), status: 'Pending', remarks: 'Hearing date set' },
-    ],
+    data: allFileStages,
   })
 
-  console.log('✅ Created file stage tracking records')
+  console.log(`✅ Created ${allFileStages.length} file stage tracking records`)
 
   console.log('\n🎉 Database seeding completed successfully!')
-  console.log('\n📝 Test Credentials:')
-  console.log('━'.repeat(50))
-  console.log('Email: admin@superlawyer.com | Password: SuperLawyer@2025!')
-  console.log('Email: marketing@superlawyer.com | Password: SuperLawyer@2025!')
-  console.log('Email: accounts@superlawyer.com | Password: SuperLawyer@2025!')
-  console.log('Email: pot@superlawyer.com | Password: SuperLawyer@2025!')
-  console.log('Email: litigation@superlawyer.com | Password: SuperLawyer@2025!')
-  console.log('━'.repeat(50))
+  console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('📝 TEST CREDENTIALS (Password: SuperLawyer@2025!)')
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('\n👑 ADMIN ROLE:')
+  console.log('  admin.marketing@superlawyer.com      - Admin - Marketing')
+  console.log('  admin.accounts@superlawyer.com       - Admin - Accounts')
+  console.log('  admin.pot-poc@superlawyer.com        - Admin - POT/POC')
+  console.log('  admin.litigation@superlawyer.com     - Admin - Litigation')
+  console.log('  admin.co-tat@superlawyer.com         - Admin - CO TAT')
+  console.log('  admin.hr@superlawyer.com             - Admin - HR')
+  console.log('\n👔 MANAGER ROLE:')
+  console.log('  manager.marketing@superlawyer.com    - Manager - Marketing')
+  console.log('  manager.accounts@superlawyer.com     - Manager - Accounts')
+  console.log('  manager.pot-poc@superlawyer.com      - Manager - POT/POC')
+  console.log('  manager.litigation@superlawyer.com   - Manager - Litigation')
+  console.log('  manager.co-tat@superlawyer.com       - Manager - CO TAT')
+  console.log('  manager.hr@superlawyer.com           - Manager - HR')
+  console.log('\n👤 USER ROLE:')
+  console.log('  user.marketing@superlawyer.com       - User - Marketing')
+  console.log('  user.accounts@superlawyer.com        - User - Accounts')
+  console.log('  user.pot-poc@superlawyer.com         - User - POT/POC')
+  console.log('  user.litigation@superlawyer.com      - User - Litigation')
+  console.log('  user.co-tat@superlawyer.com          - User - CO TAT')
+  console.log('  user.hr@superlawyer.com              - User - HR')
+  console.log('\n🏆 PIC/AGENTS (for testing Agent Performance):')
+  console.log('  ahmad.hafiz@superlawyer.com          - Ahmad Hafiz (POT/POC)')
+  console.log('  siti.nurhaliza@superlawyer.com       - Siti Nurhaliza (POT/POC)')
+  console.log('  lee.weiming@superlawyer.com          - Lee Wei Ming (Litigation)')
+  console.log('  rajesh.kumar@superlawyer.com         - Rajesh Kumar (Accounts)')
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('\n📊 SEEDED DATA SUMMARY')
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log(`✓ Company: Asiah Hisam & Co`)
+  console.log(`✓ Users: ${users.length} (3 roles × 6 departments + 4 PICs)`)
+  console.log(`✓ Stages: ${stages.length} (Conveyancing, POT/POC, Litigation, Loan, Developer)`)
+  console.log(`✓ Clients: 4 (Different names from PICs)`)
+  console.log(`✓ Properties: 2`)
+  console.log(`✓ Files: 4 (SPA, POT, Litigation, LOAN)`)
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('\n✨ Developed by RUBIX TECHNOLOGY (M) SDN. BHD.')
+  console.log('© 2024-2025 RBX Super Lawyer System\n')
 }
 
 main()

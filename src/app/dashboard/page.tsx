@@ -15,7 +15,13 @@ import Link from "next/link"
 
 export default async function DashboardPage() {
   const session = await auth()
-  const companyId = parseInt(session?.user?.companyId as string)
+
+  // Ensure companyId is a valid number
+  if (!session?.user?.companyId) {
+    return <div>Error: No company associated with user</div>
+  }
+
+  const companyId = Number(session.user.companyId)
 
   // Fetch real data from database
   const [
@@ -30,18 +36,22 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     // Total files count
     prisma.file.count({
-      where: { client: { companyId } }
+      where: {
+        client: {
+          companyId: companyId
+        }
+      }
     }),
 
     // Total clients count
     prisma.client.count({
-      where: { companyId }
+      where: { companyId: companyId }
     }),
 
     // Active files (not completed or cancelled)
     prisma.file.count({
       where: {
-        client: { companyId },
+        client: { companyId: companyId },
         fileStatus: { notIn: ['Completed', 'Cancelled'] }
       }
     }),
@@ -49,7 +59,7 @@ export default async function DashboardPage() {
     // Completed files
     prisma.file.count({
       where: {
-        client: { companyId },
+        client: { companyId: companyId },
         fileStatus: 'Completed'
       }
     }),
@@ -57,18 +67,34 @@ export default async function DashboardPage() {
     // Total revenue (sum of paid amounts)
     prisma.financial.aggregate({
       _sum: { paidToDate: true },
-      where: { file: { client: { companyId } } }
+      where: {
+        file: {
+          client: {
+            companyId: companyId
+          }
+        }
+      }
     }),
 
     // Outstanding payments (sum of balance unpaid)
     prisma.financial.aggregate({
       _sum: { balanceUnpaid: true },
-      where: { file: { client: { companyId } } }
+      where: {
+        file: {
+          client: {
+            companyId: companyId
+          }
+        }
+      }
     }),
 
     // Recent files (last 5)
     prisma.file.findMany({
-      where: { client: { companyId } },
+      where: {
+        client: {
+          companyId: companyId
+        }
+      },
       include: { client: true },
       orderBy: { createdAt: 'desc' },
       take: 5
@@ -77,7 +103,11 @@ export default async function DashboardPage() {
     // Files grouped by type
     prisma.file.groupBy({
       by: ['fileType'],
-      where: { client: { companyId } },
+      where: {
+        client: {
+          companyId: companyId
+        }
+      },
       _count: { id: true }
     })
   ])

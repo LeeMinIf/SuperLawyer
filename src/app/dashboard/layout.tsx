@@ -9,8 +9,9 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
-  // Start with sidebar closed to avoid showing it first on mobile
+  // Start with sidebar open on desktop, closed on mobile
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isCollapsed, setIsCollapsed] = useState(false);
 
   // Open sidebar on desktop after initial render
   useEffect(() => {
@@ -19,22 +20,30 @@ export default function DashboardLayout({
     }
   }, []);
 
-  const toggleSidebar = () => {
-    setIsSidebarOpen(!isSidebarOpen);
-  };
-
   return (
     <div className="min-h-screen bg-white">
-      <Navbar onMenuClick={toggleSidebar} />
-      <div className="flex">
-        <Sidebar
-          isOpen={isSidebarOpen}
-          onClose={() => setIsSidebarOpen(false)}
-        />
-        <main className="flex-1 p-6 transition-all duration-300">
-          {children}
-        </main>
-      </div>
+      <Navbar
+        isCollapsed={isCollapsed}
+        onToggleCollapse={() => setIsCollapsed(!isCollapsed)}
+        isSidebarOpen={isSidebarOpen}
+        onToggleSidebar={() => setIsSidebarOpen(!isSidebarOpen)}
+      />
+      <Sidebar
+        isOpen={isSidebarOpen}
+        onClose={() => setIsSidebarOpen(false)}
+        isCollapsed={isCollapsed}
+      />
+      <main
+        className={`p-6 transition-all duration-300 ${
+          isSidebarOpen
+            ? isCollapsed
+              ? 'lg:ml-20'
+              : 'lg:ml-64'
+            : ''
+        }`}
+      >
+        {children}
+      </main>
     </div>
   );
 }

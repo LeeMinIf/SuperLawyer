@@ -15,6 +15,7 @@ import { ClientTable } from "@/components/clients/ClientTable"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Skeleton } from "@/components/ui/skeleton"
 
 interface Client {
   id: number
@@ -35,6 +36,7 @@ export default function ClientsPage() {
   const [clients, setClients] = useState<Client[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
+  const [searchQuery, setSearchQuery] = useState("")
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
 
@@ -50,7 +52,20 @@ export default function ClientsPage() {
     if (status === "authenticated") {
       fetchClients()
     }
-  }, [status, search, page])
+  }, [status, searchQuery, page])
+
+  // Handle search when user presses Enter
+  const handleSearchKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      handleSearch()
+    }
+  }
+
+  // Handle search button click
+  const handleSearch = () => {
+    setSearchQuery(search)
+    setPage(1)
+  }
 
   async function fetchClients() {
     try {
@@ -62,7 +77,7 @@ export default function ClientsPage() {
         limit: "20",
       })
 
-      if (search) params.append("search", search)
+      if (searchQuery) params.append("search", searchQuery)
 
       const response = await fetch(`/api/clients?${params.toString()}`)
       const data = await response.json()
@@ -106,11 +121,39 @@ export default function ClientsPage() {
 
   if (status === "loading" || loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading clients...</p>
+      <div className="container mx-auto py-6 space-y-6">
+        {/* Header Skeleton */}
+        <div className="flex items-center justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-9 w-32" />
+            <Skeleton className="h-5 w-64" />
+          </div>
+          <Skeleton className="h-10 w-32" />
         </div>
+
+        {/* Search Skeleton */}
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-32" />
+          </CardHeader>
+          <CardContent>
+            <Skeleton className="h-10 w-full" />
+          </CardContent>
+        </Card>
+
+        {/* Table Skeleton */}
+        <Card>
+          <CardContent className="pt-6">
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          </CardContent>
+        </Card>
       </div>
     )
   }
@@ -143,14 +186,20 @@ export default function ClientsPage() {
           <CardTitle className="text-lg">Search Clients</CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="relative">
-            <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search by name, NRIC, phone, or email..."
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              className="pl-9"
-            />
+          <div className="flex gap-2">
+            <div className="relative flex-1">
+              <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
+              <Input
+                placeholder="Search by name, NRIC, phone, or email... (Press Enter)"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyPress={handleSearchKeyPress}
+                className="pl-9"
+              />
+            </div>
+            <Button onClick={handleSearch} variant="default">
+              Search
+            </Button>
           </div>
         </CardContent>
       </Card>

@@ -22,6 +22,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Skeleton } from "@/components/ui/skeleton"
 
 interface File {
   id: number
@@ -42,6 +43,7 @@ export default function FilesPage() {
   const [files, setFiles] = useState<File[]>([])
   const [loading, setLoading] = useState(true)
   const [search, setSearch] = useState("")
+  const [searchQuery, setSearchQuery] = useState("")
   const [fileType, setFileType] = useState<string>("all")
   const [fileStatus, setFileStatus] = useState<string>("all")
   const [page, setPage] = useState(1)
@@ -59,7 +61,20 @@ export default function FilesPage() {
     if (status === "authenticated") {
       fetchFiles()
     }
-  }, [status, search, fileType, fileStatus, page])
+  }, [status, searchQuery, fileType, fileStatus, page])
+
+  // Handle search when user presses Enter
+  const handleSearchKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      handleSearch()
+    }
+  }
+
+  // Handle search button click
+  const handleSearch = () => {
+    setSearchQuery(search)
+    setPage(1)
+  }
 
   async function fetchFiles() {
     try {
@@ -71,7 +86,7 @@ export default function FilesPage() {
         limit: "20",
       })
 
-      if (search) params.append("search", search)
+      if (searchQuery) params.append("search", searchQuery)
       if (fileType !== "all") params.append("fileType", fileType)
       if (fileStatus !== "all") params.append("fileStatus", fileStatus)
 
@@ -115,11 +130,45 @@ export default function FilesPage() {
 
   if (status === "loading" || loading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading files...</p>
+      <div className="container mx-auto py-6 space-y-6">
+        {/* Header Skeleton */}
+        <div className="flex items-center justify-between">
+          <div className="space-y-2">
+            <Skeleton className="h-9 w-32" />
+            <Skeleton className="h-5 w-64" />
+          </div>
+          <Skeleton className="h-10 w-32" />
         </div>
+
+        {/* Filters Skeleton */}
+        <Card>
+          <CardHeader>
+            <Skeleton className="h-6 w-24" />
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+              <div className="md:col-span-2">
+                <Skeleton className="h-10 w-full" />
+              </div>
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-10 w-full" />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Table Skeleton */}
+        <Card>
+          <CardContent className="pt-6">
+            <div className="space-y-3">
+              <Skeleton className="h-10 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+              <Skeleton className="h-16 w-full" />
+            </div>
+          </CardContent>
+        </Card>
       </div>
     )
   }
@@ -155,19 +204,25 @@ export default function FilesPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
             {/* Search */}
             <div className="md:col-span-2">
               <div className="relative">
                 <Search className="absolute left-3 top-3 h-4 w-4 text-muted-foreground" />
                 <Input
-                  placeholder="Search by ref number, client, PIC..."
+                  placeholder="Search by ref number, client, PIC... (Press Enter)"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
+                  onKeyPress={handleSearchKeyPress}
                   className="pl-9"
                 />
               </div>
             </div>
+
+            {/* Search Button */}
+            <Button onClick={handleSearch} variant="default">
+              Search
+            </Button>
 
             {/* File Type Filter */}
             <Select value={fileType} onValueChange={setFileType}>

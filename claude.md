@@ -215,14 +215,16 @@ company     Company  @relation
 
 ### TABLE: Client
 ```prisma
-id          Int      @id @default(autoincrement())
-name        String
-nric        String?
-phone       String?
-address     String?
-companyId   Int
-company     Company  @relation
-files       File[]
+id              Int      @id @default(autoincrement())
+name            String
+nric            String?
+phone           String?
+address         String?
+email           String?  // Client email address
+businessLicense String?  // Business license for litigation business clients
+companyId       Int
+company         Company  @relation
+files           File[]
 ```
 
 ### TABLE: Property
@@ -236,6 +238,9 @@ purchasePrice   Decimal?
 loanAmount      Decimal?
 projectName     String?
 title           String?
+markupPrice     Decimal? // Markup/selling price for SPA
+consent         String?  // Consent status for POT/POC
+titleType       String?  // Title type for TAT manager
 files           File[]
 ```
 
@@ -271,6 +276,24 @@ pairingFile         String?
 year                Int?
 sourceSheet         String?   // For import tracking
 department          String?   // Marketing, POT, etc
+
+// Additional fields from old database
+actingFor           String?   // P/V/P&V (Purchaser/Vendor/Both) for SPA files
+bank                String?   // Bank name for LOAN files
+bankBranch          String?   // CAWANGAN BANK
+agentBanker         String?   // Agent or banker name
+agencyBank          String?   // Agency or bank name
+loanSolicitor       String?   // Loan solicitor name
+purchaserSolicitor  String?   // Purchaser solicitor name
+vendorSolicitor     String?   // Vendor solicitor name
+
+// Date tracking fields for TAT management
+dateReceivedLI      DateTime? // Date received Letter of Instruction
+dateClosedFile      DateTime? // Date file was closed
+spaDate             DateTime? // Sale & Purchase Agreement date
+completionDate      DateTime? // Actual completion date
+estimatedCompDate   DateTime? // Estimated completion date
+
 clientId            Int
 client              Client    @relation
 propertyId          Int?
@@ -340,8 +363,7 @@ User (∞) --- (1) Company
 Claude must determine mapping based on keyword detection.
 
 5.1 Client-related fields
-pgsql
-
+```
 "CLIENT NAME", "PURCHASER NAME", "VENDOR NAME", "NAME", "BUSINESS NAME"
  → clients.name
 
@@ -350,11 +372,18 @@ pgsql
 
 "CONTACT", "PHONE", "NO PHONE"
  → clients.phone
-5.2 File metadata
-arduino
 
+"EMAIL"
+ → clients.email
+
+"BUSINESS LICENSES"
+ → clients.businessLicense
+```
+
+5.2 File metadata
+```
 "REF NUMBER", "REF NUM", "AH REF NUMBER"
- → files.ref_number
+ → files.refNumber
 
 "PIC"
  → files.pic
@@ -363,38 +392,94 @@ arduino
  → files.dof
 
 "HANDOVER DATE"
- → files.handover_date
+ → files.handoverDate
 
 "FILE STATUS", "STATUS FILE"
- → files.file_status
-5.3 Property mapping
-python
+ → files.fileStatus
 
+"PAIRING FILE"
+ → files.pairingFile
+
+"ACT FOR P/V/P&V"
+ → files.actingFor
+
+"BANK"
+ → files.bank
+
+"CAWANGAN BANK"
+ → files.bankBranch
+
+"AGENT/BANKER"
+ → files.agentBanker
+
+"AGENCY/BANK"
+ → files.agencyBank
+
+"LOAN SOLICITOR"
+ → files.loanSolicitor
+
+"PURCHASER SOLICITOR"
+ → files.purchaserSolicitor
+
+"VENDOR SOLICITOR"
+ → files.vendorSolicitor
+
+"DATE RECEIVED LI"
+ → files.dateReceivedLI
+
+"DATE CLOSED FILE"
+ → files.dateClosedFile
+
+"SPA DATE"
+ → files.spaDate
+
+"COMPLETION DATE"
+ → files.completionDate
+
+"EST. COMP. DATE"
+ → files.estimatedCompDate
+```
+
+5.3 Property mapping
+```
 "PROPERTY ADDRESS", "ADDRESS CLIENT", "PROPERTY DETAIL"
- → property.property_address
+ → property.propertyAddress
 
 "PROPERTY TYPE"
- → property.property_type
+ → property.propertyType
 
 "UNIT NO", "NO UNIT"
- → property.unit_no
+ → property.unitNo
 
 "DEVELOPER NAME"
- → property.developer_name
+ → property.developerName
 
 "PURCHASE PRICE"
- → property.purchase_price
+ → property.purchasePrice
 
 "LOAN AMOUNT"
- → property.loan_amount
-5.4 Financial mapping
-arduino
+ → property.loanAmount
 
+"MARK UP PRICE", "SELLING PRICE"
+ → property.markupPrice
+
+"CONSENT"
+ → property.consent
+
+"TITLE"
+ → property.title
+
+"TITLE TYPE"
+ → property.titleType
+```
+
+5.4 Financial mapping
+```
 "TOTAL QUOTATION", "TOTAL QUO"
- → financial.total_quotation
+ → financial.totalQuotation
 
 "LEGAL FEES"
- → financial.legal_fees
+ → financial.legalFees
 
 "DISBURSEMENT", "DISB"
  → financial.disbursement
@@ -402,16 +487,30 @@ arduino
 "SST"
  → financial.sst
 
-"BALANCE UNPAID"
- → financial.balance_unpaid
-5.5 Stages mapping
-arduino
+"STAMP DUTY"
+ → financial.stampDuty
 
+"BALANCE UNPAID"
+ → financial.balanceUnpaid
+
+"PAID TO DATE", "TOTAL PAID TO DATE"
+ → financial.paidToDate
+
+"STATUS PAYMENT"
+ → financial.statusPayment
+```
+
+5.5 Stages mapping
+```
 "STAGES", "CURRENT STAGE"
- → file_stages
+ → file_stages (create FileStage entry)
 
 "STAGE REMARKS"
  → file_stages.remarks
+
+"STATUS FILE"
+ → file_stages.status (Pending, Completed, Overdue)
+```
 5.6 Auto-detect file type
 Claude must infer:
 
