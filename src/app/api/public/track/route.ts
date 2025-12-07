@@ -197,11 +197,22 @@ export async function POST(req: NextRequest) {
         handoverDate: file.handoverDate,
         estimatedCompDate: file.estimatedCompDate,
         completionDate: file.completionDate,
+        actingFor: file.actingFor, // P/V/P&V
       },
       client: {
         name: file.client.name,
         phone: file.client.phone,
         email: file.client.email,
+      },
+      // For SPA files, we can have vendor and purchaser
+      // If actingFor is 'P', client is purchaser (vendor would be different)
+      // If actingFor is 'V', client is vendor (purchaser would be different)
+      // If actingFor is 'P&V', we're acting for both
+      vendor: {
+        name: file.actingFor === 'P' ? 'N/A' : file.client.name,
+      },
+      purchaser: {
+        name: file.actingFor === 'V' ? 'N/A' : file.client.name,
       },
       property: file.property
         ? {

@@ -5,12 +5,11 @@
  * Allows clients to track their case progress using reference number only
  */
 
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import Link from 'next/link'
-import { Search, CheckCircle2, Clock, AlertCircle, MapPin, Calendar, DollarSign, Home } from 'lucide-react'
+import { Search, CheckCircle2, Clock, AlertCircle, MapPin, Calendar, Home, Circle, X } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Badge } from '@/components/ui/badge'
 import { ThemeToggle } from '@/components/theme-toggle'
 
@@ -24,11 +23,18 @@ interface TrackingData {
     dof: string
     estimatedCompDate: string
     completionDate?: string
+    actingFor?: string
   }
   client: {
     name: string
     phone: string
     email: string
+  }
+  vendor: {
+    name: string
+  }
+  purchaser: {
+    name: string
   }
   property: {
     address: string
@@ -70,7 +76,23 @@ export default function PublicTrackerPage() {
   const [loading, setLoading] = useState(false)
   const [trackingData, setTrackingData] = useState<TrackingData | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [currentDateTime] = useState(new Date())
+  const [currentDateTime, setCurrentDateTime] = useState(new Date())
+  const [location] = useState('Bandar Baru Bangi, Selangor')
+  const [mounted, setMounted] = useState(false)
+
+  // Handle client-side mounting
+  useEffect(() => {
+    setMounted(true)
+  }, [])
+
+  // Update time every second
+  useEffect(() => {
+    const timer = setInterval(() => {
+      setCurrentDateTime(new Date())
+    }, 1000) // Update every second
+
+    return () => clearInterval(timer)
+  }, [])
 
   const handleSearch = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -126,47 +148,66 @@ export default function PublicTrackerPage() {
     })
   }
 
+  const formatTime = (date: Date) => {
+    return date.toLocaleTimeString('en-MY', {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: true,
+    })
+  }
+
   const getStatusIcon = (stage: TrackingData['timeline'][0]) => {
     if (stage.isCompleted) {
-      return <CheckCircle2 className="h-6 w-6 text-green-500" />
+      return <CheckCircle2 className="h-5 w-5 text-green-500 flex-shrink-0" />
     }
     if (stage.isCurrent) {
-      return <Clock className="h-6 w-6 text-blue-500" />
+      return (
+        <div className="h-5 w-5 rounded-full border-4 border-blue-500 bg-white flex-shrink-0" />
+      )
     }
-    return <div className="h-6 w-6 rounded-full border-2 border-gray-300" />
+    return <Circle className="h-5 w-5 text-gray-300 flex-shrink-0" />
   }
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="bg-card border-b shadow-sm">
-        <div className="container mx-auto px-4 py-6">
+    <div className="min-h-screen bg-background flex flex-col">
+      {/* Fixed Header */}
+      <div className="sticky top-0 z-[100] bg-card border-b shadow-sm backdrop-blur-sm bg-card/95">
+        <div className="container mx-auto px-4 py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-4">
+            <div className="flex items-center space-x-3">
               {/* Logo */}
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-gradient-to-br from-blue-600 to-purple-600 rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-xl">AH</span>
-                </div>
-                <div className="ml-3">
-                  <h1 className="text-2xl font-bold text-foreground">RBX Super Lawyer</h1>
-                  <p className="text-sm text-muted-foreground">File Tracking System</p>
-                </div>
+              <div>
+                <h1 className="text-xl font-bold text-foreground">RBX Super Lawyer</h1>
+                <p className="text-xs text-muted-foreground">File Tracking System</p>
               </div>
             </div>
 
             {/* Date & Location & Actions */}
             <div className="flex items-center space-x-4">
-              <div className="hidden md:flex flex-col items-end text-sm text-muted-foreground">
-                <div className="flex items-center space-x-2">
-                  <Calendar className="h-4 w-4" />
-                  <span>{currentDateTime.toLocaleDateString('en-MY', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' })}</span>
+              {mounted && (
+                <div className="hidden md:flex flex-col items-end text-xs text-muted-foreground">
+                  <div className="flex items-center space-x-2">
+                    <Clock className="h-3 w-3" />
+                    <span className="font-semibold text-foreground">{formatTime(currentDateTime)}</span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <Calendar className="h-3 w-3" />
+                    <span>
+                      {currentDateTime.toLocaleDateString('en-MY', {
+                        weekday: 'long',
+                        day: 'numeric',
+                        month: 'long',
+                        year: 'numeric',
+                      })}
+                    </span>
+                  </div>
+                  <div className="flex items-center space-x-2">
+                    <MapPin className="h-3 w-3" />
+                    <span>{location}</span>
+                  </div>
                 </div>
-                <div className="flex items-center space-x-2 mt-1">
-                  <MapPin className="h-4 w-4" />
-                  <span>Kota Bharu, Kelantan</span>
-                </div>
-              </div>
+              )}
               <Link href="/">
                 <Button variant="outline" size="icon">
                   <Home className="h-4 w-4" />
@@ -178,233 +219,240 @@ export default function PublicTrackerPage() {
         </div>
       </div>
 
-      {/* Main Content */}
-      <div className="container mx-auto px-4 py-12">
-        {/* Search Section */}
-        <Card className="max-w-2xl mx-auto mb-8">
-          <CardHeader>
-            <CardTitle className="text-2xl">Track Your File</CardTitle>
-            <CardDescription>
-              Enter your reference number to view the current status of your case
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={handleSearch} className="space-y-4">
-              <div className="flex space-x-2">
+      {/* Main Content - Split Layout */}
+      <div className="flex-1 flex flex-col lg:flex-row relative">
+        {/* Left Side - Search Form & File Details */}
+        <div className={`lg:w-[400px] border-r bg-card p-6 relative z-10 ${!trackingData ? 'flex flex-col justify-center' : 'space-y-6'}`}>
+          {/* Logo Badge - Only show when file is found */}
+          {trackingData && (
+            <>
+              <div className="flex justify-center">
+                <div className="w-20 h-20 bg-gradient-to-br from-yellow-500 to-yellow-600 rounded-full flex items-center justify-center border-4 border-yellow-700 shadow-lg">
+                  <span className="text-white font-bold text-2xl">AH</span>
+                </div>
+              </div>
+              <div className="text-center pb-4 border-b">
+                <h2 className="text-2xl font-bold text-foreground">Reference Status Checker</h2>
+              </div>
+            </>
+          )}
+
+          <div className={trackingData ? '' : 'space-y-6'}>
+            {/* Title - Only show when no tracking data */}
+            {!trackingData && (
+              <div className="text-center">
+                <h2 className="text-2xl font-bold text-foreground">Reference Status Checker</h2>
+                <p className="text-sm text-muted-foreground mt-2">
+                  Enter your reference number to view its status.
+                </p>
+              </div>
+            )}
+
+            {/* Search Form */}
+            <div className="space-y-4">
+            <div>
+              <label className="text-sm font-medium text-foreground mb-2 block">
+                Reference Number
+              </label>
+              <div className="relative">
                 <Input
                   type="text"
-                  placeholder="e.g., AHS/SPA/QH/02/09-25/IAM"
+                  placeholder="e.g., AHS/SPA/QH/02/06-25/IAM"
                   value={refNumber}
                   onChange={(e) => setRefNumber(e.target.value)}
-                  className="flex-1"
+                  className="w-full pr-10"
                 />
-                <Button type="submit" disabled={loading}>
-                  {loading ? (
-                    <>
-                      <Clock className="mr-2 h-4 w-4 animate-spin" />
-                      Searching...
-                    </>
-                  ) : (
-                    <>
-                      <Search className="mr-2 h-4 w-4" />
-                      Search
-                    </>
-                  )}
-                </Button>
+                {refNumber && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRefNumber('')
+                      setTrackingData(null)
+                      setError(null)
+                    }}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 hover:bg-muted rounded-full transition-colors"
+                  >
+                    <X className="h-4 w-4 text-muted-foreground" />
+                  </button>
+                )}
               </div>
+            </div>
 
-              {error && (
-                <div className="flex items-center space-x-2 text-red-600 bg-red-50 p-3 rounded-md">
-                  <AlertCircle className="h-5 w-5" />
-                  <span>{error}</span>
-                </div>
+            <Button
+              onClick={handleSearch}
+              disabled={loading}
+              className="w-full transition-opacity hover:opacity-90"
+              style={{
+                backgroundColor: 'hsl(var(--foreground))',
+                color: 'hsl(var(--background))'
+              }}
+            >
+              {loading ? (
+                <>
+                  <Clock className="mr-2 h-4 w-4 animate-spin" />
+                  Searching...
+                </>
+              ) : (
+                'Search'
               )}
-            </form>
-          </CardContent>
-        </Card>
+            </Button>
 
-        {/* Results Section */}
-        {trackingData && (
-          <div className="max-w-6xl mx-auto space-y-6">
-            {/* File Overview */}
-            <Card>
-              <CardHeader>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-xl">{trackingData.file.refNumber}</CardTitle>
-                    <CardDescription>File Type: {trackingData.file.fileType}</CardDescription>
-                  </div>
-                  <Badge variant={trackingData.file.fileStatus === 'Completed' ? 'default' : 'secondary'}>
-                    {trackingData.file.fileStatus}
-                  </Badge>
-                </div>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-                  {/* Client Info */}
-                  <div>
-                    <h3 className="font-semibold text-foreground mb-2">Client Information</h3>
-                    <p className="text-foreground font-medium">{trackingData.client.name}</p>
-                    <p className="text-sm text-muted-foreground">{trackingData.client.phone}</p>
-                    {trackingData.client.email && (
-                      <p className="text-sm text-muted-foreground">{trackingData.client.email}</p>
-                    )}
-                  </div>
-
-                  {/* Property Info */}
-                  {trackingData.property && (
-                    <div>
-                      <h3 className="font-semibold text-foreground mb-2">Property Details</h3>
-                      <p className="text-sm text-foreground">{trackingData.property.address}</p>
-                      <p className="text-sm text-muted-foreground mt-1">
-                        <span className="font-medium">Unit:</span> {trackingData.property.unitNo}
-                      </p>
-                      <p className="text-sm text-muted-foreground">
-                        <span className="font-medium">Value:</span> {formatCurrency(trackingData.property.purchasePrice)}
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Case Info */}
-                  <div>
-                    <h3 className="font-semibold text-foreground mb-2">Case Information</h3>
-                    <p className="text-sm text-muted-foreground">
-                      <span className="font-medium">PIC:</span> {trackingData.file.pic}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      <span className="font-medium">Date Opened:</span> {formatDate(trackingData.file.dof)}
-                    </p>
-                    <p className="text-sm text-muted-foreground">
-                      <span className="font-medium">Est. Completion:</span> {formatDate(trackingData.file.estimatedCompDate)}
-                    </p>
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Progress Overview */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Progress Overview</CardTitle>
-                <CardDescription>
-                  Current Stage: <span className="font-semibold text-foreground">{trackingData.progress.currentStage}</span>
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between text-sm">
-                    <span className="text-muted-foreground">
-                      Completed {trackingData.progress.completedStages} of {trackingData.progress.totalStages} stages
-                    </span>
-                    <span className="font-semibold text-blue-600">
-                      {trackingData.progress.progressPercentage}%
-                    </span>
-                  </div>
-                  <div className="w-full bg-muted rounded-full h-3">
-                    <div
-                      className="bg-gradient-to-r from-blue-500 to-purple-500 h-3 rounded-full transition-all duration-500"
-                      style={{ width: `${trackingData.progress.progressPercentage}%` }}
-                    />
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Timeline */}
-            <Card>
-              <CardHeader>
-                <CardTitle>Stage Timeline</CardTitle>
-                <CardDescription>Detailed progress of your case</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="relative">
-                  {/* Timeline Line */}
-                  <div className="absolute left-[15px] top-0 bottom-0 w-[2px] bg-border" />
-
-                  {/* Timeline Items */}
-                  <div className="space-y-6">
-                    {trackingData.timeline.map((stage, index) => (
-                      <div key={stage.stageId} className="relative flex items-start space-x-4">
-                        {/* Icon */}
-                        <div className="relative z-10 bg-background">
-                          {getStatusIcon(stage)}
-                        </div>
-
-                        {/* Content */}
-                        <div className="flex-1 bg-card border rounded-lg p-4 shadow-sm">
-                          <div className="flex items-start justify-between">
-                            <div className="flex-1">
-                              <div className="flex items-center space-x-2">
-                                <h4 className="font-semibold text-foreground">{stage.stageName}</h4>
-                                <Badge variant={stage.isCompleted ? 'default' : stage.isCurrent ? 'secondary' : 'outline'}>
-                                  {stage.status}
-                                </Badge>
-                              </div>
-                              <p className="text-sm text-muted-foreground mt-1">{stage.stageDescription}</p>
-                              {stage.remarks && (
-                                <p className="text-sm text-muted-foreground mt-2 italic">
-                                  Remarks: {stage.remarks}
-                                </p>
-                              )}
-                            </div>
-                            {stage.date && (
-                              <div className="text-right ml-4">
-                                <p className="text-sm font-medium text-foreground">{formatDate(stage.date)}</p>
-                              </div>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              </CardContent>
-            </Card>
-
-            {/* Financial Summary (if available) */}
-            {trackingData.financial && (
-              <Card>
-                <CardHeader>
-                  <CardTitle>Financial Summary</CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-                    <div>
-                      <p className="text-sm text-muted-foreground">Total Quotation</p>
-                      <p className="text-lg font-semibold text-foreground">
-                        {formatCurrency(trackingData.financial.totalQuotation)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Paid to Date</p>
-                      <p className="text-lg font-semibold text-green-600">
-                        {formatCurrency(trackingData.financial.paidToDate)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Balance Unpaid</p>
-                      <p className="text-lg font-semibold text-red-600">
-                        {formatCurrency(trackingData.financial.balanceUnpaid)}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-sm text-muted-foreground">Payment Status</p>
-                      <Badge variant={trackingData.financial.statusPayment === 'Paid in Full' ? 'default' : 'secondary'}>
-                        {trackingData.financial.statusPayment}
-                      </Badge>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+            {error && (
+              <div className="flex items-center space-x-2 text-red-600 bg-red-50 dark:bg-red-950 p-3 rounded-md text-sm">
+                <AlertCircle className="h-4 w-4 flex-shrink-0" />
+                <span>{error}</span>
+              </div>
             )}
           </div>
-        )}
+
+          {/* File Details */}
+          {trackingData && (
+            <div className="pt-4 border-t space-y-4">
+              <h3 className="font-semibold text-lg text-foreground">File Details</h3>
+
+              <div className="space-y-3 text-sm">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Vendor</span>
+                  <span className="font-medium text-foreground text-right">
+                    {trackingData.vendor.name}
+                  </span>
+                </div>
+
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Client / Purchaser</span>
+                  <span className="font-medium text-foreground text-right">
+                    {trackingData.purchaser.name}
+                  </span>
+                </div>
+
+                <div className="flex justify-between items-start">
+                  <span className="text-muted-foreground">Current Stage</span>
+                  <Badge variant="secondary" className="text-xs">
+                    {trackingData.progress.currentStageCode}
+                  </Badge>
+                </div>
+
+                {trackingData.property && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Property Address</span>
+                    <span className="font-medium text-foreground text-right max-w-[200px]">
+                      {trackingData.property.address}
+                    </span>
+                  </div>
+                )}
+
+                {trackingData.property && (
+                  <div className="flex justify-between">
+                    <span className="text-muted-foreground">Value</span>
+                    <span className="font-medium text-foreground">
+                      {formatCurrency(trackingData.property.purchasePrice)}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              <div className="pt-3 border-t text-center text-xs text-muted-foreground">
+                Powered by RBX
+              </div>
+            </div>
+          )}
+          </div>
+        </div>
+
+        {/* Right Side - Progress Timeline */}
+        <div className="flex-1 p-6 lg:p-8 bg-background overflow-y-auto">
+          {trackingData ? (
+            <div className="max-w-4xl mx-auto space-y-6">
+              {/* Header */}
+              <div>
+                <div className="flex items-center justify-between mb-2">
+                  <h2 className="text-2xl font-bold text-foreground">
+                    {trackingData.file.refNumber}
+                  </h2>
+                  <Badge variant={trackingData.file.fileStatus === 'Completed' ? 'default' : 'secondary'}>
+                    File Type: {trackingData.file.fileType}
+                  </Badge>
+                </div>
+                <p className="text-muted-foreground">
+                  Current Status: <span className="font-semibold text-blue-600">{trackingData.progress.currentStage}</span>
+                </p>
+              </div>
+
+              {/* Timeline */}
+              <div className="relative">
+                {/* Timeline Line */}
+                <div className="absolute left-[10px] top-6 bottom-6 w-[2px] bg-border" />
+
+                {/* Timeline Items */}
+                <div className="space-y-1">
+                  {trackingData.timeline.map((stage) => (
+                    <div
+                      key={stage.stageId}
+                      className={`relative flex items-start space-x-4 p-5 rounded-lg transition-colors ${
+                        stage.isCurrent
+                          ? 'bg-[#1e3a8a] dark:bg-[#1e3a8a] border-l-4 border-blue-400'
+                          : 'hover:bg-muted/50'
+                      }`}
+                    >
+                      {/* Icon */}
+                      <div className={`relative z-10 mt-1 ${stage.isCurrent ? 'bg-[#1e3a8a]' : 'bg-background'}`}>
+                        {getStatusIcon(stage)}
+                      </div>
+
+                      {/* Content */}
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-start justify-between gap-4">
+                          <div className="flex-1">
+                            <h4 className={`font-semibold text-base ${stage.isCurrent ? 'text-blue-300' : 'text-foreground'}`}>
+                              {stage.stageCode} - {stage.stageName}
+                            </h4>
+                            <p className={`text-sm mt-1 ${stage.isCurrent ? 'text-gray-300' : 'text-muted-foreground'}`}>
+                              {stage.stageDescription}
+                            </p>
+                            {stage.isCurrent && (
+                              <div className="mt-3 bg-blue-900/50 px-3 py-2 rounded-md">
+                                <p className="text-sm font-medium text-blue-200">
+                                  Current Status: {stage.status}
+                                </p>
+                              </div>
+                            )}
+                            {stage.remarks && (
+                              <p className={`text-sm mt-2 italic ${stage.isCurrent ? 'text-gray-300' : 'text-muted-foreground'}`}>
+                                Remarks: {stage.remarks}
+                              </p>
+                            )}
+                          </div>
+                          {stage.date && (
+                            <div className="text-right flex-shrink-0">
+                              <p className={`text-sm font-medium ${stage.isCurrent ? 'text-blue-200' : 'text-foreground'}`}>
+                                {formatDate(stage.date)}
+                              </p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="flex items-center justify-center h-full">
+              <div className="text-center text-muted-foreground">
+                <Search className="h-16 w-16 mx-auto mb-4 opacity-20" />
+                <p className="text-lg">Enter a reference number to view progress</p>
+              </div>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Footer */}
-      <div className="bg-card border-t mt-12">
-        <div className="container mx-auto px-4 py-6 text-center text-sm text-muted-foreground">
-          <p>Developed by <span className="font-semibold text-foreground">RUBIX TECHNOLOGY (M) SDN. BHD.</span></p>
+      <div className="bg-card border-t">
+        <div className="container mx-auto px-4 py-4 text-center text-xs text-muted-foreground">
+          <p>
+            Developed by <span className="font-semibold text-foreground">RUBIX TECHNOLOGY (M) SDN. BHD.</span>
+          </p>
           <p className="mt-1">© {new Date().getFullYear()} RBX Super Lawyer System. All rights reserved.</p>
         </div>
       </div>

@@ -46,17 +46,13 @@ export default function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
-      {/* Home Button - Top Left */}
-      <div className="fixed top-4 left-4 z-50">
+      {/* Theme Toggle & Home Button - Top Right */}
+      <div className="fixed top-4 right-4 z-50 flex items-center space-x-2">
         <Link href="/">
           <Button variant="outline" size="icon">
             <Home className="h-4 w-4" />
           </Button>
         </Link>
-      </div>
-
-      {/* Theme Toggle - Top Right */}
-      <div className="fixed top-4 right-4 z-50">
         <ThemeToggle />
       </div>
 
