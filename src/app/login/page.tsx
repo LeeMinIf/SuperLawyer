@@ -49,7 +49,11 @@ export default function LoginPage() {
       {/* Theme Toggle & Home Button - Top Right */}
       <div className="fixed top-4 right-4 z-50 flex items-center space-x-2">
         <Link href="/">
-          <Button variant="outline" size="icon">
+          <Button
+            variant="outline"
+            size="icon"
+            className="transition-all duration-200 hover:scale-110 hover:bg-primary hover:text-primary-foreground hover:border-primary"
+          >
             <Home className="h-4 w-4" />
           </Button>
         </Link>

@@ -26,7 +26,10 @@ export default function HomePage() {
             <div className="flex items-center space-x-3">
               <ThemeToggle />
               <Link href="/login">
-                <Button variant="outline" className="flex items-center space-x-2">
+                <Button
+                  variant="outline"
+                  className="flex items-center space-x-2 transition-all duration-200 hover:scale-105 hover:bg-primary hover:text-primary-foreground hover:border-primary hover:shadow-lg"
+                >
                   <LogIn className="h-4 w-4" />
                   <span>Staff Login</span>
                 </Button>
