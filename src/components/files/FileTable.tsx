@@ -7,7 +7,7 @@
  */
 
 import Link from "next/link"
-import { File, Eye, Edit, Trash2 } from "lucide-react"
+import { File, Eye, Edit, Trash2, MoreHorizontal } from "lucide-react"
 import {
   Table,
   TableBody,
@@ -174,18 +174,24 @@ export function FileTable({ files, onDelete }: FileTableProps) {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button variant="ghost" size="sm">
-                      Actions
+                      <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>
                   <DropdownMenuContent align="end">
                     <DropdownMenuItem asChild>
-                      <Link href={`/dashboard/files/${file.id}`}>
+                      <Link
+                        href={`/dashboard/files/${file.id}`}
+                        className="flex items-center cursor-pointer"
+                      >
                         <Eye className="mr-2 h-4 w-4" />
                         View Details
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem asChild>
-                      <Link href={`/dashboard/files/${file.id}/edit`}>
+                      <Link
+                        href={`/dashboard/files/${file.id}/edit`}
+                        className="flex items-center cursor-pointer"
+                      >
                         <Edit className="mr-2 h-4 w-4" />
                         Edit
                       </Link>
@@ -193,7 +199,7 @@ export function FileTable({ files, onDelete }: FileTableProps) {
                     {onDelete && (
                       <DropdownMenuItem
                         onClick={() => onDelete(file.id)}
-                        className="text-red-600"
+                        className="text-red-600 cursor-pointer"
                       >
                         <Trash2 className="mr-2 h-4 w-4" />
                         Delete
