@@ -12,18 +12,19 @@ import { Session } from "next-auth"
  */
 export function canAccessModule(
   session: Session | null,
-  module: "marketing" | "pot" | "litigation" | "accounts" | "hr" | "cotat"
+  module: "marketing" | "pot" | "convey" | "litigation" | "accounts" | "hr" | "cotat"
 ): boolean {
   if (!session?.user) return false
 
-  // Admin can access all modules
-  if (isAdmin(session)) return true
+  // SuperAdmin and Admin can access all modules
+  if (isSuperAdmin(session) || isAdmin(session)) return true
 
   // For now, allow access based on department
   // In production, you should fetch subscription data from database
   const departmentModuleMap: Record<string, string[]> = {
     Marketing: ["marketing"],
     "POT/POC": ["pot"],
+    Convey: ["convey"],
     Litigation: ["litigation"],
     Accounts: ["accounts"],
     HR: ["hr"],
@@ -35,7 +36,16 @@ export function canAccessModule(
 }
 
 /**
+ * Check if user is SuperAdmin
+ * SuperAdmin has access to ALL companies, all modules, all data
+ */
+export function isSuperAdmin(session: Session | null): boolean {
+  return session?.user?.role === "SuperAdmin"
+}
+
+/**
  * Check if user is Admin
+ * Admin has access to all modules within their company
  */
 export function isAdmin(session: Session | null): boolean {
   return session?.user?.role === "Admin"
@@ -57,8 +67,8 @@ export function canAccessDepartment(
 ): boolean {
   if (!session) return false
 
-  // Admin can access all departments
-  if (isAdmin(session)) return true
+  // SuperAdmin and Admin can access all departments
+  if (isSuperAdmin(session) || isAdmin(session)) return true
 
   // Users can only access their own department
   return session.user.department === department

@@ -37,6 +37,7 @@ model Subscription {
   id               Int      @id @default(autoincrement())
   moduleMarketing  Boolean  @default(false)
   modulePOT        Boolean  @default(false)
+  moduleConvey     Boolean  @default(false) // SPA, LOAN, POT/POC module
   moduleLitigation Boolean  @default(false)
   moduleAccounts   Boolean  @default(false)
   moduleHR         Boolean  @default(false)
@@ -56,8 +57,8 @@ model User {
   email      String   @unique
   password   String   // bcrypt hashed
   name       String
-  role       String   // Admin, Manager, User - Permission level
-  department String   // Marketing, POT/POC, Litigation, CO TAT, Accounts, HR - Module assignment
+  role       String   // SuperAdmin, Admin, Manager, User - Permission level
+  department String   // Marketing, POT/POC, Convey, Litigation, CO TAT, Accounts, HR - Module assignment
   isActive   Boolean  @default(true) // Account status
   companyId  Int
   company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -151,7 +152,7 @@ model File {
   pairingFile        String?
   year               Int?
   sourceSheet        String? // For import tracking
-  department         String? // Marketing, POT, CO TAT, etc
+  department         String? // Marketing, POT, Convey, CO TAT, Litigation, etc
 
   // Additional fields from old database
   actingFor          String? // P/V/P&V (Purchaser/Vendor/Both) for SPA files
