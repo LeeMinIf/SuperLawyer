@@ -245,7 +245,7 @@ export default function StagesPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold">Stage Management</h1>
+          <h1 className="text-3xl font-bold text-foreground">Stage Management</h1>
           <p className="text-muted-foreground">
             Customize workflow stages for your file types
           </p>

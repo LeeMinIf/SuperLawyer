@@ -118,8 +118,8 @@ export default async function DashboardPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold">Dashboard</h1>
-        <p className="text-gray-500">Welcome back, {session?.user?.name}</p>
+        <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
+        <p className="text-muted-foreground">Welcome back, {session?.user?.name}</p>
       </div>
 
       {/* Stats Cards */}
@@ -127,44 +127,44 @@ export default async function DashboardPage() {
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Files</CardTitle>
-            <FolderOpen className="h-4 w-4 text-gray-500" />
+            <FolderOpen className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalFiles}</div>
-            <p className="text-xs text-gray-500">{activeFiles} active cases</p>
+            <div className="text-2xl font-bold text-foreground">{totalFiles}</div>
+            <p className="text-xs text-muted-foreground">{activeFiles} active cases</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Clients</CardTitle>
-            <Users className="h-4 w-4 text-gray-500" />
+            <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalClients}</div>
-            <p className="text-xs text-gray-500">Registered clients</p>
+            <div className="text-2xl font-bold text-foreground">{totalClients}</div>
+            <p className="text-xs text-muted-foreground">Registered clients</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Revenue (RM)</CardTitle>
-            <DollarSign className="h-4 w-4 text-gray-500" />
+            <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{revenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
-            <p className="text-xs text-gray-500">Total collected</p>
+            <div className="text-2xl font-bold text-foreground">{revenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <p className="text-xs text-muted-foreground">Total collected</p>
           </CardContent>
         </Card>
 
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Outstanding (RM)</CardTitle>
-            <TrendingUp className="h-4 w-4 text-gray-500" />
+            <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{outstanding.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
-            <p className="text-xs text-gray-500">Pending payment</p>
+            <div className="text-2xl font-bold text-foreground">{outstanding.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <p className="text-xs text-muted-foreground">Pending payment</p>
           </CardContent>
         </Card>
       </div>
@@ -177,8 +177,8 @@ export default async function DashboardPage() {
             <Clock className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{activeFiles}</div>
-            <p className="text-xs text-gray-500">In progress</p>
+            <div className="text-2xl font-bold text-foreground">{activeFiles}</div>
+            <p className="text-xs text-muted-foreground">In progress</p>
           </CardContent>
         </Card>
 
@@ -188,8 +188,8 @@ export default async function DashboardPage() {
             <CheckCircle2 className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{completedFiles}</div>
-            <p className="text-xs text-gray-500">Successfully closed</p>
+            <div className="text-2xl font-bold text-foreground">{completedFiles}</div>
+            <p className="text-xs text-muted-foreground">Successfully closed</p>
           </CardContent>
         </Card>
 
@@ -199,10 +199,10 @@ export default async function DashboardPage() {
             <TrendingUp className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">
+            <div className="text-2xl font-bold text-foreground">
               {totalFiles > 0 ? ((completedFiles / totalFiles) * 100).toFixed(1) : 0}%
             </div>
-            <p className="text-xs text-gray-500">Overall performance</p>
+            <p className="text-xs text-muted-foreground">Overall performance</p>
           </CardContent>
         </Card>
       </div>
@@ -221,20 +221,20 @@ export default async function DashboardPage() {
                 {filesByType.map((type) => (
                   <div key={type.fileType} className="flex items-center justify-between">
                     <div className="flex items-center space-x-2">
-                      <FileText className="h-4 w-4 text-gray-500" />
-                      <span className="text-sm font-medium">{type.fileType}</span>
+                      <FileText className="h-4 w-4 text-muted-foreground" />
+                      <span className="text-sm font-medium text-foreground">{type.fileType}</span>
                     </div>
                     <div className="flex items-center space-x-3">
-                      <div className="text-sm text-gray-500">
+                      <div className="text-sm text-muted-foreground">
                         {((type._count.id / totalFiles) * 100).toFixed(1)}%
                       </div>
-                      <div className="text-sm font-bold">{type._count.id}</div>
+                      <div className="text-sm font-bold text-foreground">{type._count.id}</div>
                     </div>
                   </div>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-gray-500">No files available</p>
+              <p className="text-sm text-muted-foreground">No files available</p>
             )}
           </CardContent>
         </Card>
@@ -252,16 +252,16 @@ export default async function DashboardPage() {
                   <Link
                     key={file.id}
                     href={`/dashboard/files/${file.id}`}
-                    className="block p-2 rounded-lg hover:bg-gray-50 transition-colors"
+                    className="block p-2 rounded-lg hover:bg-muted transition-colors"
                     suppressHydrationWarning
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium truncate">{file.refNumber}</p>
-                        <p className="text-xs text-gray-500 truncate">{file.client.name}</p>
+                        <p className="text-sm font-medium text-foreground truncate">{file.refNumber}</p>
+                        <p className="text-xs text-muted-foreground truncate">{file.client.name}</p>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <span className="text-xs bg-gray-100 px-2 py-1 rounded">
+                        <span className="text-xs bg-muted px-2 py-1 rounded text-foreground">
                           {file.fileType}
                         </span>
                       </div>
@@ -270,7 +270,7 @@ export default async function DashboardPage() {
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-gray-500">No recent files</p>
+              <p className="text-sm text-muted-foreground">No recent files</p>
             )}
           </CardContent>
         </Card>
@@ -284,26 +284,26 @@ export default async function DashboardPage() {
         </CardHeader>
         <CardContent className="space-y-2">
           <div className="flex justify-between">
-            <span className="font-medium">Name:</span>
-            <span>{session?.user?.name}</span>
+            <span className="font-medium text-foreground">Name:</span>
+            <span className="text-foreground">{session?.user?.name}</span>
           </div>
           <div className="flex justify-between">
-            <span className="font-medium">Email:</span>
-            <span>{session?.user?.email}</span>
+            <span className="font-medium text-foreground">Email:</span>
+            <span className="text-foreground">{session?.user?.email}</span>
           </div>
           <div className="flex justify-between">
-            <span className="font-medium">Role:</span>
-            <span className="rounded-full bg-blue-100 px-3 py-1 text-xs font-medium text-blue-800">
+            <span className="font-medium text-foreground">Role:</span>
+            <span className="rounded-full bg-blue-100 dark:bg-blue-900 px-3 py-1 text-xs font-medium text-blue-800 dark:text-blue-200">
               {session?.user?.role}
             </span>
           </div>
           <div className="flex justify-between">
-            <span className="font-medium">Department:</span>
-            <span>{session?.user?.department}</span>
+            <span className="font-medium text-foreground">Department:</span>
+            <span className="text-foreground">{session?.user?.department}</span>
           </div>
           <div className="flex justify-between">
-            <span className="font-medium">Company:</span>
-            <span>{session?.user?.companyName}</span>
+            <span className="font-medium text-foreground">Company:</span>
+            <span className="text-foreground">{session?.user?.companyName}</span>
           </div>
         </CardContent>
       </Card>
