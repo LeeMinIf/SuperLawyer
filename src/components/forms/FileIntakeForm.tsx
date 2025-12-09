@@ -32,13 +32,23 @@ import { cn } from "@/lib/utils"
 
 // Form validation schema
 const fileIntakeSchema = z.object({
-  // File Type & Basic Info
+  // File Basic Information (NEW FIELDS)
+  refNumber: z.string().min(1, "Reference number is required"), // Manual input by Front Desk
+  pic: z.string().min(1, "PIC is required"), // Person In Charge
+  dof: z.string().min(1, "Date of File is required"), // Date of File
+  handoverDate: z.string().optional(), // Handover Date
+  denningNumber: z.string().optional(), // Denning Number (optional)
+  quotationNumber: z.string().optional(), // Quotation Number (optional)
+  fileStatus: z.string().optional(), // File Status
+
+  // File Type & Source Info
   fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POC", "POT", "DEVELOPER"], {
     required_error: "Please select a file type",
   }),
   fileFrom: z.string().min(1, "Required"),
   internalIntroducer: z.string().optional(),
   typeOfCase: z.string().min(1, "Required"),
+  pairingFile: z.enum(["YES", "NO"]).optional(),
 
   // Client Information
   clientName: z.string().min(1, "Client name is required"),
@@ -55,6 +65,7 @@ const fileIntakeSchema = z.object({
   // Property Information
   propertyType: z.string().optional(),
   propertyAddress: z.string().optional(),
+  titleType: z.enum(["FREEHOLD", "LEASEHOLD", "STRATA"]).optional(), // NEW: Title Type
   purchasePrice: z.string().optional(),
   loanAmount: z.string().optional(),
 
@@ -66,7 +77,6 @@ const fileIntakeSchema = z.object({
 
   // Additional Information
   remarks: z.string().optional(),
-  pairingFile: z.enum(["YES", "NO"]).optional(),
 })
 
 type FileIntakeFormData = z.infer<typeof fileIntakeSchema>
@@ -275,6 +285,107 @@ export function FileIntakeForm() {
                     />
                   </div>
 
+                  {/* REF NUMBER - Manual input */}
+                  <div className="space-y-2">
+                    <Label htmlFor="refNumber" className="text-sm font-medium">
+                      Reference Number <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="refNumber"
+                      placeholder="e.g., AHS/SPA/01/12-24/IAM"
+                      {...register("refNumber")}
+                    />
+                    {errors.refNumber && (
+                      <p className="text-sm text-red-500">{errors.refNumber.message}</p>
+                    )}
+                  </div>
+
+                  {/* PIC - Person In Charge */}
+                  <div className="space-y-2">
+                    <Label htmlFor="pic" className="text-sm font-medium">
+                      PIC (Person In Charge) <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="pic"
+                      placeholder="e.g., LINA, ANIS, FAZ"
+                      {...register("pic")}
+                    />
+                    {errors.pic && (
+                      <p className="text-sm text-red-500">{errors.pic.message}</p>
+                    )}
+                  </div>
+
+                  {/* D.O.F - Date of File */}
+                  <div className="space-y-2">
+                    <Label htmlFor="dof" className="text-sm font-medium">
+                      Date of File (D.O.F) <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="dof"
+                      type="date"
+                      {...register("dof")}
+                    />
+                    {errors.dof && (
+                      <p className="text-sm text-red-500">{errors.dof.message}</p>
+                    )}
+                  </div>
+
+                  {/* Handover Date */}
+                  <div className="space-y-2">
+                    <Label htmlFor="handoverDate" className="text-sm font-medium">
+                      Handover Date
+                    </Label>
+                    <Input
+                      id="handoverDate"
+                      type="date"
+                      {...register("handoverDate")}
+                    />
+                  </div>
+
+                  {/* Denning Number */}
+                  <div className="space-y-2">
+                    <Label htmlFor="denningNumber" className="text-sm font-medium">
+                      Denning Number
+                    </Label>
+                    <Input
+                      id="denningNumber"
+                      placeholder="e.g., 1000-4645"
+                      {...register("denningNumber")}
+                    />
+                  </div>
+
+                  {/* Quotation Number */}
+                  <div className="space-y-2">
+                    <Label htmlFor="quotationNumber" className="text-sm font-medium">
+                      Quotation Number
+                    </Label>
+                    <Input
+                      id="quotationNumber"
+                      placeholder="e.g., Q07719/Q07720"
+                      {...register("quotationNumber")}
+                    />
+                  </div>
+
+                  {/* File Status */}
+                  <div className="space-y-2">
+                    <Label htmlFor="fileStatus" className="text-sm font-medium">
+                      File Status
+                    </Label>
+                    <Select onValueChange={(value) => setValue("fileStatus", value)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select file status" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="NEW">NEW</SelectItem>
+                        <SelectItem value="PENDING">PENDING</SelectItem>
+                        <SelectItem value="ACTIVE">ACTIVE</SelectItem>
+                        <SelectItem value="ADVISE">ADVISE</SelectItem>
+                        <SelectItem value="CLOSE">CLOSE</SelectItem>
+                        <SelectItem value="CANCEL">CANCEL</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
                   {/* Pairing File (for SPA/LOAN) */}
                   {(isSPA || isLoan) && (
                     <div className="space-y-2">
@@ -442,10 +553,30 @@ export function FileIntakeForm() {
                       <SelectContent>
                         <SelectItem value="APARTMENT">Apartment</SelectItem>
                         <SelectItem value="TERRACE">Terrace House</SelectItem>
+                        <SelectItem value="DOUBLE STOREY TERRACE">Double Storey Terrace</SelectItem>
+                        <SelectItem value="SINGLE STOREY TERRACE">Single Storey Terrace</SelectItem>
                         <SelectItem value="SEMI-D">Semi-Detached</SelectItem>
+                        <SelectItem value="DOUBLE STOREY SEMI-D">Double Storey Semi-D</SelectItem>
                         <SelectItem value="BUNGALOW">Bungalow</SelectItem>
-                        <SelectItem value="FLAT">Flat</SelectItem>
+                        <SelectItem value="FLAT">Flat / Pangsapuri</SelectItem>
                         <SelectItem value="COMMERCIAL">Commercial</SelectItem>
+                      </SelectContent>
+                    </Select>
+                  </div>
+
+                  {/* Title Type - NEW FIELD */}
+                  <div className="space-y-2">
+                    <Label htmlFor="titleType" className="text-sm font-medium">
+                      Title Type
+                    </Label>
+                    <Select onValueChange={(value) => setValue("titleType", value as any)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select title type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="FREEHOLD">Freehold</SelectItem>
+                        <SelectItem value="LEASEHOLD">Leasehold</SelectItem>
+                        <SelectItem value="STRATA">Strata Title</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>

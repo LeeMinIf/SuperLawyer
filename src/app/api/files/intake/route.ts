@@ -13,7 +13,16 @@ export async function POST(req: NextRequest) {
 
     const body = await req.json()
     const {
-      // File Type & Basic Info
+      // NEW FIELDS - File Basic Info
+      refNumber, // Manual input by Front Desk
+      pic, // Person In Charge
+      dof, // Date of File
+      handoverDate,
+      denningNumber,
+      quotationNumber,
+      fileStatus,
+
+      // File Type & Source Info
       fileType,
       fileFrom,
       internalIntroducer,
@@ -35,6 +44,7 @@ export async function POST(req: NextRequest) {
       // Property Information
       propertyType,
       propertyAddress,
+      titleType, // NEW: Title Type
       purchasePrice,
       loanAmount,
 
@@ -58,22 +68,28 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
-    // Generate reference number
-    const year = new Date().getFullYear()
-    const month = String(new Date().getMonth() + 1).padStart(2, "0")
+    // Validate refNumber is provided (no longer auto-generated)
+    if (!refNumber || refNumber.trim() === "") {
+      return NextResponse.json(
+        { error: "Reference number is required" },
+        { status: 400 }
+      )
+    }
 
-    // Count existing files this month
-    const fileCount = await prisma.files.count({
-      where: {
-        refNumber: {
-          contains: `/${fileType}/`,
-        },
-        year: year,
-      },
+    // Check if refNumber already exists
+    const existingFile = await prisma.files.findUnique({
+      where: { refNumber: refNumber.trim() },
     })
 
-    const nextNumber = String(fileCount + 1).padStart(2, "0")
-    const refNumber = `AHS/${fileType}/${nextNumber}/${month}-${String(year).slice(2)}/AUTO`
+    if (existingFile) {
+      return NextResponse.json(
+        { error: "Reference number already exists" },
+        { status: 400 }
+      )
+    }
+
+    // Extract year from refNumber or use current year
+    const year = new Date().getFullYear()
 
     // Create transaction to handle all related records
     const result = await prisma.$transaction(async (tx) => {
@@ -131,6 +147,7 @@ export async function POST(req: NextRequest) {
           data: {
             propertyAddress: propertyAddress || null,
             propertyType: propertyType || null,
+            title: titleType || null, // NEW: Title Type
             purchasePrice: purchasePrice ? parseFloat(purchasePrice) : null,
             loanAmount: loanAmount ? parseFloat(loanAmount) : null,
           },
@@ -147,11 +164,12 @@ export async function POST(req: NextRequest) {
       // 5. Create file record
       const file = await tx.files.create({
         data: {
-          refNumber,
+          refNumber: refNumber.trim(),
+          pic: pic || null, // NEW: Person In Charge
           fileType,
-          dof: new Date(),
-          handoverDate: new Date(),
-          fileStatus: "NEW",
+          dof: dof ? new Date(dof) : new Date(), // NEW: Date of File from form
+          handoverDate: handoverDate ? new Date(handoverDate) : null, // NEW: Handover Date
+          fileStatus: fileStatus || "NEW", // NEW: File Status from form
           fileFrom: fileFrom || null,
           internalIntroducer: internalIntroducer || null,
           typeOfCase: typeOfCase || null,
