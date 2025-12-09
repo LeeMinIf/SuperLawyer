@@ -9,9 +9,11 @@ import {
   FileText,
   Clock,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Plus
 } from "lucide-react"
 import Link from "next/link"
+import { Button } from "@/components/ui/button"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -35,41 +37,41 @@ export default async function DashboardPage() {
     filesByType
   ] = await Promise.all([
     // Total files count
-    prisma.file.count({
+    prisma.files.count({
       where: {
-        client: {
+        clients: {
           companyId: companyId
         }
       }
     }),
 
     // Total clients count
-    prisma.client.count({
+    prisma.clients.count({
       where: { companyId: companyId }
     }),
 
     // Active files (not completed or cancelled)
-    prisma.file.count({
+    prisma.files.count({
       where: {
-        client: { companyId: companyId },
+        clients: { companyId: companyId },
         fileStatus: { notIn: ['Completed', 'Cancelled'] }
       }
     }),
 
     // Completed files
-    prisma.file.count({
+    prisma.files.count({
       where: {
-        client: { companyId: companyId },
+        clients: { companyId: companyId },
         fileStatus: 'Completed'
       }
     }),
 
     // Total revenue (sum of paid amounts)
-    prisma.financial.aggregate({
+    prisma.financials.aggregate({
       _sum: { paidToDate: true },
       where: {
-        file: {
-          client: {
+        files: {
+          clients: {
             companyId: companyId
           }
         }
@@ -77,11 +79,11 @@ export default async function DashboardPage() {
     }),
 
     // Outstanding payments (sum of balance unpaid)
-    prisma.financial.aggregate({
+    prisma.financials.aggregate({
       _sum: { balanceUnpaid: true },
       where: {
-        file: {
-          client: {
+        files: {
+          clients: {
             companyId: companyId
           }
         }
@@ -89,22 +91,22 @@ export default async function DashboardPage() {
     }),
 
     // Recent files (last 5)
-    prisma.file.findMany({
+    prisma.files.findMany({
       where: {
-        client: {
+        clients: {
           companyId: companyId
         }
       },
-      include: { client: true },
+      include: { clients: true },
       orderBy: { createdAt: 'desc' },
       take: 5
     }),
 
     // Files grouped by type
-    prisma.file.groupBy({
+    prisma.files.groupBy({
       by: ['fileType'],
       where: {
-        client: {
+        clients: {
           companyId: companyId
         }
       },
@@ -117,9 +119,17 @@ export default async function DashboardPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-        <p className="text-muted-foreground">Welcome back, {session?.user?.name}</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
+          <p className="text-muted-foreground">Welcome back, {session?.user?.name}</p>
+        </div>
+        <Link href="/dashboard/new-file">
+          <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg">
+            <Plus className="w-4 h-4 mr-2" />
+            New File
+          </Button>
+        </Link>
       </div>
 
       {/* Stats Cards */}
@@ -258,7 +268,7 @@ export default async function DashboardPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground truncate">{file.refNumber}</p>
-                        <p className="text-xs text-muted-foreground truncate">{file.client.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">{file.clients.name}</p>
                       </div>
                       <div className="flex items-center space-x-2">
                         <span className="text-xs bg-muted px-2 py-1 rounded text-foreground">

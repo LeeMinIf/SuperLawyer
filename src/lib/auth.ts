@@ -29,12 +29,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const { email, password } = validatedFields.data
 
         // Find user in database
-        const user = await prisma.user.findUnique({
+        const user = await prisma.users.findUnique({
           where: { email },
           include: {
-            company: {
+            companies: {
               include: {
-                subscription: true,
+                subscriptions: true,
               },
             },
           },
@@ -52,7 +52,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         // Check if company subscription is active
-        if (!user.company.subscription.isActive) {
+        if (!user.companies.subscriptions.isActive) {
           return null
         }
 
@@ -64,7 +64,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           role: user.role,
           department: user.department,
           companyId: user.companyId.toString(),
-          companyName: user.company.name,
+          companyName: user.companies.name,
         }
       },
     }),
