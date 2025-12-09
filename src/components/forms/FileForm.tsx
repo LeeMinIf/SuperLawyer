@@ -27,7 +27,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 const fileFormSchema = z.object({
   refNumber: z.string().min(1, "Reference number is required"),
   fileType: z.enum(["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], {
-    required_error: "Please select a file type",
+    message: "Please select a file type",
   }),
   clientId: z.string().min(1, "Client is required"),
   pic: z.string().optional(),

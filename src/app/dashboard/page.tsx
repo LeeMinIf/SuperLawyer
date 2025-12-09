@@ -12,9 +12,15 @@ import {
   AlertCircle
 } from "lucide-react"
 import Link from "next/link"
+import { redirect } from "next/navigation"
 
 export default async function DashboardPage() {
   const session = await auth()
+
+  // Redirect SuperAdmin to their dedicated dashboard
+  if (session?.user?.role === 'SuperAdmin') {
+    redirect('/dashboard/superadmin')
+  }
 
   // Ensure companyId is a valid number
   if (!session?.user?.companyId) {

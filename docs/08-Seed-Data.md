@@ -63,10 +63,12 @@ async function main() {
   // ============================================
   console.log('👤 Creating users...')
 
+  const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
+
   const users = [
     {
       email: 'admin@superlawyer.com',
-      password: await bcrypt.hash('admin123', 10),
+      password: hashedPassword,
       name: 'Admin User',
       department: 'Admin',
       role: 'admin',
@@ -74,7 +76,7 @@ async function main() {
     },
     {
       email: 'marketing@superlawyer.com',
-      password: await bcrypt.hash('marketing123', 10),
+      password: hashedPassword,
       name: 'Marketing Manager',
       department: 'Marketing',
       role: 'manager',
@@ -82,7 +84,7 @@ async function main() {
     },
     {
       email: 'accounts@superlawyer.com',
-      password: await bcrypt.hash('accounts123', 10),
+      password: hashedPassword,
       name: 'Accounts Manager',
       department: 'Accounts',
       role: 'manager',
@@ -90,7 +92,7 @@ async function main() {
     },
     {
       email: 'pot@superlawyer.com',
-      password: await bcrypt.hash('pot123', 10),
+      password: hashedPassword,
       name: 'POT User',
       department: 'POT/POC',
       role: 'user',
@@ -98,7 +100,7 @@ async function main() {
     },
     {
       email: 'poc@superlawyer.com',
-      password: await bcrypt.hash('poc123', 10),
+      password: hashedPassword,
       name: 'POC User',
       department: 'POT/POC',
       role: 'user',
@@ -106,7 +108,7 @@ async function main() {
     },
     {
       email: 'litigation@superlawyer.com',
-      password: await bcrypt.hash('litigation123', 10),
+      password: hashedPassword,
       name: 'Litigation Lawyer',
       department: 'Litigation',
       role: 'user',
@@ -114,7 +116,7 @@ async function main() {
     },
     {
       email: 'cotat@superlawyer.com',
-      password: await bcrypt.hash('cotat123', 10),
+      password: hashedPassword,
       name: 'CO TAT User',
       department: 'CO TAT',
       role: 'user',
@@ -122,7 +124,7 @@ async function main() {
     },
     {
       email: 'hr@superlawyer.com',
-      password: await bcrypt.hash('hr123', 10),
+      password: hashedPassword,
       name: 'HR Manager',
       department: 'HR',
       role: 'manager',
@@ -615,7 +617,7 @@ curl http://localhost:3000/api/files/1
 const newUsers = [
   {
     email: 'newuser@superlawyer.com',
-    password: await bcrypt.hash('password123', 10),
+    password: await bcrypt.hash('SuperLawyer@2025!', 10),
     name: 'New User',
     department: 'Marketing',
     role: 'user',
