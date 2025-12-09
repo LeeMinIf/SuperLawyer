@@ -36,7 +36,7 @@ export async function GET(
     const user = await prisma.user.findFirst({
       where: {
         id: userId,
-        companyId: session.user.companyId, // Must be in same company
+        companyId: session.user.companyId ? Number(session.user.companyId) : null, // Must be in same company
       },
       select: {
         id: true,
@@ -97,7 +97,7 @@ export async function PUT(
     const existingUser = await prisma.user.findFirst({
       where: {
         id: userId,
-        companyId: session.user.companyId,
+        companyId: session.user.companyId ? Number(session.user.companyId) : null,
       },
     })
 
@@ -200,7 +200,7 @@ export async function DELETE(
     const existingUser = await prisma.user.findFirst({
       where: {
         id: userId,
-        companyId: session.user.companyId,
+        companyId: session.user.companyId ? Number(session.user.companyId) : null,
       },
     })
 
@@ -212,7 +212,7 @@ export async function DELETE(
     }
 
     // Prevent deleting yourself
-    if (userId === session.user.id) {
+    if (userId === Number(session.user.id)) {
       return NextResponse.json(
         { success: false, error: "Cannot delete your own account" },
         { status: 400 }

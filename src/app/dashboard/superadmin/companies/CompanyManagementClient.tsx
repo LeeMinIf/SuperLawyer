@@ -296,7 +296,7 @@ export default function CompanyManagementClient({ companies: initialCompanies }:
                   company.subscription.moduleAccounts && "Accounts",
                   company.subscription.moduleHR && "HR",
                   company.subscription.moduleCOTAT && "CO TAT",
-                ].filter(Boolean)
+                ].filter((m): m is string => typeof m === "string")
 
                 return (
                   <TableRow key={company.id}>

@@ -158,7 +158,7 @@ export async function POST(req: NextRequest) {
         department,
         password: hashedPassword,
         isActive: true,
-        companyId: session.user.companyId,
+        companyId: session.user.companyId ? Number(session.user.companyId) : null,
       },
       select: {
         id: true,

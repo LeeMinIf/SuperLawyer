@@ -104,9 +104,17 @@ export async function GET() {
 
     for (const stage of stages) {
       await prisma.stageMaster.upsert({
-        where: { stageCode: stage.stageCode },
+        where: {
+          companyId_stageCode: {
+            companyId: company.id,
+            stageCode: stage.stageCode
+          }
+        },
         update: {},
-        create: stage,
+        create: {
+          ...stage,
+          companyId: company.id,
+        },
       })
     }
 
