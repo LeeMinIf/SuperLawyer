@@ -7,7 +7,7 @@ declare module "next-auth" {
       id: string
       role: string
       department: string
-      companyId: string
+      companyId: string | null  // Nullable for SuperAdmin
       companyName: string
     } & DefaultSession["user"]
   }
@@ -15,7 +15,7 @@ declare module "next-auth" {
   interface User {
     role: string
     department: string
-    companyId: string
+    companyId: string | null  // Nullable for SuperAdmin
     companyName: string
   }
 }
@@ -25,7 +25,7 @@ declare module "next-auth/jwt" {
     id: string
     role: string
     department: string
-    companyId: string
+    companyId: string | null  // Nullable for SuperAdmin
     companyName: string
   }
 }

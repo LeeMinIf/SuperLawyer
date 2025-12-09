@@ -1,6 +1,12 @@
 /**
  * Role-Based Access Control (RBAC) Utilities
  * Helper functions to check user permissions and module access
+ *
+ * ROLE HIERARCHY:
+ * 1. SuperAdmin - RUBIX staff only, full system control across all companies
+ * 2. Admin - Company-level admin, can manage users/roles and view all departments
+ * 3. Manager - Department-level management, can manage their department
+ * 4. User - Data entry staff, can only input data in forms
  */
 
 import { Session } from "next-auth"
@@ -16,11 +22,28 @@ export function canAccessModule(
 ): boolean {
   if (!session?.user) return false
 
-  // SuperAdmin and Admin can access all modules
-  if (isSuperAdmin(session) || isAdmin(session)) return true
+  // SuperAdmin can access all modules across all companies
+  if (isSuperAdmin(session)) return true
 
-  // For now, allow access based on department
-  // In production, you should fetch subscription data from database
+  // Admin can access all modules within their company
+  if (isAdmin(session)) return true
+
+  // Manager can access their department's module
+  if (isManager(session)) {
+    const departmentModuleMap: Record<string, string[]> = {
+      Marketing: ["marketing"],
+      "POT/POC": ["pot"],
+      Convey: ["convey"],
+      Litigation: ["litigation"],
+      Accounts: ["accounts"],
+      HR: ["hr"],
+      "CO TAT": ["cotat"],
+    }
+    const allowedModules = departmentModuleMap[session.user.department] ?? []
+    return allowedModules.includes(module)
+  }
+
+  // User (data entry) - limited access based on department
   const departmentModuleMap: Record<string, string[]> = {
     Marketing: ["marketing"],
     "POT/POC": ["pot"],
@@ -36,16 +59,36 @@ export function canAccessModule(
 }
 
 /**
- * Check if user is SuperAdmin
+ * Check if user is SuperAdmin (RUBIX staff)
  * SuperAdmin has access to ALL companies, all modules, all data
+ * SuperAdmin users have companyId = null and belong to RUBIX
  */
 export function isSuperAdmin(session: Session | null): boolean {
   return session?.user?.role === "SuperAdmin"
 }
 
 /**
+ * Check if user can manage all companies (SuperAdmin only)
+ */
+export function canManageAllCompanies(session: Session | null): boolean {
+  return isSuperAdmin(session)
+}
+
+/**
+ * Check if user can manage users across companies
+ */
+export function canManageAllUsers(session: Session | null): boolean {
+  return isSuperAdmin(session)
+}
+
+/**
  * Check if user is Admin
  * Admin has access to all modules within their company
+ * Admin can:
+ * - Manage users and assign roles within their company
+ * - View all departments within their company
+ * - Access all modules (if enabled in subscription)
+ * - Manage company settings
  */
 export function isAdmin(session: Session | null): boolean {
   return session?.user?.role === "Admin"
@@ -53,9 +96,26 @@ export function isAdmin(session: Session | null): boolean {
 
 /**
  * Check if user is Manager
+ * Manager has department-level permissions
+ * Manager can:
+ * - Manage their department's data
+ * - Assign tasks within their department
+ * - View reports for their department
+ * - Cannot manage users or change roles
  */
 export function isManager(session: Session | null): boolean {
   return session?.user?.role === "Manager"
+}
+
+/**
+ * Check if user is regular User (data entry)
+ * User can:
+ * - Input data in forms
+ * - View data in their department
+ * - Cannot manage, edit, or delete (limited permissions)
+ */
+export function isUser(session: Session | null): boolean {
+  return session?.user?.role === "User"
 }
 
 /**
@@ -67,27 +127,31 @@ export function canAccessDepartment(
 ): boolean {
   if (!session) return false
 
-  // SuperAdmin and Admin can access all departments
-  if (isSuperAdmin(session) || isAdmin(session)) return true
+  // SuperAdmin can access all departments across all companies
+  if (isSuperAdmin(session)) return true
 
-  // Users can only access their own department
+  // Admin can access all departments within their company
+  if (isAdmin(session)) return true
+
+  // Manager and User can only access their own department
   return session.user.department === department
 }
 
 /**
- * Get allowed file types based on user's department
+ * Get allowed file types based on user's role and department
  */
 export function getAllowedFileTypes(session: Session | null): string[] {
   if (!session) return []
 
-  // Admin can see all file types
-  if (isAdmin(session)) {
+  // SuperAdmin and Admin can see all file types
+  if (isSuperAdmin(session) || isAdmin(session)) {
     return ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"]
   }
 
-  // Department-specific file types
+  // Department-specific file types for Manager and User
   const departmentFileTypes: Record<string, string[]> = {
     "POT/POC": ["POT", "POC", "SPA", "LOAN", "Developer"],
+    Convey: ["SPA", "LOAN", "Developer"],
     Litigation: ["Litigation"],
     Marketing: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for lead tracking
     Accounts: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for financial tracking
@@ -104,11 +168,14 @@ export function getAllowedFileTypes(session: Session | null): string[] {
 export function canEditFinancial(session: Session | null): boolean {
   if (!session) return false
 
-  // Admin can edit
-  if (isAdmin(session)) return true
+  // SuperAdmin and Admin can edit all financial data
+  if (isSuperAdmin(session) || isAdmin(session)) return true
 
-  // Only Accounts department can edit financial data
-  return session.user.department === "Accounts"
+  // Accounts Manager can edit financial data
+  if (isManager(session) && session.user.department === "Accounts") return true
+
+  // Regular users cannot edit financial data
+  return false
 }
 
 /**
@@ -117,8 +184,14 @@ export function canEditFinancial(session: Session | null): boolean {
 export function canDeleteFiles(session: Session | null): boolean {
   if (!session) return false
 
-  // Only Admin and Managers can delete
-  return isAdmin(session) || isManager(session)
+  // SuperAdmin and Admin can delete files
+  if (isSuperAdmin(session) || isAdmin(session)) return true
+
+  // Managers can delete files in their department
+  if (isManager(session)) return true
+
+  // Regular users cannot delete files
+  return false
 }
 
 /**
@@ -127,12 +200,55 @@ export function canDeleteFiles(session: Session | null): boolean {
 export function canAssignFiles(session: Session | null): boolean {
   if (!session) return false
 
-  // Admin, Managers, and Marketing can assign files
-  return (
-    isAdmin(session) ||
-    isManager(session) ||
-    session.user.department === "Marketing"
-  )
+  // SuperAdmin and Admin can assign any files
+  if (isSuperAdmin(session) || isAdmin(session)) return true
+
+  // Managers can assign files within their department
+  if (isManager(session)) return true
+
+  // Regular users cannot assign files
+  return false
+}
+
+/**
+ * Check if user can manage users (create, edit, delete users)
+ * Only SuperAdmin and Admin have this permission
+ */
+export function canManageUsers(session: Session | null): boolean {
+  if (!session) return false
+
+  // SuperAdmin can manage users across all companies
+  if (isSuperAdmin(session)) return true
+
+  // Admin can manage users within their company
+  if (isAdmin(session)) return true
+
+  // Managers and Users cannot manage users
+  return false
+}
+
+/**
+ * Check if user can edit/update data
+ * Managers and above can edit, regular Users can only create
+ */
+export function canEditData(session: Session | null): boolean {
+  if (!session) return false
+
+  // SuperAdmin, Admin, and Manager can edit data
+  if (isSuperAdmin(session) || isAdmin(session) || isManager(session)) return true
+
+  // Regular users can only create (input) data, not edit
+  return false
+}
+
+/**
+ * Check if user can only create data (data entry role)
+ */
+export function isDataEntryOnly(session: Session | null): boolean {
+  if (!session) return false
+
+  // Regular User role is data entry only
+  return isUser(session)
 }
 
 /**
@@ -178,12 +294,22 @@ export function getAllowedStageCategories(session: Session | null): string[] {
 export function canViewAllFiles(session: Session | null): boolean {
   if (!session) return false
 
-  // Admin can view all
+  // SuperAdmin can view all files across all companies
+  if (isSuperAdmin(session)) return true
+
+  // Admin can view all files within their company
   if (isAdmin(session)) return true
 
-  // These departments can view all files
+  // These departments can view all files (cross-department visibility)
   const allAccessDepartments = ["Marketing", "Accounts", "CO TAT", "HR"]
-  return allAccessDepartments.includes(session.user.department)
+
+  // Managers in these departments can view all files
+  if (isManager(session) && allAccessDepartments.includes(session.user.department)) {
+    return true
+  }
+
+  // Regular users can only view their department's files
+  return false
 }
 
 /**
@@ -292,12 +418,21 @@ export function getNavigationItems(session: Session | null): NavigationItem[] {
     )
   }
 
-  // Admin Only
-  if (isAdmin(session)) {
+  // SuperAdmin Only (RUBIX)
+  if (isSuperAdmin(session)) {
+    items.push(
+      { label: "All Companies", href: "/dashboard/superadmin/companies", icon: "Building2", superAdminOnly: true },
+      { label: "All Users", href: "/dashboard/superadmin/users", icon: "UserCog", superAdminOnly: true },
+      { label: "System Settings", href: "/dashboard/superadmin/settings", icon: "Settings", superAdminOnly: true }
+    )
+  }
+
+  // Admin Only (Company-level)
+  if (isAdmin(session) && !isSuperAdmin(session)) {
     items.push(
       { label: "Users", href: "/dashboard/users", icon: "Shield", adminOnly: true },
-      { label: "Companies", href: "/dashboard/companies", icon: "Building", adminOnly: true },
-      { label: "Subscriptions", href: "/dashboard/subscriptions", icon: "CreditCard", adminOnly: true }
+      { label: "Company Settings", href: "/dashboard/settings", icon: "Building", adminOnly: true },
+      { label: "Subscription", href: "/dashboard/subscription", icon: "CreditCard", adminOnly: true }
     )
   }
 
@@ -311,4 +446,5 @@ interface NavigationItem {
   always?: boolean
   module?: string
   adminOnly?: boolean
+  superAdminOnly?: boolean
 }

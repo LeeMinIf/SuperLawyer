@@ -57,11 +57,11 @@ model User {
   email      String   @unique
   password   String   // bcrypt hashed
   name       String
-  role       String   // SuperAdmin, Admin, Manager, User - Permission level
+  role       String   // SuperAdmin (RUBIX only), Admin (company-level), Manager (department-level), User (data entry)
   department String   // Marketing, POT/POC, Convey, Litigation, CO TAT, Accounts, HR - Module assignment
   isActive   Boolean  @default(true) // Account status
-  companyId  Int
-  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId  Int?     // Nullable for SuperAdmin (RUBIX staff have no company), required for others
+  company    Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdAt  DateTime @default(now())
   updatedAt  DateTime @updatedAt
 
