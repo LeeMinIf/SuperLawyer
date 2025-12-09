@@ -157,6 +157,7 @@ export function getAllowedFileTypes(session: Session | null): string[] {
     Accounts: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for financial tracking
     "CO TAT": ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for TAT monitoring
     HR: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for staff workload
+    "Front Desk": ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can create all file types via intake form
   }
 
   return departmentFileTypes[session.user.department] ?? []
@@ -313,6 +314,14 @@ export function canViewAllFiles(session: Session | null): boolean {
 }
 
 /**
+ * Check if user is Front Desk staff
+ * Front Desk can only access the intake form
+ */
+export function isFrontDesk(session: Session | null): boolean {
+  return session?.user?.department === "Front Desk"
+}
+
+/**
  * Get dashboard widgets based on user's role and department
  */
 export function getDashboardWidgets(session: Session | null): string[] {
@@ -347,6 +356,9 @@ export function getDashboardWidgets(session: Session | null): string[] {
     case "HR":
       widgets.push("staff-performance", "workload-distribution")
       break
+    case "Front Desk":
+      // Front Desk only sees intake form, no widgets
+      return []
   }
 
   return widgets

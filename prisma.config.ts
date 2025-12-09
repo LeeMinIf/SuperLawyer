@@ -7,6 +7,6 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: env("DATABASE_URL") || "mysql://root:root@localhost:3306/super_lawyer",
+    url: env("DATABASE_URL") || "mysql://root:@localhost:3306/super_lawyer",
   },
 });

@@ -77,20 +77,29 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     return session.user.name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
-  const menuItems: SidebarItem[] = [
-    { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { href: '/dashboard/files', label: 'Files', icon: <FolderOpen size={20} />, badge: stats.files },
-    { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} />, badge: stats.clients },
-    { href: '/dashboard/property', label: 'Property', icon: <Building2 size={20} /> },
-    { href: '/dashboard/financial', label: 'Financial', icon: <DollarSign size={20} /> },
-    { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
-  ];
+  // Front Desk users only see the intake form
+  const isFrontDesk = session?.user?.department === 'Front Desk';
 
-  const departmentItems: SidebarItem[] = [
-    { href: '/dashboard/departments/marketing', label: 'Marketing', icon: <Megaphone size={20} /> },
-    { href: '/dashboard/departments/accounts', label: 'Accounts', icon: <Calculator size={20} /> },
-    { href: '/dashboard/departments/hr', label: 'HR', icon: <Users2 size={20} /> },
-  ];
+  const menuItems: SidebarItem[] = isFrontDesk
+    ? [
+        { href: '/dashboard/front-desk-intake', label: 'Data Entry', icon: <FolderOpen size={20} /> },
+      ]
+    : [
+        { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+        { href: '/dashboard/files', label: 'Files', icon: <FolderOpen size={20} />, badge: stats.files },
+        { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} />, badge: stats.clients },
+        { href: '/dashboard/property', label: 'Property', icon: <Building2 size={20} /> },
+        { href: '/dashboard/financial', label: 'Financial', icon: <DollarSign size={20} /> },
+        { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
+      ];
+
+  const departmentItems: SidebarItem[] = isFrontDesk
+    ? []
+    : [
+        { href: '/dashboard/departments/marketing', label: 'Marketing', icon: <Megaphone size={20} /> },
+        { href: '/dashboard/departments/accounts', label: 'Accounts', icon: <Calculator size={20} /> },
+        { href: '/dashboard/departments/hr', label: 'HR', icon: <Users2 size={20} /> },
+      ];
 
   // SuperAdmin menu items
   const superAdminItems: SidebarItem[] = [

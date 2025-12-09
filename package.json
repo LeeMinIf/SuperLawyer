@@ -7,8 +7,8 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "db:generate": "node -e \"process.env.DATABASE_URL='mysql://root:root@localhost:3306/super_lawyer';require('child_process').execSync('npx prisma generate',{stdio:'inherit',env:process.env})\"",
-    "db:push": "node -e \"process.env.DATABASE_URL='mysql://root:root@localhost:3306/super_lawyer';require('child_process').execSync('npx prisma db push',{stdio:'inherit',env:process.env})\"",
+    "db:generate": "node -e \"process.env.DATABASE_URL='mysql://root:@localhost:3306/super_lawyer';require('child_process').execSync('npx prisma generate',{stdio:'inherit',env:process.env})\"",
+    "db:push": "node -e \"process.env.DATABASE_URL='mysql://root:@localhost:3306/super_lawyer';require('child_process').execSync('npx prisma db push',{stdio:'inherit',env:process.env})\"",
     "db:seed": "node scripts/seed.js",
     "db:studio": "node scripts/studio.js"
   },

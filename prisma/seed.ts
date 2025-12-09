@@ -43,15 +43,15 @@ async function clearDatabase() {
   console.log('🗑️  Clearing existing data...')
 
   // Delete in correct order (respect foreign key constraints)
-  await prisma.fileStage.deleteMany({})
-  await prisma.file.deleteMany({})
-  await prisma.financial.deleteMany({})
-  await prisma.property.deleteMany({})
-  await prisma.client.deleteMany({})
-  await prisma.stageMaster.deleteMany({})
-  await prisma.user.deleteMany({})
-  await prisma.company.deleteMany({})
-  await prisma.subscription.deleteMany({})
+  await prisma.file_stages.deleteMany({})
+  await prisma.files.deleteMany({})
+  await prisma.financials.deleteMany({})
+  await prisma.properties.deleteMany({})
+  await prisma.clients.deleteMany({})
+  await prisma.stage_masters.deleteMany({})
+  await prisma.users.deleteMany({})
+  await prisma.companies.deleteMany({})
+  await prisma.subscriptions.deleteMany({})
 
   console.log('  ✓ All tables cleared')
 }
@@ -67,7 +67,7 @@ async function main() {
 
   // 1. Create Subscription (All modules enabled for demo)
   console.log('📦 Creating subscription...')
-  const subscription = await prisma.subscription.create({
+  const subscription = await prisma.subscriptions.create({
     data: {
       moduleMarketing: true,
       modulePOT: true,
@@ -83,7 +83,7 @@ async function main() {
 
   // 2. Create Company (First Client: Asiah Hisam & Co)
   console.log('🏢 Creating company: Asiah Hisam & Co...')
-  const company = await prisma.company.create({
+  const company = await prisma.companies.create({
     data: {
       name: 'Asiah Hisam & Co',
       subscriptionId: subscription.id,
@@ -94,7 +94,7 @@ async function main() {
   console.log('👥 Creating test users...')
   const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
 
-  // All 6 departments
+  // All 6 departments + Front Desk
   const departments = ['Marketing', 'Accounts', 'POT/POC', 'Litigation', 'CO TAT', 'HR']
 
   const users = []
@@ -346,7 +346,7 @@ async function main() {
   ]
 
   for (const stage of stages) {
-    await prisma.stageMaster.create({
+    await prisma.stage_masters.create({
       data: {
         ...stage,
         companyId: company.id,
@@ -395,7 +395,7 @@ async function main() {
 
   const createdClients = []
   for (const client of clients) {
-    const created = await prisma.client.create({ data: client })
+    const created = await prisma.clients.create({ data: client })
     createdClients.push(created)
   }
 
@@ -403,7 +403,7 @@ async function main() {
 
   // 6. Create Sample Properties
   console.log('🏠 Creating sample properties...')
-  const property1 = await prisma.property.create({
+  const property1 = await prisma.properties.create({
     data: {
       propertyAddress: 'Condominium Unit 12-03, Tower A, Kelantan City Residence',
       propertyType: 'Condominium',
@@ -416,7 +416,7 @@ async function main() {
     },
   })
 
-  const property2 = await prisma.property.create({
+  const property2 = await prisma.properties.create({
     data: {
       propertyAddress: 'Landed House, Lot 456, Taman Kota Bharu',
       propertyType: 'Landed',
@@ -432,7 +432,7 @@ async function main() {
   console.log('✅ Created 2 sample properties')
 
   // 7. Create Sample Financials
-  const financial1 = await prisma.financial.create({
+  const financial1 = await prisma.financials.create({
     data: {
       totalQuotation: 18000,
       legalFees: 12000,
@@ -447,7 +447,7 @@ async function main() {
     },
   })
 
-  const financial2 = await prisma.financial.create({
+  const financial2 = await prisma.financials.create({
     data: {
       totalQuotation: 25000,
       legalFees: 18000,
@@ -466,7 +466,7 @@ async function main() {
 
   // 8. Create Sample Files
   console.log('📁 Creating sample files...')
-  const file1 = await prisma.file.create({
+  const file1 = await prisma.files.create({
     data: {
       refNumber: 'AHS/SPA/KB/01/12-24/AHM',
       pic: 'Ahmad Hafiz',
@@ -486,7 +486,7 @@ async function main() {
     },
   })
 
-  const file2 = await prisma.file.create({
+  const file2 = await prisma.files.create({
     data: {
       refNumber: 'AHS/POT/KB/02/01-25/SIT',
       pic: 'Siti Nurhaliza',
@@ -507,7 +507,7 @@ async function main() {
     },
   })
 
-  const file3 = await prisma.file.create({
+  const file3 = await prisma.files.create({
     data: {
       refNumber: 'AHS/LIT/KB/03/01-25/LEE',
       pic: 'Lee Wei Ming',
@@ -523,7 +523,7 @@ async function main() {
     },
   })
 
-  const file4 = await prisma.file.create({
+  const file4 = await prisma.files.create({
     data: {
       refNumber: 'AHS/LOAN/KB/04/02-25/RAJ',
       pic: 'Rajesh Kumar',
@@ -626,7 +626,7 @@ async function main() {
   // Combine all stages and create them
   const allFileStages = [...file1Stages, ...file2Stages, ...file3Stages, ...file4Stages]
 
-  await prisma.fileStage.createMany({
+  await prisma.file_stages.createMany({
     data: allFileStages,
   })
 

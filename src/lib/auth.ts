@@ -29,12 +29,12 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         const { email, password } = validatedFields.data
 
         // Find user in database
-        const user = await prisma.user.findUnique({
+        const user = await prisma.users.findUnique({
           where: { email },
           include: {
-            company: {
+            companies: {
               include: {
-                subscription: true,
+                subscriptions: true,
               },
             },
           },
