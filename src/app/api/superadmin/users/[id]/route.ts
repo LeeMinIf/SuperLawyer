@@ -6,8 +6,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { auth } from "@/lib/auth"
+
 import { prisma } from "@/lib/prisma"
 import { isSuperAdmin } from "@/lib/rbac"
 
@@ -20,7 +20,7 @@ export async function GET(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     // Only SuperAdmin can access
     if (!isSuperAdmin(session)) {
@@ -87,7 +87,7 @@ export async function PUT(
   { params }: { params: { id: string } }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     // Only SuperAdmin can access
     if (!isSuperAdmin(session)) {

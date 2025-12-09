@@ -34,7 +34,7 @@ export default async function SuperAdminDashboardPage() {
       <div>
         <h1 className="text-3xl font-bold tracking-tight">SuperAdmin Dashboard</h1>
         <p className="text-muted-foreground">
-          Welcome back, {session.user?.name}! Manage the entire system from here.
+          Welcome back, {session?.user?.name}! Manage the entire system from here.
         </p>
       </div>
 

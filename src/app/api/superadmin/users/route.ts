@@ -6,8 +6,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { auth } from "@/lib/auth"
+
 import { prisma } from "@/lib/prisma"
 import { isSuperAdmin } from "@/lib/rbac"
 import bcrypt from "bcryptjs"
@@ -21,7 +21,7 @@ import bcrypt from "bcryptjs"
  */
 export async function GET(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     // Only SuperAdmin can access
     if (!isSuperAdmin(session)) {
@@ -99,7 +99,7 @@ export async function GET(req: NextRequest) {
  */
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     // Only SuperAdmin can access
     if (!isSuperAdmin(session)) {
