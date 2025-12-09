@@ -100,35 +100,55 @@ async function main() {
   const users = []
 
   // ============================================
-  // FRONT DESK USER (Special access - only to intake form)
+  // ROLE HIERARCHY:
+  // 1. SuperAdmin - RUBIX staff only, full system control across all companies
+  // 2. Admin - Company-level admin, can manage users/roles and view all departments
+  // 3. Manager - Department-level management, can manage their department
+  // 4. User - Data entry staff, can only input data in forms
+  // ============================================
+
+  // ============================================
+  // SUPERADMIN ROLE - RUBIX Staff (No Company)
+  // - Full system access across all companies
+  // - Can manage all users, companies, and settings
+  // - companyId is NULL (RUBIX staff)
   // ============================================
   users.push({
-    email: 'frontdesk@superlawyer.com',
-    name: 'Front Desk Staff',
-    role: 'User',
-    department: 'Front Desk',
+    email: 'superadmin@rubix.com.my',
+    name: 'RUBIX SuperAdmin',
+    role: 'SuperAdmin',
+    department: 'HR', // SuperAdmins can manage all departments
+    isActive: true,
+    companyId: null, // SuperAdmin doesn't belong to any specific company
+  })
+
+  // ============================================
+  // ADMIN ROLE - Company-Level (One per company)
+  // - Can manage users and assign roles within their company
+  // - Can view all departments within their company
+  // - Can access all modules (if enabled in subscription)
+  // - Cannot create SuperAdmin users
+  // - Email format: admin@companyname.com
+  // ============================================
+  users.push({
+    email: 'admin@ash.com',
+    name: 'Company Admin',
+    role: 'Admin',
+    department: 'HR', // Admin can access all departments
     isActive: true,
   })
 
   // ============================================
-  // ADMIN ROLE - All Departments
+  // MANAGER ROLE - Department-Level (All Departments)
+  // - Can manage data within their department
+  // - Can assign tasks within their department
+  // - Can view reports for their department
+  // - Cannot manage users or change roles
+  // - Email format: manager.{department}@companyname.com
   // ============================================
   departments.forEach((dept) => {
     users.push({
-      email: `admin.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@superlawyer.com`,
-      name: `Admin - ${dept}`,
-      role: 'Admin',
-      department: dept,
-      isActive: true,
-    })
-  })
-
-  // ============================================
-  // MANAGER ROLE - All Departments
-  // ============================================
-  departments.forEach((dept) => {
-    users.push({
-      email: `manager.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@superlawyer.com`,
+      email: `manager.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@ash.com`,
       name: `Manager - ${dept}`,
       role: 'Manager',
       department: dept,
@@ -137,11 +157,16 @@ async function main() {
   })
 
   // ============================================
-  // USER ROLE - All Departments
+  // USER ROLE - Data Entry (All Departments)
+  // - Can input data in forms
+  // - Can view data in their department
+  // - Cannot edit, delete, or manage data
+  // - Limited to data entry tasks only
+  // - Email format: user.{department}@companyname.com
   // ============================================
   departments.forEach((dept) => {
     users.push({
-      email: `user.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@superlawyer.com`,
+      email: `user.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@ash.com`,
       name: `User - ${dept}`,
       role: 'User',
       department: dept,
@@ -151,31 +176,32 @@ async function main() {
 
   // ============================================
   // PIC/AGENTS (for Agent Performance Module)
+  // Additional test users with actual names
   // ============================================
   users.push(
     {
-      email: 'ahmad.hafiz@superlawyer.com',
+      email: 'ahmad.hafiz@ash.com',
       name: 'Ahmad Hafiz',
       role: 'User',
       department: 'POT/POC',
       isActive: true,
     },
     {
-      email: 'siti.nurhaliza@superlawyer.com',
+      email: 'siti.nurhaliza@ash.com',
       name: 'Siti Nurhaliza',
       role: 'User',
       department: 'POT/POC',
       isActive: true,
     },
     {
-      email: 'lee.weiming@superlawyer.com',
+      email: 'lee.weiming@ash.com',
       name: 'Lee Wei Ming',
       role: 'User',
       department: 'Litigation',
       isActive: true,
     },
     {
-      email: 'rajesh.kumar@superlawyer.com',
+      email: 'rajesh.kumar@ash.com',
       name: 'Rajesh Kumar',
       role: 'User',
       department: 'Accounts',
@@ -185,12 +211,25 @@ async function main() {
 
   const createdUsers = []
   for (const userData of users) {
-    const user = await prisma.users.create({
-      data: {
-        ...userData,
-        password: hashedPassword,
-        companyId: company.id,
-      },
+    // SuperAdmin users don't have a company, others do
+    const userCreateData: any = {
+      email: userData.email,
+      name: userData.name,
+      role: userData.role,
+      department: userData.department,
+      isActive: userData.isActive,
+      password: hashedPassword,
+    }
+
+    // Only add company relation if user is not SuperAdmin
+    if (userData.companyId !== null) {
+      userCreateData.company = {
+        connect: { id: company.id }
+      }
+    }
+
+    const user = await prisma.user.create({
+      data: userCreateData,
     })
     createdUsers.push(user)
   }
@@ -597,39 +636,34 @@ async function main() {
   console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
   console.log('📝 TEST CREDENTIALS (Password: SuperLawyer@2025!)')
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-  console.log('\n📥 FRONT DESK (Data Entry Only):')
-  console.log('  frontdesk@superlawyer.com            - Front Desk Staff')
-  console.log('\n👑 ADMIN ROLE:')
-  console.log('  admin.marketing@superlawyer.com      - Admin - Marketing')
-  console.log('  admin.accounts@superlawyer.com       - Admin - Accounts')
-  console.log('  admin.pot-poc@superlawyer.com        - Admin - POT/POC')
-  console.log('  admin.litigation@superlawyer.com     - Admin - Litigation')
-  console.log('  admin.co-tat@superlawyer.com         - Admin - CO TAT')
-  console.log('  admin.hr@superlawyer.com             - Admin - HR')
-  console.log('\n👔 MANAGER ROLE:')
-  console.log('  manager.marketing@superlawyer.com    - Manager - Marketing')
-  console.log('  manager.accounts@superlawyer.com     - Manager - Accounts')
-  console.log('  manager.pot-poc@superlawyer.com      - Manager - POT/POC')
-  console.log('  manager.litigation@superlawyer.com   - Manager - Litigation')
-  console.log('  manager.co-tat@superlawyer.com       - Manager - CO TAT')
-  console.log('  manager.hr@superlawyer.com           - Manager - HR')
-  console.log('\n👤 USER ROLE:')
-  console.log('  user.marketing@superlawyer.com       - User - Marketing')
-  console.log('  user.accounts@superlawyer.com        - User - Accounts')
-  console.log('  user.pot-poc@superlawyer.com         - User - POT/POC')
-  console.log('  user.litigation@superlawyer.com      - User - Litigation')
-  console.log('  user.co-tat@superlawyer.com          - User - CO TAT')
-  console.log('  user.hr@superlawyer.com              - User - HR')
-  console.log('\n🏆 PIC/AGENTS (for testing Agent Performance):')
-  console.log('  ahmad.hafiz@superlawyer.com          - Ahmad Hafiz (POT/POC)')
-  console.log('  siti.nurhaliza@superlawyer.com       - Siti Nurhaliza (POT/POC)')
-  console.log('  lee.weiming@superlawyer.com          - Lee Wei Ming (Litigation)')
-  console.log('  rajesh.kumar@superlawyer.com         - Rajesh Kumar (Accounts)')
+  console.log('\n🔐 SUPERADMIN ROLE (RUBIX Staff):')
+  console.log('  superadmin@rubix.com.my              - RUBIX SuperAdmin (Full System Access)')
+  console.log('\n👑 ADMIN ROLE (Company-Level):')
+  console.log('  admin@ash.com                        - Company Admin (Asiah Hisam & Co)')
+  console.log('\n👔 MANAGER ROLE (Department-Level):')
+  console.log('  manager.marketing@ash.com            - Manager - Marketing')
+  console.log('  manager.accounts@ash.com             - Manager - Accounts')
+  console.log('  manager.pot-poc@ash.com              - Manager - POT/POC')
+  console.log('  manager.litigation@ash.com           - Manager - Litigation')
+  console.log('  manager.co-tat@ash.com               - Manager - CO TAT')
+  console.log('  manager.hr@ash.com                   - Manager - HR')
+  console.log('\n👤 USER ROLE (Data Entry):')
+  console.log('  user.marketing@ash.com               - User - Marketing')
+  console.log('  user.accounts@ash.com                - User - Accounts')
+  console.log('  user.pot-poc@ash.com                 - User - POT/POC')
+  console.log('  user.litigation@ash.com              - User - Litigation')
+  console.log('  user.co-tat@ash.com                  - User - CO TAT')
+  console.log('  user.hr@ash.com                      - User - HR')
+  console.log('\n🏆 PIC/AGENTS (Additional Test Users):')
+  console.log('  ahmad.hafiz@ash.com                  - Ahmad Hafiz (POT/POC)')
+  console.log('  siti.nurhaliza@ash.com               - Siti Nurhaliza (POT/POC)')
+  console.log('  lee.weiming@ash.com                  - Lee Wei Ming (Litigation)')
+  console.log('  rajesh.kumar@ash.com                 - Rajesh Kumar (Accounts)')
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
   console.log('\n📊 SEEDED DATA SUMMARY')
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
   console.log(`✓ Company: Asiah Hisam & Co`)
-  console.log(`✓ Users: ${users.length} (3 roles × 6 departments + 4 PICs)`)
+  console.log(`✓ Users: ${users.length} (1 SuperAdmin + 1 Admin + 6 Managers + 6 Users + 4 PICs)`)
   console.log(`✓ Stages: ${stages.length} (Conveyancing, POT/POC, Litigation, Loan, Developer)`)
   console.log(`✓ Clients: 4 (Different names from PICs)`)
   console.log(`✓ Properties: 2`)

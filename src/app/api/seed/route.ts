@@ -39,7 +39,7 @@ export async function GET() {
     })
 
     // 3. Create Users
-    const hashedPassword = await bcrypt.hash('password123', 10)
+    const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
 
     const users = [
       { email: 'admin@superlawyer.com', name: 'Admin User', role: 'Admin', department: 'Admin' },
@@ -104,9 +104,17 @@ export async function GET() {
 
     for (const stage of stages) {
       await prisma.stageMaster.upsert({
-        where: { stageCode: stage.stageCode },
+        where: {
+          companyId_stageCode: {
+            companyId: company.id,
+            stageCode: stage.stageCode
+          }
+        },
         update: {},
-        create: stage,
+        create: {
+          ...stage,
+          companyId: company.id,
+        },
       })
     }
 
@@ -259,7 +267,7 @@ export async function GET() {
         files: 2,
         credentials: {
           email: 'admin@superlawyer.com',
-          password: 'password123',
+          password: 'SuperLawyer@2025!',
         },
       },
     })
