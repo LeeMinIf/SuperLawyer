@@ -47,5 +47,3 @@ next-env.d.ts
 # logs
 /logs
 *.log
-
-/src/lib/prisma.ts
