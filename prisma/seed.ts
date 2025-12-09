@@ -94,10 +94,21 @@ async function main() {
   console.log('👥 Creating test users...')
   const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
 
-  // All 6 departments
+  // All 6 departments + Front Desk
   const departments = ['Marketing', 'Accounts', 'POT/POC', 'Litigation', 'CO TAT', 'HR']
 
   const users = []
+
+  // ============================================
+  // FRONT DESK USER (Special access - only to intake form)
+  // ============================================
+  users.push({
+    email: 'frontdesk@superlawyer.com',
+    name: 'Front Desk Staff',
+    role: 'User',
+    department: 'Front Desk',
+    isActive: true,
+  })
 
   // ============================================
   // ADMIN ROLE - All Departments
@@ -586,6 +597,8 @@ async function main() {
   console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
   console.log('📝 TEST CREDENTIALS (Password: SuperLawyer@2025!)')
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('\n📥 FRONT DESK (Data Entry Only):')
+  console.log('  frontdesk@superlawyer.com            - Front Desk Staff')
   console.log('\n👑 ADMIN ROLE:')
   console.log('  admin.marketing@superlawyer.com      - Admin - Marketing')
   console.log('  admin.accounts@superlawyer.com       - Admin - Accounts')

@@ -14,6 +14,8 @@ import {
 } from "lucide-react"
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
+import { redirect } from "next/navigation"
+import { isFrontDesk } from "@/lib/rbac"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -21,6 +23,11 @@ export default async function DashboardPage() {
   // Ensure companyId is a valid number
   if (!session?.user?.companyId) {
     return <div>Error: No company associated with user</div>
+  }
+
+  // Redirect Front Desk users to intake form
+  if (isFrontDesk(session)) {
+    redirect("/dashboard/front-desk-intake")
   }
 
   const companyId = Number(session.user.companyId)

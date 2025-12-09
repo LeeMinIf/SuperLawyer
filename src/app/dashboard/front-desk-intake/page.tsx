@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
-import FileIntakeForm from "@/components/forms/FileIntakeForm"
+import { FileIntakeForm } from "@/components/forms/FileIntakeForm"
 
 export default async function FrontDeskIntakePage() {
   const session = await auth()
