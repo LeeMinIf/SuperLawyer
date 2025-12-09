@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, User, ChevronLeft, ChevronRight, Menu, Bell } from 'lucide-react';
+import { LogOut, User, ChevronLeft, ChevronRight, Menu, Bell, Shield, Users, Building2, BarChart3, FileText, Settings as SettingsIcon } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
 import {
   DropdownMenu,
@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
+import { useRouter } from 'next/navigation';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { ThemeToggle } from '@/components/theme-toggle';
 
@@ -22,6 +23,7 @@ interface NavbarProps {
 
 export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, onToggleSidebar }: NavbarProps) {
   const { data: session } = useSession();
+  const router = useRouter();
 
   const handleLogout = async () => {
     await signOut({ callbackUrl: '/login' });
@@ -31,6 +33,8 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
     if (!session?.user?.name) return 'U';
     return session.user.name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
+
+  const isAdmin = session?.user?.role && ['Admin', 'SuperAdmin'].includes(session.user.role);
 
   return (
     <nav className="bg-black text-white border-b border-gray-800 sticky top-0 z-40" suppressHydrationWarning>
@@ -57,7 +61,7 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
             </button>
           </div>
 
-          {/* Right side - Theme, Notifications & User Menu */}
+          {/* Right side - Theme, Notifications, Admin & User Menu */}
           <div className="flex items-center space-x-3">
             {/* Theme Toggle */}
             <ThemeToggle />
@@ -68,6 +72,66 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
               {/* Notification Badge */}
               <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full"></span>
             </button>
+
+            {/* Admin Menu - Only for Admin/SuperAdmin */}
+            {isAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button className="relative p-2 rounded-lg hover:bg-gray-800 transition-colors text-orange-500 hover:text-orange-400">
+                    <Shield size={20} />
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent className="w-56 bg-white text-gray-900 border border-gray-200" align="end">
+                  <DropdownMenuLabel className="font-semibold text-orange-600">
+                    Admin Panel
+                  </DropdownMenuLabel>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="cursor-pointer hover:bg-gray-100"
+                    onClick={() => router.push('/dashboard/admin/users')}
+                  >
+                    <Users className="mr-2 h-4 w-4" />
+                    <span>User Management</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer hover:bg-gray-100"
+                    onClick={() => router.push('/dashboard/admin/departments')}
+                  >
+                    <Building2 className="mr-2 h-4 w-4" />
+                    <span>Base Department</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer hover:bg-gray-100"
+                    onClick={() => router.push('/dashboard/admin/subscription')}
+                  >
+                    <Shield className="mr-2 h-4 w-4" />
+                    <span>Subscription</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    className="cursor-pointer hover:bg-gray-100"
+                    onClick={() => router.push('/dashboard/admin/logs')}
+                  >
+                    <FileText className="mr-2 h-4 w-4" />
+                    <span>Activity Logs</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer hover:bg-gray-100"
+                    onClick={() => router.push('/dashboard/admin/analytics')}
+                  >
+                    <BarChart3 className="mr-2 h-4 w-4" />
+                    <span>Analytics</span>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    className="cursor-pointer hover:bg-gray-100"
+                    onClick={() => router.push('/dashboard/admin/settings')}
+                  >
+                    <SettingsIcon className="mr-2 h-4 w-4" />
+                    <span>System Settings</span>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
 
             {/* User Menu */}
             <DropdownMenu>

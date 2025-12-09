@@ -3,9 +3,9 @@
 
 import { PrismaClient } from '@prisma/client'
 
-// Ensure DATABASE_URL is set explicitly before Prisma Client initialization
+// Ensure DATABASE_URL is set - throw error if missing
 if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL = 'mysql://root:root@localhost:3306/super_lawyer'
+  throw new Error('DATABASE_URL environment variable is not set. Please check your .env file.')
 }
 
 const globalForPrisma = globalThis as unknown as {

@@ -38,17 +38,49 @@ export async function GET() {
       },
     })
 
-    // 3. Create Users
+    // 3. Create Departments
+    const departmentsData = [
+      { name: 'Engineering', description: 'Software development and technical operations', headOfDepartment: 'Sarah Chen', color: 'blue' },
+      { name: 'Marketing', description: 'Brand management and customer outreach', headOfDepartment: 'Marcus Johnson', color: 'purple' },
+      { name: 'Design', description: 'UI/UX and creative design', headOfDepartment: 'Emily Rodriguez', color: 'pink' },
+      { name: 'Sales', description: 'Customer acquisition and revenue growth', headOfDepartment: 'David Kim', color: 'green' },
+      { name: 'Accounts', description: 'Financial management and accounting', headOfDepartment: null, color: 'orange' },
+      { name: 'HR', description: 'Human resources and personnel management', headOfDepartment: null, color: 'red' },
+      { name: 'Litigation', description: 'Legal litigation and court cases', headOfDepartment: null, color: 'blue' },
+      { name: 'POT/POC', description: 'Property transfer and conveyancing', headOfDepartment: null, color: 'green' },
+    ]
+
+    const createdDepartments: any = {}
+    for (const dept of departmentsData) {
+      const created = await prisma.department.upsert({
+        where: {
+          companyId_name: {
+            companyId: company.id,
+            name: dept.name,
+          },
+        },
+        update: dept,
+        create: {
+          ...dept,
+          companyId: company.id,
+        },
+      })
+      createdDepartments[dept.name] = created
+    }
+
+    // 4. Create Users
     const hashedPassword = await bcrypt.hash('password123', 10)
 
     const users = [
-      { email: 'admin@superlawyer.com', name: 'Admin User', role: 'Admin', department: 'Admin' },
-      { email: 'marketing@superlawyer.com', name: 'Marketing Manager', role: 'Manager', department: 'Marketing' },
-      { email: 'accounts@superlawyer.com', name: 'Accounts Manager', role: 'Manager', department: 'Accounts' },
-      { email: 'pot@superlawyer.com', name: 'POT Officer', role: 'User', department: 'POT/POC' },
-      { email: 'litigation@superlawyer.com', name: 'Litigation Officer', role: 'User', department: 'Litigation' },
-      { email: 'cotat@superlawyer.com', name: 'CO TAT Officer', role: 'User', department: 'CO TAT' },
-      { email: 'hr@superlawyer.com', name: 'HR Manager', role: 'Manager', department: 'HR' },
+      { email: 'admin@superlawyer.com', name: 'Admin User', role: 'SuperAdmin', departmentId: null },
+      { email: 'sarah@superlawyer.com', name: 'Sarah Chen', role: 'Admin', departmentId: createdDepartments['Engineering'].id },
+      { email: 'marcus@superlawyer.com', name: 'Marcus Johnson', role: 'Manager', departmentId: createdDepartments['Marketing'].id },
+      { email: 'emily@superlawyer.com', name: 'Emily Rodriguez', role: 'Manager', departmentId: createdDepartments['Design'].id },
+      { email: 'david@superlawyer.com', name: 'David Kim', role: 'User', departmentId: createdDepartments['Sales'].id },
+      { email: 'accounts@superlawyer.com', name: 'Accounts Manager', role: 'Manager', departmentId: createdDepartments['Accounts'].id },
+      { email: 'pot@superlawyer.com', name: 'POT Officer', role: 'User', departmentId: createdDepartments['POT/POC'].id },
+      { email: 'litigation@superlawyer.com', name: 'Litigation Officer', role: 'User', departmentId: createdDepartments['Litigation'].id },
+      { email: 'hr@superlawyer.com', name: 'HR Manager', role: 'Manager', departmentId: createdDepartments['HR'].id },
     ]
 
     for (const userData of users) {
@@ -104,9 +136,17 @@ export async function GET() {
 
     for (const stage of stages) {
       await prisma.stageMaster.upsert({
-        where: { stageCode: stage.stageCode },
+        where: {
+          companyId_stageCode: {
+            companyId: company.id,
+            stageCode: stage.stageCode
+          }
+        },
         update: {},
-        create: stage,
+        create: {
+          ...stage,
+          companyId: company.id
+        },
       })
     }
 
@@ -253,6 +293,7 @@ export async function GET() {
       success: true,
       message: '🎉 Database seeded successfully!',
       data: {
+        departments: departmentsData.length,
         users: users.length,
         stages: stages.length,
         clients: clients.length,
