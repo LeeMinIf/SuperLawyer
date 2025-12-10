@@ -8,7 +8,7 @@ import { prisma } from "@/lib/prisma"
  */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -16,7 +16,8 @@ export async function GET(
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 })
     }
 
-    const stageId = parseInt(params.id)
+    const { id } = await params;
+    const stageId = parseInt(id)
     const companyId = Number(session.user.companyId)
 
     const stage = await prisma.stageMaster.findFirst({
@@ -53,7 +54,7 @@ export async function GET(
  */
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -69,7 +70,8 @@ export async function PUT(
       )
     }
 
-    const stageId = parseInt(params.id)
+    const { id } = await params;
+    const stageId = parseInt(id)
     const companyId = Number(session.user.companyId)
     const body = await req.json()
 
@@ -124,7 +126,7 @@ export async function PUT(
  */
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -140,7 +142,8 @@ export async function DELETE(
       )
     }
 
-    const stageId = parseInt(params.id)
+    const { id } = await params;
+    const stageId = parseInt(id)
     const companyId = Number(session.user.companyId)
 
     // Check if stage exists and belongs to user's company

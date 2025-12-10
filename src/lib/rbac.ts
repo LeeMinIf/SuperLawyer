@@ -108,11 +108,12 @@ export function isManager(session: Session | null): boolean {
 }
 
 /**
- * Check if user is regular User (data entry)
+ * Check if user is regular User (data entry / Front Desk)
  * User can:
- * - Input data in forms
- * - View data in their department
- * - Cannot manage, edit, or delete (limited permissions)
+ * - Input data in forms (create files)
+ * - View files list
+ * - Edit files
+ * - Cannot delete files or manage users
  */
 export function isUser(session: Session | null): boolean {
   return session?.user?.role === "User"
@@ -230,25 +231,23 @@ export function canManageUsers(session: Session | null): boolean {
 
 /**
  * Check if user can edit/update data
- * Managers and above can edit, regular Users can only create
+ * All authenticated users can edit data
  */
 export function canEditData(session: Session | null): boolean {
   if (!session) return false
 
-  // SuperAdmin, Admin, and Manager can edit data
-  if (isSuperAdmin(session) || isAdmin(session) || isManager(session)) return true
-
-  // Regular users can only create (input) data, not edit
-  return false
+  // All authenticated users can edit data (including Front Desk)
+  return true
 }
 
 /**
- * Check if user can only create data (data entry role)
+ * Check if user is data entry role (Front Desk)
+ * Front Desk can create, view, and edit files
  */
-export function isDataEntryOnly(session: Session | null): boolean {
+export function isDataEntry(session: Session | null): boolean {
   if (!session) return false
 
-  // Regular User role is data entry only
+  // Regular User role (Front Desk) can create, view, and edit files
   return isUser(session)
 }
 
@@ -322,6 +321,30 @@ export function isFrontDesk(session: Session | null): boolean {
 }
 
 /**
+ * Check if user can create files
+ * All authenticated users (SuperAdmin, Admin, Manager, User, Front Desk) can create files
+ * Front Desk staff specifically use the intake form
+ */
+export function canCreateFile(session: Session | null): boolean {
+  if (!session) return false
+
+  // All roles can create files (SuperAdmin, Admin, Manager, User)
+  // Front Desk users are "User" role with "Front Desk" department
+  return isSuperAdmin(session) || isAdmin(session) || isManager(session) || isUser(session)
+}
+
+/**
+ * Check if user can edit files
+ * All authenticated users can edit files (SuperAdmin, Admin, Manager, PIC, User/Front Desk)
+ */
+export function canEditFile(session: Session | null): boolean {
+  if (!session) return false
+
+  // All authenticated users can edit files
+  return true
+}
+
+/**
  * Get dashboard widgets based on user's role and department
  */
 export function getDashboardWidgets(session: Session | null): string[] {
@@ -371,6 +394,15 @@ export function getDashboardWidgets(session: Session | null): string[] {
 export function getNavigationItems(session: Session | null): NavigationItem[] {
   if (!session) return []
 
+  // Front Desk users ONLY see Dashboard and File Intake
+  if (isFrontDesk(session)) {
+    return [
+      { label: "Dashboard", href: "/dashboard", icon: "Home", always: true },
+      { label: "File Intake", href: "/dashboard/files/new", icon: "FilePlus", always: true },
+    ]
+  }
+
+  // Regular navigation for other users
   const items: NavigationItem[] = [
     { label: "Dashboard", href: "/dashboard", icon: "Home", always: true },
     { label: "Files", href: "/dashboard/files", icon: "FileText", always: true },

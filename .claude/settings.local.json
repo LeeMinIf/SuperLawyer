@@ -4,8 +4,21 @@
       "Bash(npx create-next-app:*)",
       "Bash(tree:*)",
       "Bash(curl:*)",
+      "Bash(npm run dev:*)",
+      "Bash(netstat:*)",
+      "Bash(findstr:*)",
+      "Bash(npx prisma validate)",
+      "Bash(npx prisma migrate dev:*)",
+      "Bash(npx prisma db seed:*)",
+      "Bash(npx prisma studio:*)",
+      "mcp__ide__getDiagnostics",
+      "Bash(npm install:*)",
+      "Bash(taskkill:*)",
+      "Bash(npx tsc:*)",
       "Bash(npx prisma db push:*)",
-      "Bash(node check-prisma-models.js:*)"
+      "Bash(rd /s /q .next)",
+      "Bash(git commit:*)",
+      "Bash(npm run build:*)"
     ],
     "deny": [],
     "ask": []

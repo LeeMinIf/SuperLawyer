@@ -17,7 +17,7 @@ import { isSuperAdmin } from "@/lib/rbac"
  */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -30,7 +30,8 @@ export async function GET(
       )
     }
 
-    const userId = parseInt(params.id)
+    const { id } = await params;
+    const userId = parseInt(id)
 
     const user = await prisma.user.findUnique({
       where: { id: userId },
@@ -84,7 +85,7 @@ export async function GET(
  */
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -97,7 +98,8 @@ export async function PUT(
       )
     }
 
-    const userId = parseInt(params.id)
+    const { id } = await params;
+    const userId = parseInt(id)
     const body = await req.json()
 
     // Validate allowed fields

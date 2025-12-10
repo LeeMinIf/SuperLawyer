@@ -25,14 +25,15 @@ import { clientSchema } from "@/lib/validations"
  */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Require authentication
     const session = await requireAuth()
     const companyId = parseInt(session.user.companyId as string)
 
-    const clientId = parseInt(params.id)
+    const { id } = await params;
+    const clientId = parseInt(id)
 
     if (isNaN(clientId)) {
       return errorResponse("Invalid client ID", 400)
@@ -74,14 +75,15 @@ export async function GET(
  */
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Require authentication
     const session = await requireAuth()
     const companyId = parseInt(session.user.companyId as string)
 
-    const clientId = parseInt(params.id)
+    const { id } = await params;
+    const clientId = parseInt(id)
 
     if (isNaN(clientId)) {
       return errorResponse("Invalid client ID", 400)
@@ -150,7 +152,7 @@ export async function PUT(
  */
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Require authentication
@@ -158,7 +160,8 @@ export async function DELETE(
     const companyId = parseInt(session.user.companyId as string)
     const role = session.user.role
 
-    const clientId = parseInt(params.id)
+    const { id } = await params;
+    const clientId = parseInt(id)
 
     if (isNaN(clientId)) {
       return errorResponse("Invalid client ID", 400)
