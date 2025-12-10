@@ -701,32 +701,203 @@ export function FileIntakeForm() {
                   Review & Submit
                 </h3>
                 <p className="text-sm text-gray-600">
-                  Please review all information before submitting
+                  Please review all information before submitting. Empty fields will be shown as "-"
                 </p>
 
-                <div className="bg-gray-50 rounded-lg p-6 space-y-4">
-                  <div className="grid grid-cols-2 gap-4 text-sm">
+                {/* File Type & Source Section */}
+                <div className="bg-blue-50 rounded-lg p-6 space-y-4 border border-blue-200">
+                  <h4 className="font-semibold text-blue-900 flex items-center gap-2">
+                    <FileText className="w-4 h-4" />
+                    File Type & Source Information
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="font-medium text-gray-700">Reference Number:</span>
+                      <p className="text-gray-900 mt-1">{watch("refNumber") || "-"}</p>
+                    </div>
                     <div>
                       <span className="font-medium text-gray-700">File Type:</span>
-                      <p className="text-gray-900">{watch("fileType") || "-"}</p>
+                      <p className="text-gray-900 mt-1">{watch("fileType") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Case Type:</span>
-                      <p className="text-gray-900">{watch("typeOfCase") || "-"}</p>
+                      <span className="font-medium text-gray-700">Type of Case:</span>
+                      <p className="text-gray-900 mt-1">{watch("typeOfCase") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Client Name:</span>
-                      <p className="text-gray-900">{watch("clientName") || "-"}</p>
+                      <span className="font-medium text-gray-700">PIC (Person In Charge):</span>
+                      <p className="text-gray-900 mt-1">{watch("pic") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Contact:</span>
-                      <p className="text-gray-900">{watch("clientPhone") || "-"}</p>
+                      <span className="font-medium text-gray-700">Date of File (D.O.F):</span>
+                      <p className="text-gray-900 mt-1">
+                        {watch("dof") ? new Date(watch("dof") as string).toLocaleDateString("en-MY") : "-"}
+                      </p>
                     </div>
-                    <div className="col-span-2">
-                      <span className="font-medium text-gray-700">Property:</span>
-                      <p className="text-gray-900">{watch("propertyAddress") || "-"}</p>
+                    <div>
+                      <span className="font-medium text-gray-700">Handover Date:</span>
+                      <p className="text-gray-900 mt-1">
+                        {watch("handoverDate") ? new Date(watch("handoverDate") as string).toLocaleDateString("en-MY") : "-"}
+                      </p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">Denning Number:</span>
+                      <p className="text-gray-900 mt-1">{watch("denningNumber") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">Quotation Number:</span>
+                      <p className="text-gray-900 mt-1">{watch("quotationNumber") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">File Status:</span>
+                      <p className="text-gray-900 mt-1">{watch("fileStatus") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">File From:</span>
+                      <p className="text-gray-900 mt-1">{watch("fileFrom") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">Internal Introducer:</span>
+                      <p className="text-gray-900 mt-1">{watch("internalIntroducer") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">Pairing File:</span>
+                      <p className="text-gray-900 mt-1">{watch("pairingFile") || "-"}</p>
+                    </div>
+                    {isSPA && (
+                      <div>
+                        <span className="font-medium text-gray-700">Acting For:</span>
+                        <p className="text-gray-900 mt-1">{watch("actingFor") || "-"}</p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+
+                {/* Client Information Section */}
+                <div className="bg-green-50 rounded-lg p-6 space-y-4 border border-green-200">
+                  <h4 className="font-semibold text-green-900 flex items-center gap-2">
+                    <User className="w-4 h-4" />
+                    {isSPA ? "Purchaser" : "Client"} Information
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="font-medium text-gray-700">{isSPA ? "Purchaser" : "Client"} Name:</span>
+                      <p className="text-gray-900 mt-1">{watch("clientName") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">NRIC / Company No:</span>
+                      <p className="text-gray-900 mt-1">{watch("clientNric") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">Contact Number:</span>
+                      <p className="text-gray-900 mt-1">{watch("clientPhone") || "-"}</p>
+                    </div>
+                    <div className="md:col-span-2">
+                      <span className="font-medium text-gray-700">Address:</span>
+                      <p className="text-gray-900 mt-1">{watch("clientAddress") || "-"}</p>
                     </div>
                   </div>
+                </div>
+
+                {/* Vendor Information (SPA only) */}
+                {isSPA && (
+                  <div className="bg-purple-50 rounded-lg p-6 space-y-4 border border-purple-200">
+                    <h4 className="font-semibold text-purple-900 flex items-center gap-2">
+                      <User className="w-4 h-4" />
+                      Vendor Information
+                    </h4>
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <span className="font-medium text-gray-700">Vendor Name:</span>
+                        <p className="text-gray-900 mt-1">{watch("vendorName") || "-"}</p>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-700">Vendor NRIC:</span>
+                        <p className="text-gray-900 mt-1">{watch("vendorNric") || "-"}</p>
+                      </div>
+                      <div>
+                        <span className="font-medium text-gray-700">Vendor Contact:</span>
+                        <p className="text-gray-900 mt-1">{watch("vendorPhone") || "-"}</p>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                {/* Property Information Section */}
+                <div className="bg-orange-50 rounded-lg p-6 space-y-4 border border-orange-200">
+                  <h4 className="font-semibold text-orange-900 flex items-center gap-2">
+                    <Home className="w-4 h-4" />
+                    Property Details
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    <div>
+                      <span className="font-medium text-gray-700">Property Type:</span>
+                      <p className="text-gray-900 mt-1">{watch("propertyType") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">Title Type:</span>
+                      <p className="text-gray-900 mt-1">{watch("titleType") || "-"}</p>
+                    </div>
+                    <div className="md:col-span-2">
+                      <span className="font-medium text-gray-700">Property Address:</span>
+                      <p className="text-gray-900 mt-1">{watch("propertyAddress") || "-"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Financial & Agency Information Section */}
+                <div className="bg-yellow-50 rounded-lg p-6 space-y-4 border border-yellow-200">
+                  <h4 className="font-semibold text-yellow-900 flex items-center gap-2">
+                    <DollarSign className="w-4 h-4" />
+                    Financial & Agency Details
+                  </h4>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    {isSPA && (
+                      <div>
+                        <span className="font-medium text-gray-700">Purchase Price (RM):</span>
+                        <p className="text-gray-900 mt-1">
+                          {watch("purchasePrice") ? `RM ${Number(watch("purchasePrice")).toLocaleString()}` : "-"}
+                        </p>
+                      </div>
+                    )}
+                    {isLoan && (
+                      <div>
+                        <span className="font-medium text-gray-700">Loan Amount (RM):</span>
+                        <p className="text-gray-900 mt-1">
+                          {watch("loanAmount") ? `RM ${Number(watch("loanAmount")).toLocaleString()}` : "-"}
+                        </p>
+                      </div>
+                    )}
+                    <div>
+                      <span className="font-medium text-gray-700">{isLoan ? "Bank" : "Agency"}:</span>
+                      <p className="text-gray-900 mt-1">{watch("agencyBank") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">{isLoan ? "Banker Name" : "Agent Name"}:</span>
+                      <p className="text-gray-900 mt-1">{watch("agentBanker") || "-"}</p>
+                    </div>
+                    <div>
+                      <span className="font-medium text-gray-700">{isLoan ? "Banker Contact" : "Agent Contact"}:</span>
+                      <p className="text-gray-900 mt-1">{watch("agentPhone") || "-"}</p>
+                    </div>
+                    {isLoan && (
+                      <div>
+                        <span className="font-medium text-gray-700">Bank Branch:</span>
+                        <p className="text-gray-900 mt-1">{watch("bankBranch") || "-"}</p>
+                      </div>
+                    )}
+                    <div className="md:col-span-2">
+                      <span className="font-medium text-gray-700">Remarks / Notes:</span>
+                      <p className="text-gray-900 mt-1">{watch("remarks") || "-"}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Warning for empty required fields */}
+                <div className="bg-amber-50 border border-amber-300 rounded-lg p-4">
+                  <p className="text-sm text-amber-800">
+                    <strong>Note:</strong> Please ensure all required fields (marked with *) are filled.
+                    Empty optional fields will be saved as blank.
+                  </p>
                 </div>
               </div>
             )}
