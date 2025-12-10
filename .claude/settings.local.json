@@ -3,7 +3,8 @@
     "allow": [
       "Bash(npx create-next-app:*)",
       "Bash(tree:*)",
-      "Bash(curl:*)"
+      "Bash(curl:*)",
+      "Bash(npx prisma db push:*)"
     ],
     "deny": [],
     "ask": []

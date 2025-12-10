@@ -1,11 +1,10 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -18,12 +17,13 @@ export async function POST(req: NextRequest) {
       pic, // Person In Charge
       dof, // Date of File
       handoverDate,
-      denningNumber,
-      quotationNumber,
+      denningNumber, // NEW: Denning Number
+      quotationNumber, // NEW: Quotation Number
       fileStatus,
 
       // File Type & Source Info
       fileType,
+      branchName, // NEW: Branch Name (for all file types)
       fileFrom,
       internalIntroducer,
       typeOfCase,
@@ -44,7 +44,8 @@ export async function POST(req: NextRequest) {
       // Property Information
       propertyType,
       propertyAddress,
-      titleType, // NEW: Title Type
+      titleType, // NEW: Title Type (FREEHOLD, LEASEHOLD, STRATA)
+      projectName, // NEW: Project Name (dynamic based on file type)
       purchasePrice,
       loanAmount,
 
@@ -60,12 +61,12 @@ export async function POST(req: NextRequest) {
 
     // Get current user's company ID
     const user = await prisma.users.findUnique({
-      where: { email: session.user.email! },
+      where: { email: session.user?.email || "" },
       select: { companyId: true, department: true },
     })
 
-    if (!user) {
-      return NextResponse.json({ error: "User not found" }, { status: 404 })
+    if (!user || !user.companyId) {
+      return NextResponse.json({ error: "User not found or no company assigned" }, { status: 404 })
     }
 
     // Validate refNumber is provided (no longer auto-generated)
@@ -185,12 +186,13 @@ export async function POST(req: NextRequest) {
 
       // 3. Create property record if property info provided
       let property = null
-      if (propertyAddress || propertyType) {
+      if (propertyAddress || propertyType || projectName) {
         property = await tx.properties.create({
           data: {
             propertyAddress: propertyAddress || null,
             propertyType: propertyType || null,
-            title: titleType || null, // NEW: Title Type
+            titleType: titleType || null, // Title Type (FREEHOLD, LEASEHOLD, STRATA)
+            projectName: projectName || null, // Project Name
             purchasePrice: purchasePrice ? parseFloat(purchasePrice) : null,
             loanAmount: loanAmount ? parseFloat(loanAmount) : null,
           },
@@ -198,9 +200,21 @@ export async function POST(req: NextRequest) {
       }
 
       // 4. Create financial record
+      // Build remarks with denning number and quotation number
+      let financialRemarks = ""
+      if (denningNumber) {
+        financialRemarks += `Denning Number: ${denningNumber}\n`
+      }
+      if (quotationNumber) {
+        financialRemarks += `Quotation Number: ${quotationNumber}\n`
+      }
+      if (remarks) {
+        financialRemarks += remarks
+      }
+
       const financial = await tx.financials.create({
         data: {
-          remarks: remarks || null,
+          remarks: financialRemarks || null,
         },
       })
 
@@ -208,11 +222,12 @@ export async function POST(req: NextRequest) {
       const file = await tx.files.create({
         data: {
           refNumber: refNumber.trim(),
-          pic: pic || null, // NEW: Person In Charge
+          pic: pic || null, // Person In Charge
           fileType,
-          dof: dof ? new Date(dof) : new Date(), // NEW: Date of File from form
-          handoverDate: handoverDate ? new Date(handoverDate) : null, // NEW: Handover Date
-          fileStatus: fileStatus || "NEW", // NEW: File Status from form
+          branchName: branchName || null, // Branch Name (all file types)
+          dof: dof ? new Date(dof) : new Date(), // Date of File from form
+          handoverDate: handoverDate ? new Date(handoverDate) : null, // Handover Date
+          fileStatus: fileStatus || "NEW", // File Status from form
           fileFrom: fileFrom || null,
           internalIntroducer: internalIntroducer || null,
           typeOfCase: typeOfCase || null,
@@ -244,8 +259,8 @@ export async function POST(req: NextRequest) {
       // (Since database doesn't have multi-client relation, we store in remarks)
       if (additionalClients.length > 0) {
         const additionalClientNames = additionalClients.map((c) => c.name).join(", ")
-        const updatedRemarks = remarks
-          ? `${remarks}\n\n[Additional Clients: ${additionalClientNames}]`
+        const updatedRemarks = financialRemarks
+          ? `${financialRemarks}\n\n[Additional Clients: ${additionalClientNames}]`
           : `[Additional Clients: ${additionalClientNames}]`
 
         await tx.financials.update({

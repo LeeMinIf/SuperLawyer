@@ -12,69 +12,8 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// ============================================
-// MULTI-TENANT TABLES
-// ============================================
-
-model Company {
-  id             Int           @id @default(autoincrement())
-  name           String
-  subscriptionId Int           @unique
-  subscription   Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
-  users          User[]
-  clients        Client[]
-  stageMasters   StageMaster[]
-  createdAt      DateTime      @default(now())
-  updatedAt      DateTime      @updatedAt
-
-  @@map("companies")
-}
-
-model Subscription {
-  id               Int      @id @default(autoincrement())
-  moduleMarketing  Boolean  @default(false)
-  modulePOT        Boolean  @default(false)
-  moduleConvey     Boolean  @default(false) // SPA, LOAN, POT/POC module
-  moduleLitigation Boolean  @default(false)
-  moduleAccounts   Boolean  @default(false)
-  moduleHR         Boolean  @default(false)
-  moduleCOTAT      Boolean  @default(false)
-  maxUsers         Int      @default(5)
-  maxFiles         Int      @default(1000)
-  isActive         Boolean  @default(true)
-  company          Company?
-  createdAt        DateTime @default(now())
-  updatedAt        DateTime @updatedAt
-
-  @@map("subscriptions")
-}
-
-model User {
-  id         Int      @id @default(autoincrement())
-  email      String   @unique
-  password   String   // bcrypt hashed
-  name       String
-  role       String   // SuperAdmin (RUBIX only), Admin (company-level), Manager (department-level), User (data entry)
-  department String   // Marketing, POT/POC, Convey, Litigation, CO TAT, Accounts, HR - Module assignment
-  isActive   Boolean  @default(true) // Account status
-  companyId  Int?     // Nullable for SuperAdmin (RUBIX staff have no company), required for others
-  company    Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
-
-  @@index([companyId])
-  @@index([email])
-  @@index([role])
-  @@index([department])
-  @@map("users")
-}
-
-// ============================================
-// CORE BUSINESS TABLES
-// ============================================
-
-model Client {
-  id              Int      @id @default(autoincrement())
+model clients {
+  id              Int       @id @default(autoincrement())
   name            String
   nric            String?
   phone           String?
@@ -83,7 +22,7 @@ model Client {
   businessLicense String?
   companyId       Int
   createdAt       DateTime  @default(now())
-  updatedAt       DateTime  @updatedAt
+  updatedAt       DateTime
   companies       companies @relation(fields: [companyId], references: [id], onDelete: Cascade)
   files           files[]
 
@@ -97,7 +36,7 @@ model companies {
   name           String
   subscriptionId Int             @unique
   createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  updatedAt      DateTime
   clients        clients[]
   subscriptions  subscriptions   @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   stage_masters  stage_masters[]
@@ -112,7 +51,7 @@ model file_stages {
   remarks       String?       @db.Text
   status        String?
   createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
+  updatedAt     DateTime
   files         files         @relation(fields: [fileId], references: [id], onDelete: Cascade)
   stage_masters stage_masters @relation(fields: [stageId], references: [id], onDelete: Cascade)
 
@@ -125,7 +64,8 @@ model files {
   refNumber          String         @unique
   pic                String?
   fileType           String
-  sancoFileType      String?        // NEW: SANCO sub-type (LOAN, SPA, QH PERAK)
+  sancoFileType      String?        // SANCO sub-type: LOAN, SPA, QH PERAK (DEPRECATED - now in projectName)
+  typeOfMatter       String?        // LITIGATION type: COSEC, PUSAKA, CIVIL, HIBAH, SYARIAH
   dof                DateTime?
   handoverDate       DateTime?
   fileStatus         String?
@@ -137,9 +77,9 @@ model files {
   sourceSheet        String?
   department         String?
   actingFor          String?
-  typeOfMatter       String?        // NEW: For LITIGATION - COSEC, PUSAKA, CIVIL, HIBAH, SYARIAH, or custom
+  branchName         String?        // NEW: Branch Name for all file types
   bank               String?
-  bankBranch         String?
+  bankBranch         String?        // Bank branch (different from branchName)
   agentBanker        String?
   agencyBank         String?
   loanSolicitor      String?
@@ -155,7 +95,7 @@ model files {
   propertyId         Int?
   financialId        Int?           @unique
   createdAt          DateTime       @default(now())
-  updatedAt          DateTime       @updatedAt
+  updatedAt          DateTime
   file_stages        file_stages[]
   clients            clients        @relation(fields: [clientId], references: [id], onDelete: Cascade)
   stage_masters      stage_masters? @relation(fields: [currentStageId], references: [id])
@@ -183,7 +123,7 @@ model financials {
   statusPayment  String?
   remarks        String?  @db.Text
   createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
+  updatedAt      DateTime
   files          files?
 }
 
@@ -201,7 +141,7 @@ model properties {
   consent         String?
   titleType       String?
   createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  updatedAt       DateTime
   files           files[]
 }
 
@@ -215,7 +155,7 @@ model stage_masters {
   fileType         String?
   sequenceOrder    Int
   createdAt        DateTime      @default(now())
-  updatedAt        DateTime      @updatedAt
+  updatedAt        DateTime
   file_stages      file_stages[]
   files            files[]
   companies        companies     @relation(fields: [companyId], references: [id], onDelete: Cascade)
@@ -239,7 +179,7 @@ model subscriptions {
   maxFiles         Int        @default(1000)
   isActive         Boolean    @default(true)
   createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
+  updatedAt        DateTime
   companies        companies?
 }
 
@@ -253,7 +193,7 @@ model users {
   isActive   Boolean   @default(true)
   companyId  Int
   createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
+  updatedAt  DateTime
   companies  companies @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@index([companyId])

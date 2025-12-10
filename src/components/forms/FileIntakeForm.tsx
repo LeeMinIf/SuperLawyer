@@ -44,10 +44,10 @@ const fileIntakeSchema = z.object({
   fileStatus: z.string().optional(), // File Status
 
   // File Type & Source Info
-  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POT", "POC", "POT&POC", "DEVELOPER", "DOC/DRR", "AUCTION", "SANCO"], {
+  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POT", "POC", "POT&POC", "DEVELOPER", "DOC/DRR", "AUCTION"], {
     required_error: "Please select a file type",
   }),
-  sancoFileType: z.enum(["LOAN", "SPA", "QH PERAK"]).optional(), // SANCO sub-type
+  branchName: z.string().optional(), // Branch Name - for all file types
   fileFrom: z.string().min(1, "Required"),
   internalIntroducer: z.string().optional(),
   typeOfCase: z.string().min(1, "Required"),
@@ -135,18 +135,27 @@ export function FileIntakeForm() {
   const onSubmit = async (data: FileIntakeFormData) => {
     setIsSubmitting(true)
     try {
+      console.log("Submitting data:", data) // Debug log
+
       const response = await fetch("/api/files/intake", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       })
 
-      if (!response.ok) throw new Error("Failed to submit")
+      const result = await response.json()
+      console.log("Response:", result) // Debug log
+
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to submit")
+      }
 
       alert("File created successfully!")
       window.location.reload()
     } catch (error) {
-      alert("Error creating file. Please try again.")
+      console.error("Submit error:", error) // Debug log
+      const errorMessage = error instanceof Error ? error.message : "Error creating file. Please try again."
+      alert(errorMessage)
     } finally {
       setIsSubmitting(false)
     }
@@ -169,17 +178,28 @@ export function FileIntakeForm() {
   const isLitigation = watchedFileType === "LITIGATION"
   const isPOTandPOC = watchedFileType === "POT&POC"
   const isPOCOnly = watchedFileType === "POC"
-  const isSANCO = watchedFileType === "SANCO"
 
-  // Project Name options based on File Type
+  // Company/Project Name options based on File Type
   const getProjectOptions = () => {
     switch (watchedFileType) {
       case "LOAN":
-        return ["Projek Kubang Kerian", "Quality Homes", "Perakku"]
+        return [
+          "Projek Kubang Kerian",
+          "Quality Homes",
+          "Perakku",
+          "SANCO",
+          "CONVEY",
+        ]
       case "SPA":
-        return ["Perakku"]
+        return [
+          "Perakku",
+          "Quality Homes",
+          "SANCO",
+          "SANCO QH Perak",
+          "CONVEY",
+        ]
       case "LITIGATION":
-        return ["Hanawasi"] // NEW: Project name for Litigation
+        return ["Hanawasi"]
       case "POT&POC":
         return [
           "Setapak Rivierra",
@@ -301,7 +321,6 @@ export function FileIntakeForm() {
                         <SelectItem value="DEVELOPER">DEVELOPER - Developer Sale</SelectItem>
                         <SelectItem value="DOC/DRR">DOC/DRR - Documentation & Registration</SelectItem>
                         <SelectItem value="AUCTION">AUCTION - Auction Sale</SelectItem>
-                        <SelectItem value="SANCO">SANCO</SelectItem>
                       </SelectContent>
                     </Select>
                     {errors.fileType && (
@@ -309,30 +328,11 @@ export function FileIntakeForm() {
                     )}
                   </div>
 
-                  {/* SANCO File Type - Shown when SANCO is selected */}
-                  {isSANCO && (
-                    <div className="space-y-2">
-                      <Label htmlFor="sancoFileType" className="text-sm font-medium">
-                        SANCO File Type <span className="text-red-500">*</span>
-                      </Label>
-                      <Select onValueChange={(value) => setValue("sancoFileType", value as any)}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select SANCO file type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="LOAN">Loan</SelectItem>
-                          <SelectItem value="SPA">SPA</SelectItem>
-                          <SelectItem value="QH PERAK">QH Perak</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  {/* Project Name - Dynamic based on File Type */}
+                  {/* Company/Project Name - Dynamic based on File Type */}
                   {getProjectOptions().length > 0 && (
                     <div className="space-y-2">
                       <Label htmlFor="projectName" className="text-sm font-medium">
-                        Project Name
+                        Company/Project Name
                       </Label>
                       <Select onValueChange={(value) => setValue("projectName", value)}>
                         <SelectTrigger>
@@ -434,6 +434,18 @@ export function FileIntakeForm() {
                       )}
                     </div>
                   )}
+
+                  {/* Branch Name - MOVED HERE (before Type of Case) */}
+                  <div className="space-y-2">
+                    <Label htmlFor="branchName" className="text-sm font-medium">
+                      Branch Name
+                    </Label>
+                    <Input
+                      id="branchName"
+                      placeholder="Type the branch name"
+                      {...register("branchName")}
+                    />
+                  </div>
 
                   {/* Type of Case */}
                   <div className="space-y-2">
@@ -971,12 +983,10 @@ export function FileIntakeForm() {
                       <span className="font-semibold text-gray-900 dark:text-gray-300">File Type:</span>
                       <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("fileType") || "-"}</p>
                     </div>
-                    {isSANCO && watch("sancoFileType") && (
-                      <div>
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">SANCO File Type:</span>
-                        <p className="text-blue-700 dark:text-blue-400 mt-1 font-semibold">{watch("sancoFileType")}</p>
-                      </div>
-                    )}
+                    <div>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Branch Name:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("branchName") || "-"}</p>
+                    </div>
                     <div>
                       <span className="font-semibold text-gray-900 dark:text-gray-300">Type of Case:</span>
                       <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("typeOfCase") || "-"}</p>
@@ -1105,7 +1115,7 @@ export function FileIntakeForm() {
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                     {watch("projectName") && (
                       <div className="md:col-span-2">
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Project Name:</span>
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Company/Project Name:</span>
                         <p className="text-orange-700 dark:text-orange-400 mt-1 font-semibold">
                           {watch("projectName")}
                         </p>
