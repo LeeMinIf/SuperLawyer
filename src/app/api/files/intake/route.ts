@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
-import { isSuperAdmin, isAdmin, isManager, isUser } from "@/lib/rbac"
+import { canCreateFile } from "@/lib/rbac"
 
 export async function POST(req: NextRequest) {
   try {
@@ -11,10 +11,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
-    // RBAC: Only SuperAdmin, Admin, Manager, and User (data entry) can create files
-    const canCreateFile = isSuperAdmin(session) || isAdmin(session) || isManager(session) || isUser(session)
-
-    if (!canCreateFile) {
+    // RBAC: Check if user has permission to create files
+    // All authenticated users (SuperAdmin, Admin, Manager, User, Front Desk) can create files
+    if (!canCreateFile(session)) {
       return NextResponse.json(
         { error: "Forbidden: You do not have permission to create files" },
         { status: 403 }
@@ -61,7 +60,11 @@ export async function POST(req: NextRequest) {
     // Get current user's company ID and department
     const user = await prisma.user.findUnique({
       where: { email: session.user.email! },
-      select: { companyId: true, department: true, role: true },
+      select: {
+        companyId: true,
+        department: { select: { name: true } },
+        role: true
+      },
     })
 
     if (!user) {
@@ -75,9 +78,10 @@ export async function POST(req: NextRequest) {
     }
 
     // For SuperAdmin without companyId, reject (they need to specify which company)
-    if (isSuperAdmin(session) && !user.companyId) {
+    // Also ensure regular users have companyId
+    if (!user.companyId) {
       return NextResponse.json(
-        { error: "SuperAdmin must specify a company to create files for" },
+        { error: "User must be associated with a company to create files" },
         { status: 400 }
       )
     }
@@ -181,7 +185,7 @@ export async function POST(req: NextRequest) {
           typeOfCase: typeOfCase || null,
           pairingFile: pairingFile || null,
           year: year,
-          department: user.department,
+          department: user.department?.name || null,
           sourceSheet: "FRONT_DESK_FORM",
 
           // SPA specific

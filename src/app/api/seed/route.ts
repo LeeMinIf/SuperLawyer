@@ -69,17 +69,17 @@ export async function GET() {
     }
 
     // 4. Create Users
-    const hashedPassword = await bcrypt.hash('password123', 10)
+    const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
 
     // Create SuperAdmin first (no company - RUBIX staff)
     await prisma.user.upsert({
-      where: { email: 'superadmin@superlawyer.com' },
+      where: { email: 'superadmin@rubix.com' },
       update: {},
       create: {
-        email: 'superadmin@superlawyer.com',
-        name: 'Super Admin',
+        email: 'superadmin@rubix.com',
+        name: 'RUBIX SuperAdmin',
         role: 'SuperAdmin',
-        department: 'Admin',
+        departmentId: null, // SuperAdmin has no department
         password: hashedPassword,
         companyId: null, // SuperAdmin has no company
       },
@@ -87,15 +87,28 @@ export async function GET() {
 
     // Create regular users for the company
     const users = [
-      { email: 'admin@superlawyer.com', name: 'Admin User', role: 'SuperAdmin', departmentId: null },
-      { email: 'sarah@superlawyer.com', name: 'Sarah Chen', role: 'Admin', departmentId: createdDepartments['Engineering'].id },
-      { email: 'marcus@superlawyer.com', name: 'Marcus Johnson', role: 'Manager', departmentId: createdDepartments['Marketing'].id },
-      { email: 'emily@superlawyer.com', name: 'Emily Rodriguez', role: 'Manager', departmentId: createdDepartments['Design'].id },
-      { email: 'david@superlawyer.com', name: 'David Kim', role: 'User', departmentId: createdDepartments['Sales'].id },
-      { email: 'accounts@superlawyer.com', name: 'Accounts Manager', role: 'Manager', departmentId: createdDepartments['Accounts'].id },
-      { email: 'pot@superlawyer.com', name: 'POT Officer', role: 'User', departmentId: createdDepartments['POT/POC'].id },
-      { email: 'litigation@superlawyer.com', name: 'Litigation Officer', role: 'User', departmentId: createdDepartments['Litigation'].id },
-      { email: 'hr@superlawyer.com', name: 'HR Manager', role: 'Manager', departmentId: createdDepartments['HR'].id },
+      // Admin
+      { email: 'admin@ahs.com', name: 'Asiah Hisam (Admin)', role: 'Admin', departmentId: null },
+
+      // Managers (one per department)
+      { email: 'manager.marketing@ahs.com', name: 'Manager - Marketing', role: 'Manager', departmentId: createdDepartments['Marketing'].id },
+      { email: 'manager.accounts@ahs.com', name: 'Manager - Accounts', role: 'Manager', departmentId: createdDepartments['Accounts'].id },
+      { email: 'manager.pot-poc@ahs.com', name: 'Manager - POT/POC', role: 'Manager', departmentId: createdDepartments['POT/POC'].id },
+      { email: 'manager.litigation@ahs.com', name: 'Manager - Litigation', role: 'Manager', departmentId: createdDepartments['Litigation'].id },
+      { email: 'manager.co-tat@ahs.com', name: 'Manager - CO TAT', role: 'Manager', departmentId: createdDepartments['POT/POC'].id },
+      { email: 'manager.hr@ahs.com', name: 'Manager - HR', role: 'Manager', departmentId: createdDepartments['HR'].id },
+
+      // Agents (multiple per department)
+      { email: 'agent.farah@ahs.com', name: 'Farah Liyana binti Azman', role: 'Agent', departmentId: createdDepartments['Marketing'].id },
+      { email: 'agent.daniel@ahs.com', name: 'Daniel Lim Wei Jie', role: 'Agent', departmentId: createdDepartments['Marketing'].id },
+      { email: 'agent.ahmad@ahs.com', name: 'Ahmad Hafiz bin Abdullah', role: 'Agent', departmentId: createdDepartments['POT/POC'].id },
+      { email: 'agent.siti@ahs.com', name: 'Siti Nurhaliza binti Talib', role: 'Agent', departmentId: createdDepartments['POT/POC'].id },
+      { email: 'agent.lee@ahs.com', name: 'Lee Wei Ming', role: 'Agent', departmentId: createdDepartments['Litigation'].id },
+      { email: 'agent.priya@ahs.com', name: 'Priya Devi a/p Subramanian', role: 'Agent', departmentId: createdDepartments['Litigation'].id },
+
+      // Users (data entry staff)
+      { email: 'user.kelly@ahs.com', name: 'Kelly Tan Hui Min', role: 'User', departmentId: createdDepartments['Accounts'].id },
+      { email: 'user.rahman@ahs.com', name: 'Abdul Rahman bin Hassan', role: 'User', departmentId: createdDepartments['HR'].id },
     ]
 
     for (const userData of users) {
@@ -315,16 +328,37 @@ export async function GET() {
         files: 2,
         credentials: {
           superAdmin: {
-            email: 'superadmin@superlawyer.com',
+            email: 'superadmin@rubix.com',
             password: 'SuperLawyer@2025!',
             role: 'SuperAdmin',
-            note: 'Full system access - can manage all companies and users'
+            note: 'RUBIX staff - Full system access across all companies'
           },
           admin: {
-            email: 'admin@superlawyer.com',
+            email: 'admin@ahs.com',
             password: 'SuperLawyer@2025!',
             role: 'Admin',
             note: 'Company admin - can manage users and files within Super Lawyer Demo Firm'
+          },
+          allUsers: {
+            note: 'All users have the same password: SuperLawyer@2025!',
+            availableUsers: [
+              'superadmin@rubix.com - SuperAdmin (RUBIX staff, no company)',
+              'admin@ahs.com - Admin (Super Lawyer Demo Firm)',
+              'manager.marketing@ahs.com - Manager (Marketing)',
+              'manager.accounts@ahs.com - Manager (Accounts)',
+              'manager.pot-poc@ahs.com - Manager (POT/POC)',
+              'manager.litigation@ahs.com - Manager (Litigation)',
+              'manager.co-tat@ahs.com - Manager (CO TAT)',
+              'manager.hr@ahs.com - Manager (HR)',
+              'agent.farah@ahs.com - Agent (Marketing)',
+              'agent.daniel@ahs.com - Agent (Marketing)',
+              'agent.ahmad@ahs.com - Agent (POT/POC)',
+              'agent.siti@ahs.com - Agent (POT/POC)',
+              'agent.lee@ahs.com - Agent (Litigation)',
+              'agent.priya@ahs.com - Agent (Litigation)',
+              'user.kelly@ahs.com - User (Accounts)',
+              'user.rahman@ahs.com - User (HR)',
+            ]
           },
         },
       },

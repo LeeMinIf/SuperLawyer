@@ -6,21 +6,23 @@ import bcrypt from 'bcryptjs';
 // GET - Fetch single user
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
 
-    if (!session?.user) {
+    if (!session?.user || !session.user.companyId) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },
         { status: 401 }
       );
     }
 
+    const { id } = await params;
+
     const user = await prisma.user.findFirst({
       where: {
-        id: parseInt(params.id),
+        id: parseInt(id),
         companyId: parseInt(session.user.companyId),
       },
       include: {
@@ -51,12 +53,12 @@ export async function GET(
 // PATCH - Update user
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
 
-    if (!session?.user) {
+    if (!session?.user || !session.user.companyId) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },
         { status: 401 }
@@ -70,6 +72,7 @@ export async function PATCH(
       );
     }
 
+    const { id } = await params;
     const body = await req.json();
     const { name, email, password, role, departmentId, isActive } = body;
 
@@ -87,7 +90,7 @@ export async function PATCH(
 
     const user = await prisma.user.update({
       where: {
-        id: parseInt(params.id),
+        id: parseInt(id),
       },
       data: updateData,
       include: {
@@ -117,12 +120,12 @@ export async function PATCH(
 // DELETE - Delete user
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
 
-    if (!session?.user) {
+    if (!session?.user || !session.user.companyId) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },
         { status: 401 }
@@ -136,8 +139,10 @@ export async function DELETE(
       );
     }
 
+    const { id } = await params;
+
     // Prevent deleting yourself
-    if (session.user.id === parseInt(params.id)) {
+    if (parseInt(session.user.id as string) === parseInt(id)) {
       return NextResponse.json(
         { success: false, error: 'Cannot delete your own account' },
         { status: 400 }
@@ -146,7 +151,7 @@ export async function DELETE(
 
     await prisma.user.delete({
       where: {
-        id: parseInt(params.id),
+        id: parseInt(id),
       },
     });
 

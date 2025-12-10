@@ -5,21 +5,22 @@ import { prisma } from '@/lib/prisma';
 // GET - Fetch single department
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
 
-    if (!session?.user) {
+    if (!session?.user || !session.user.companyId) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },
         { status: 401 }
       );
     }
 
+    const { id } = await params;
     const department = await prisma.department.findFirst({
       where: {
-        id: parseInt(params.id),
+        id: parseInt(id),
         companyId: parseInt(session.user.companyId),
       },
       include: {
@@ -62,12 +63,12 @@ export async function GET(
 // PATCH - Update department
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
 
-    if (!session?.user) {
+    if (!session?.user || !session.user.companyId) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },
         { status: 401 }
@@ -92,9 +93,10 @@ export async function PATCH(
       updateData.headOfDepartment = headOfDepartment || null;
     if (color) updateData.color = color;
 
+    const { id } = await params;
     const department = await prisma.department.update({
       where: {
-        id: parseInt(params.id),
+        id: parseInt(id),
       },
       data: updateData,
       include: {
@@ -123,12 +125,12 @@ export async function PATCH(
 // DELETE - Delete department
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
 
-    if (!session?.user) {
+    if (!session?.user || !session.user.companyId) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },
         { status: 401 }
@@ -142,10 +144,11 @@ export async function DELETE(
       );
     }
 
+    const { id } = await params;
     // Check if department has users
     const department = await prisma.department.findFirst({
       where: {
-        id: parseInt(params.id),
+        id: parseInt(id),
         companyId: parseInt(session.user.companyId),
       },
       include: {
@@ -176,7 +179,7 @@ export async function DELETE(
 
     await prisma.department.delete({
       where: {
-        id: parseInt(params.id),
+        id: parseInt(id),
       },
     });
 

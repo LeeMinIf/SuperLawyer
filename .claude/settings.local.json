@@ -17,7 +17,8 @@
       "Bash(npx tsc:*)",
       "Bash(npx prisma db push:*)",
       "Bash(rd /s /q .next)",
-      "Bash(git commit:*)"
+      "Bash(git commit:*)",
+      "Bash(npm run build:*)"
     ],
     "deny": [],
     "ask": []

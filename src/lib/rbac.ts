@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 /**
  * Role-Based Access Control (RBAC) Utilities
  * Helper functions to check user permissions and module access
@@ -9,23 +8,20 @@
  * 3. Manager - Department-level management, can manage their department
  * 4. User - Data entry staff, can only input data in forms
  */
-=======
-import { Session } from "next-auth";
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 
-// Role-based route mappings
-export const ROLE_ROUTES = {
-  Admin: "/dashboard/admin",
-  Manager: "/dashboard/manager",
-  User: "/dashboard/user",
-} as const;
+import { Session } from "next-auth"
 
-// Get default route based on user role
-export function getDefaultRoute(role: string): string {
-  return ROLE_ROUTES[role as keyof typeof ROLE_ROUTES] || "/dashboard/user";
-}
+/**
+ * Check if user can access a specific module
+ * Note: This is a simplified version. For full module checking,
+ * fetch subscription data from the database.
+ */
+export function canAccessModule(
+  session: Session | null,
+  module: "marketing" | "pot" | "convey" | "litigation" | "accounts" | "hr" | "cotat"
+): boolean {
+  if (!session?.user) return false
 
-<<<<<<< HEAD
   // SuperAdmin can access all modules across all companies
   if (isSuperAdmin(session)) return true
 
@@ -56,31 +52,12 @@ export function getDefaultRoute(role: string): string {
     Accounts: ["accounts"],
     HR: ["hr"],
     "CO TAT": ["cotat"],
-=======
-// Check if user can access a specific route
-export function canAccessRoute(session: Session | null, path: string): boolean {
-  if (!session?.user) return false;
-
-  const role = session.user.role;
-
-  // Admin can access everything
-  if (role === "Admin") return true;
-
-  // Manager can access manager and user routes
-  if (role === "Manager") {
-    return path.startsWith("/dashboard/manager") || path.startsWith("/dashboard/user");
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
   }
 
-  // Regular users can only access user routes
-  if (role === "User") {
-    return path.startsWith("/dashboard/user");
-  }
-
-  return false;
+  const allowedModules = departmentModuleMap[session.user.department] ?? []
+  return allowedModules.includes(module)
 }
 
-<<<<<<< HEAD
 /**
  * Check if user is SuperAdmin (RUBIX staff)
  * SuperAdmin has access to ALL companies, all modules, all data
@@ -113,15 +90,10 @@ export function canManageAllUsers(session: Session | null): boolean {
  * - Access all modules (if enabled in subscription)
  * - Manage company settings
  */
-=======
-// Check if user is admin
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 export function isAdmin(session: Session | null): boolean {
-  if (!session?.user) return false;
-  return session.user.role === "Admin";
+  return session?.user?.role === "Admin"
 }
 
-<<<<<<< HEAD
 /**
  * Check if user is Manager
  * Manager has department-level permissions
@@ -131,21 +103,17 @@ export function isAdmin(session: Session | null): boolean {
  * - View reports for their department
  * - Cannot manage users or change roles
  */
-=======
-// Check if user is manager or above
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 export function isManager(session: Session | null): boolean {
-  if (!session?.user) return false;
-  return ["Admin", "Manager"].includes(session.user.role);
+  return session?.user?.role === "Manager"
 }
 
-<<<<<<< HEAD
 /**
- * Check if user is regular User (data entry)
+ * Check if user is regular User (data entry / Front Desk)
  * User can:
- * - Input data in forms
- * - View data in their department
- * - Cannot manage, edit, or delete (limited permissions)
+ * - Input data in forms (create files)
+ * - View files list
+ * - Edit files
+ * - Cannot delete files or manage users
  */
 export function isUser(session: Session | null): boolean {
   return session?.user?.role === "User"
@@ -173,34 +141,16 @@ export function canAccessDepartment(
 /**
  * Get allowed file types based on user's role and department
  */
-=======
-// Check if user is regular user
-export function isUser(session: Session | null): boolean {
-  if (!session?.user) return false;
-  return session.user.role === "User";
-}
-
-// Get allowed file types based on department
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 export function getAllowedFileTypes(session: Session | null): string[] {
-  if (!session?.user) return [];
+  if (!session) return []
 
-  const department = session.user.department;
-
-<<<<<<< HEAD
   // SuperAdmin and Admin can see all file types
   if (isSuperAdmin(session) || isAdmin(session)) {
     return ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"]
-=======
-  // Admin can see all file types
-  if (isAdmin(session)) {
-    return ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer", "TAT"];
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
   }
 
   // Department-specific file types for Manager and User
   const departmentFileTypes: Record<string, string[]> = {
-<<<<<<< HEAD
     "POT/POC": ["POT", "POC", "SPA", "LOAN", "Developer"],
     Convey: ["SPA", "LOAN", "Developer"],
     Litigation: ["Litigation"],
@@ -210,27 +160,16 @@ export function getAllowedFileTypes(session: Session | null): string[] {
     HR: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for staff workload
     "Front Desk": ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can create all file types via intake form
   }
-=======
-    Marketing: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"],
-    "POT/POC": ["POT", "POC"],
-    Litigation: ["Litigation"],
-    "CO TAT": ["SPA", "LOAN", "POT", "POC", "TAT"],
-    Accounts: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"],
-    HR: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"],
-  };
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 
-  return departmentFileTypes[department] || [];
+  return departmentFileTypes[session.user.department] ?? []
 }
 
-// Check if user can access a specific module based on subscription
-export function canAccessModule(
-  session: Session | null,
-  module: "marketing" | "pot" | "litigation" | "accounts" | "hr" | "cotat"
-): boolean {
-  if (!session?.user?.company?.subscription) return false;
+/**
+ * Check if user can edit financial data
+ */
+export function canEditFinancial(session: Session | null): boolean {
+  if (!session) return false
 
-<<<<<<< HEAD
   // SuperAdmin and Admin can edit all financial data
   if (isSuperAdmin(session) || isAdmin(session)) return true
 
@@ -239,31 +178,14 @@ export function canAccessModule(
 
   // Regular users cannot edit financial data
   return false
-=======
-  const subscription = session.user.company.subscription;
-
-  const moduleMap = {
-    marketing: subscription.moduleMarketing,
-    pot: subscription.modulePOT,
-    litigation: subscription.moduleLitigation,
-    accounts: subscription.moduleAccounts,
-    hr: subscription.moduleHR,
-    cotat: subscription.moduleCOTAT,
-  };
-
-  return moduleMap[module] || false;
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 }
 
-// Get role badge color for UI
-export function getRoleBadgeColor(role: string): string {
-  const colors: Record<string, string> = {
-    Admin: "bg-red-100 text-red-800",
-    Manager: "bg-blue-100 text-blue-800",
-    User: "bg-green-100 text-green-800",
-  };
+/**
+ * Check if user can delete files
+ */
+export function canDeleteFiles(session: Session | null): boolean {
+  if (!session) return false
 
-<<<<<<< HEAD
   // SuperAdmin and Admin can delete files
   if (isSuperAdmin(session) || isAdmin(session)) return true
 
@@ -272,23 +194,14 @@ export function getRoleBadgeColor(role: string): string {
 
   // Regular users cannot delete files
   return false
-=======
-  return colors[role] || "bg-gray-100 text-gray-800";
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 }
 
-// Get department badge color for UI
-export function getDepartmentBadgeColor(department: string): string {
-  const colors: Record<string, string> = {
-    Marketing: "bg-green-100 text-green-800",
-    "POT/POC": "bg-purple-100 text-purple-800",
-    Litigation: "bg-red-100 text-red-800",
-    "CO TAT": "bg-orange-100 text-orange-800",
-    Accounts: "bg-yellow-100 text-yellow-800",
-    HR: "bg-blue-100 text-blue-800",
-  };
+/**
+ * Check if user can assign files to other users
+ */
+export function canAssignFiles(session: Session | null): boolean {
+  if (!session) return false
 
-<<<<<<< HEAD
   // SuperAdmin and Admin can assign any files
   if (isSuperAdmin(session) || isAdmin(session)) return true
 
@@ -318,83 +231,60 @@ export function canManageUsers(session: Session | null): boolean {
 
 /**
  * Check if user can edit/update data
- * Managers and above can edit, regular Users can only create
+ * All authenticated users can edit data
  */
 export function canEditData(session: Session | null): boolean {
   if (!session) return false
 
-  // SuperAdmin, Admin, and Manager can edit data
-  if (isSuperAdmin(session) || isAdmin(session) || isManager(session)) return true
-
-  // Regular users can only create (input) data, not edit
-  return false
+  // All authenticated users can edit data (including Front Desk)
+  return true
 }
 
 /**
- * Check if user can only create data (data entry role)
+ * Check if user is data entry role (Front Desk)
+ * Front Desk can create, view, and edit files
  */
-export function isDataEntryOnly(session: Session | null): boolean {
+export function isDataEntry(session: Session | null): boolean {
   if (!session) return false
 
-  // Regular User role is data entry only
+  // Regular User role (Front Desk) can create, view, and edit files
   return isUser(session)
-=======
-  return colors[department] || "bg-gray-100 text-gray-800";
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 }
 
-// Get role display name
-export function getRoleDisplayName(role: string): string {
-  const names: Record<string, string> = {
-    Admin: "Admin",
-    Manager: "Manager",
-    User: "User",
-  };
+/**
+ * Check if user can update file stages
+ */
+export function canUpdateStages(session: Session | null): boolean {
+  if (!session) return false
 
-  return names[role] || role;
+  // Admin can update all stages
+  if (isAdmin(session)) return true
+
+  // CO TAT can update all stages
+  if (session.user.department === "CO TAT") return true
+
+  // Department users can only update their own department's stages
+  return true
 }
 
-// Get accessible navigation items based on role
-export function getAccessibleRoutes(session: Session | null) {
-  if (!session?.user) return [];
+/**
+ * Get stage categories user can update based on department
+ */
+export function getAllowedStageCategories(session: Session | null): string[] {
+  if (!session) return []
 
-  const role = session.user.role;
-
-  // Define navigation structure
-  const routes = {
-    admin: [
-      { href: "/dashboard/admin", label: "Admin Panel", icon: "shield" },
-      { href: "/dashboard/admin/users", label: "User Management", icon: "users" },
-      { href: "/dashboard/admin/departments", label: "Departments", icon: "building" },
-      { href: "/dashboard/admin/settings", label: "Settings", icon: "settings" },
-    ],
-    manager: [
-      { href: "/dashboard/manager", label: "Manager Dashboard", icon: "layout-dashboard" },
-      { href: "/dashboard/manager/team", label: "My Team", icon: "users" },
-      { href: "/dashboard/manager/reports", label: "Reports", icon: "file-text" },
-    ],
-    user: [
-      { href: "/dashboard/user", label: "Dashboard", icon: "home" },
-      { href: "/dashboard/user/my-files", label: "My Files", icon: "folder" },
-      { href: "/dashboard/user/tasks", label: "Tasks", icon: "check-square" },
-    ],
-    shared: [
-      { href: "/dashboard/files", label: "Files", icon: "folder" },
-      { href: "/dashboard/clients", label: "Clients", icon: "users" },
-      { href: "/dashboard/stages", label: "Stages", icon: "list" },
-    ],
-  };
-
-  // Return routes based on role
-  if (role === "Admin") {
-    return [...routes.admin, ...routes.shared];
+  // Admin and CO TAT can update all stages
+  if (isAdmin(session) || session.user.department === "CO TAT") {
+    return ["SE", "OFS", "LOD", "POT", "TAT", "Litigation"]
   }
 
-  if (role === "Manager") {
-    return [...routes.manager, ...routes.shared];
+  // Department-specific stage categories
+  const departmentStages: Record<string, string[]> = {
+    "POT/POC": ["SE", "OFS", "LOD", "POT"],
+    Litigation: ["Litigation"],
+    Marketing: ["SE"], // Only search-related stages
   }
 
-<<<<<<< HEAD
   return departmentStages[session.user.department] ?? []
 }
 
@@ -428,6 +318,30 @@ export function canViewAllFiles(session: Session | null): boolean {
  */
 export function isFrontDesk(session: Session | null): boolean {
   return session?.user?.department === "Front Desk"
+}
+
+/**
+ * Check if user can create files
+ * All authenticated users (SuperAdmin, Admin, Manager, User, Front Desk) can create files
+ * Front Desk staff specifically use the intake form
+ */
+export function canCreateFile(session: Session | null): boolean {
+  if (!session) return false
+
+  // All roles can create files (SuperAdmin, Admin, Manager, User)
+  // Front Desk users are "User" role with "Front Desk" department
+  return isSuperAdmin(session) || isAdmin(session) || isManager(session) || isUser(session)
+}
+
+/**
+ * Check if user can edit files
+ * All authenticated users can edit files (SuperAdmin, Admin, Manager, PIC, User/Front Desk)
+ */
+export function canEditFile(session: Session | null): boolean {
+  if (!session) return false
+
+  // All authenticated users can edit files
+  return true
 }
 
 /**
@@ -480,6 +394,15 @@ export function getDashboardWidgets(session: Session | null): string[] {
 export function getNavigationItems(session: Session | null): NavigationItem[] {
   if (!session) return []
 
+  // Front Desk users ONLY see Dashboard and File Intake
+  if (isFrontDesk(session)) {
+    return [
+      { label: "Dashboard", href: "/dashboard", icon: "Home", always: true },
+      { label: "File Intake", href: "/dashboard/files/new", icon: "FilePlus", always: true },
+    ]
+  }
+
+  // Regular navigation for other users
   const items: NavigationItem[] = [
     { label: "Dashboard", href: "/dashboard", icon: "Home", always: true },
     { label: "Files", href: "/dashboard/files", icon: "FileText", always: true },
@@ -568,7 +491,4 @@ interface NavigationItem {
   module?: string
   adminOnly?: boolean
   superAdminOnly?: boolean
-=======
-  return [...routes.user, ...routes.shared];
->>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 }

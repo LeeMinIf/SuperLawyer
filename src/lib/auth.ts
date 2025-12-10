@@ -37,6 +37,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 subscription: true,
               },
             },
+            department: true,
           },
         })
 
@@ -62,7 +63,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           email: user.email,
           name: user.name,
           role: user.role,
-          department: user.department,
+          department: user.department?.name || null,
           companyId: user.companyId?.toString() || null,
           companyName: user.company?.name || "RUBIX",
         }

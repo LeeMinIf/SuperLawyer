@@ -18,7 +18,7 @@ import { isSuperAdmin } from "@/lib/rbac"
  */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -31,7 +31,8 @@ export async function GET(
       )
     }
 
-    const companyId = parseInt(params.id)
+    const { id } = await params;
+    const companyId = parseInt(id)
 
     const company = await prisma.company.findUnique({
       where: { id: companyId },
@@ -95,7 +96,7 @@ export async function GET(
  */
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -108,7 +109,8 @@ export async function PUT(
       )
     }
 
-    const companyId = parseInt(params.id)
+    const { id } = await params;
+    const companyId = parseInt(id)
     const body = await req.json()
 
     // Check if company exists
@@ -239,7 +241,7 @@ export async function PUT(
  */
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -252,7 +254,8 @@ export async function DELETE(
       )
     }
 
-    const companyId = parseInt(params.id)
+    const { id } = await params;
+    const companyId = parseInt(id)
 
     // Check if company exists
     const existingCompany = await prisma.company.findUnique({

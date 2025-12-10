@@ -25,15 +25,17 @@ import { fileSchema } from "@/lib/validations"
  */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Require authentication
     const session = await requireAuth()
+    const userRole = session.user.role
     const companyId = parseInt(session.user.companyId as string)
     const department = session.user.department as string
 
-    const fileId = parseInt(params.id)
+    const { id } = await params;
+    const fileId = parseInt(id)
 
     if (isNaN(fileId)) {
       return errorResponse("Invalid file ID", 400)
@@ -80,14 +82,16 @@ export async function GET(
  */
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Require authentication
     const session = await requireAuth()
+    const userRole = session.user.role
     const companyId = parseInt(session.user.companyId as string)
 
-    const fileId = parseInt(params.id)
+    const { id } = await params;
+    const fileId = parseInt(id)
 
     if (isNaN(fileId)) {
       return errorResponse("Invalid file ID", 400)
@@ -202,7 +206,7 @@ export async function PUT(
  */
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Require authentication
@@ -210,7 +214,8 @@ export async function DELETE(
     const companyId = parseInt(session.user.companyId as string)
     const role = session.user.role
 
-    const fileId = parseInt(params.id)
+    const { id } = await params;
+    const fileId = parseInt(id)
 
     if (isNaN(fileId)) {
       return errorResponse("Invalid file ID", 400)

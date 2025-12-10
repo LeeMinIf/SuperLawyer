@@ -77,8 +77,8 @@ model User {
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
   isActive     Boolean     @default(true) // Account status
   lastActivity DateTime?   // Last login/activity time
-  companyId    Int
-  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  companyId    Int?        // Nullable for SuperAdmin (RUBIX staff have no company)
+  company      Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
   createdAt    DateTime    @default(now())
   updatedAt    DateTime    @updatedAt
 
