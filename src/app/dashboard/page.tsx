@@ -20,6 +20,11 @@ import { isFrontDesk } from "@/lib/rbac"
 export default async function DashboardPage() {
   const session = await auth()
 
+  // Redirect SuperAdmin to their dedicated dashboard
+  if (session?.user?.role === 'SuperAdmin') {
+    redirect('/dashboard/superadmin')
+  }
+
   // Ensure companyId is a valid number
   if (!session?.user?.companyId) {
     return <div>Error: No company associated with user</div>

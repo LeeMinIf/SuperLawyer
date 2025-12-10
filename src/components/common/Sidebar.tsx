@@ -17,6 +17,8 @@ import {
   Megaphone,
   Settings,
   Search,
+  Crown,
+  Shield,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
@@ -98,6 +100,16 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
         { href: '/dashboard/departments/accounts', label: 'Accounts', icon: <Calculator size={20} /> },
         { href: '/dashboard/departments/hr', label: 'HR', icon: <Users2 size={20} /> },
       ];
+
+  // SuperAdmin menu items
+  const superAdminItems: SidebarItem[] = [
+    { href: '/dashboard/superadmin', label: 'SuperAdmin', icon: <Crown size={20} /> },
+    { href: '/dashboard/superadmin/users', label: 'User Management', icon: <Shield size={20} /> },
+    { href: '/dashboard/superadmin/companies', label: 'Company Management', icon: <Building2 size={20} /> },
+  ];
+
+  // Check if user is SuperAdmin
+  const isSuperAdmin = session?.user?.role === 'SuperAdmin';
 
   const isActive = (path: string) => pathname === path;
 
@@ -204,6 +216,47 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                 ))}
               </nav>
             </div>
+
+            {/* SuperAdmin Section - Only visible to SuperAdmin */}
+            {isSuperAdmin && (
+              <div className="mb-6">
+                {!isCollapsed && (
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-purple-500 mb-3 px-3">
+                    🔐 SuperAdmin
+                  </h2>
+                )}
+                {isCollapsed && (
+                  <div className="h-px bg-purple-800 my-3"></div>
+                )}
+                <nav className="space-y-1">
+                  {superAdminItems.map((item) => (
+                    <Link
+                      suppressHydrationWarning
+                      key={item.href}
+                      href={item.href}
+                      onClick={handleLinkClick}
+                      className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                        isActive(item.href)
+                          ? 'bg-purple-900/50 text-white font-medium border border-purple-500'
+                          : 'text-gray-400 hover:bg-purple-900/20 hover:text-white'
+                      } ${isCollapsed ? 'justify-center' : ''}`}
+                    >
+                      <span className={isActive(item.href) ? 'text-purple-400' : ''}>
+                        {item.icon}
+                      </span>
+                      {!isCollapsed && <span className="flex-1">{item.label}</span>}
+
+                      {/* Tooltip for collapsed mode */}
+                      {isCollapsed && (
+                        <div className="absolute left-full ml-2 px-3 py-2 bg-purple-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                          {item.label}
+                        </div>
+                      )}
+                    </Link>
+                  ))}
+                </nav>
+              </div>
+            )}
 
             {/* Departments */}
             <div className="mb-6">
