@@ -1,7 +1,8 @@
-generator erd {
-  provider = "prisma-erd-generator"
-  output   = "../docs/erd.svg"
-}
+// Temporarily disabled to fix file lock issue
+// generator erd {
+//   provider = "prisma-erd-generator"
+//   output   = "../docs/erd.svg"
+// }
 
 generator client {
   provider = "prisma-client-js"
@@ -68,19 +69,22 @@ model Department {
 }
 
 model User {
-  id           Int         @id @default(autoincrement())
-  email        String      @unique
-  password     String      // bcrypt hashed
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  password     String        // bcrypt hashed
   name         String
-  role         String      // SuperAdmin, Admin, Manager, User - Permission level
+  role         String        // SuperAdmin, Admin, Manager, User - Permission level
   departmentId Int?
-  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  isActive     Boolean     @default(true) // Account status
-  lastActivity DateTime?   // Last login/activity time
-  companyId    Int?        // Nullable for SuperAdmin (RUBIX staff have no company)
-  company      Company?    @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  department   Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  isActive     Boolean       @default(true) // Account status
+  lastActivity DateTime?     // Last login/activity time
+  companyId    Int?          // Nullable for SuperAdmin (RUBIX staff have no company)
+  company      Company?      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  importLogs   ImportLog[]
+  exportLogs   ExportLog[]
+  activityLogs ActivityLog[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   @@index([companyId])
   @@index([email])
@@ -187,6 +191,8 @@ model File {
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
   fileStages         FileStage[]
+  metadata           FileMetadata?
+  fileTabs           FileTab[]
   client             Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
   currentStage       StageMaster?   @relation(fields: [currentStageId], references: [id])
   financial          Financial?     @relation(fields: [financialId], references: [id])
@@ -238,4 +244,119 @@ model FileStage {
   @@index([fileId])
   @@index([stageId])
   @@map("file_stages")
+}
+
+// ============================================
+// FRONT DESK FEATURES
+// ============================================
+
+model FileMetadata {
+  id           Int       @id @default(autoincrement())
+  fileId       Int       @unique
+  file         File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  title        String?
+  description  String?   @db.Text
+  tags         String?   // JSON array: ["tag1", "tag2"]
+  notes        String?   @db.Text
+  lastEditedBy Int?
+  lastEditedAt DateTime?
+  editCount    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([fileId])
+  @@map("file_metadata")
+}
+
+model ImportLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+  totalRows   Int
+  successRows Int
+  failedRows  Int
+  errors      String?  @db.Text
+  fileName    String?
+  fileSize    Int?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("import_logs")
+}
+
+model ExportLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  totalRows  Int
+  exportType String
+  filters    String?  @db.Text
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("export_logs")
+}
+
+model ActivityLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   Int?
+  details    String?  @db.Text
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+// ============================================
+// FILE TABS / DOCUMENTS
+// ============================================
+
+model FileTab {
+  id            Int       @id @default(autoincrement())
+  fileId        Int
+  file          File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  // Tab Details
+  tabName       String    // e.g., "SPA Agreement", "NRIC Copy", "Property Deed"
+  tabType       String?   // e.g., "Agreement", "Identification", "Property", "Court", "Payment"
+  description   String?   @db.Text
+
+  // Document Info
+  fileName      String?   // Original filename
+  fileUrl       String?   @db.Text // S3 URL or file path
+  fileSize      Int?      // in bytes
+  mimeType      String?   // e.g., "application/pdf", "image/jpeg"
+
+  // Status & Tracking
+  status        String?   @default("Pending") // Pending, Received, Verified, Missing, N/A
+  isRequired    Boolean   @default(false)
+  receivedDate  DateTime?
+  verifiedDate  DateTime?
+  verifiedBy    Int?      // User ID who verified
+
+  // Metadata
+  pageCount     Int?
+  notes         String?   @db.Text
+  tags          String?   // JSON array
+
+  // Ordering
+  displayOrder  Int       @default(0)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([fileId])
+  @@index([tabType])
+  @@index([status])
+  @@map("file_tabs")
 }

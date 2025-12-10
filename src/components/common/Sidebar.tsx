@@ -28,6 +28,8 @@ import {
   ChevronDown,
   ChevronRight,
   TrendingUp,
+  Upload,
+  Download,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
@@ -62,6 +64,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     superAdmin: false,
     fileManagement: false,
     dataManagement: false,
+    frontDesk: false,
   });
 
   const toggleSection = (section: string) => {
@@ -89,6 +92,10 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     // Auto-expand Data Management
     if (pathname.startsWith('/dashboard/clients') || pathname.startsWith('/dashboard/property') || pathname.startsWith('/dashboard/financial')) {
       setExpandedSections(prev => ({ ...prev, dataManagement: true }));
+    }
+    // Auto-expand Front Desk
+    if (pathname.startsWith('/dashboard/front-desk')) {
+      setExpandedSections(prev => ({ ...prev, frontDesk: true }));
     }
   }, [pathname]);
 
@@ -132,12 +139,9 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
   const getMenuItemsByRole = (): SidebarItem[] => {
     // User Role = Front Desk ONLY (Data Entry)
     // Note: All "User" role users are Front Desk staff
+    // Front Desk users will have a dropdown menu, so return empty array here
     if (userRole === 'User' || isFrontDesk) {
-      return [
-        { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-        { href: '/dashboard/files', label: 'Files', icon: <FolderOpen size={20} />, badge: stats.files },
-        { href: '/dashboard/files/new', label: 'File Intake', icon: <FolderOpen size={20} /> },
-      ];
+      return [];
     }
 
     // PIC Role - Person In Charge / File Handlers
@@ -342,6 +346,93 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                     </div>
                   )}
                 </Link>
+
+                {/* Front Desk Dropdown - ONLY for User role */}
+                {(userRole === 'User' || isFrontDesk) && (
+                  <>
+                    <button
+                      onClick={() => !isCollapsed && toggleSection('frontDesk')}
+                      className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                        pathname.startsWith('/dashboard/front-desk')
+                          ? 'bg-gray-800 text-white font-medium'
+                          : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                      } ${isCollapsed ? 'justify-center' : ''}`}
+                    >
+                      <span className={pathname.startsWith('/dashboard/front-desk') ? 'text-blue-500' : ''}>
+                        <FileText size={20} />
+                      </span>
+                      {!isCollapsed && (
+                        <>
+                          <span className="flex-1 text-left">Front Desk</span>
+                          {expandedSections.frontDesk ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        </>
+                      )}
+                      {isCollapsed && (
+                        <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                          Front Desk
+                        </div>
+                      )}
+                    </button>
+
+                    {!isCollapsed && expandedSections.frontDesk && (
+                      <div className="ml-6 space-y-1 border-l border-gray-700/30 pl-3">
+                        <Link
+                          href="/dashboard/front-desk-intake"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/front-desk-intake'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <FileText size={16} />
+                          <span>New File Intake</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/front-desk/import"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/front-desk/import'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Upload size={16} />
+                          <span>Import CSV</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/front-desk/export"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/front-desk/export'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Download size={16} />
+                          <span>Export CSV</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/files"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/files'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <FolderOpen size={16} />
+                          <span>View All Files</span>
+                          {stats.files > 0 && (
+                            <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                              {stats.files}
+                            </span>
+                          )}
+                        </Link>
+                      </div>
+                    )}
+                  </>
+                )}
 
                 {/* File Management Dropdown */}
                 {userRole !== 'User' && (
