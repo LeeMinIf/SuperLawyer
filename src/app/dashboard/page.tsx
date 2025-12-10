@@ -1,4 +1,5 @@
 import { auth } from "@/lib/auth"
+<<<<<<< HEAD
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { prisma } from "@/lib/prisma"
 import {
@@ -16,10 +17,15 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { redirect } from "next/navigation"
 import { isFrontDesk } from "@/lib/rbac"
+=======
+import { redirect } from "next/navigation"
+import { getDefaultRoute } from "@/lib/rbac"
+>>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 
 export default async function DashboardPage() {
   const session = await auth()
 
+<<<<<<< HEAD
   // Redirect SuperAdmin to their dedicated dashboard
   if (session?.user?.role === 'SuperAdmin') {
     redirect('/dashboard/superadmin')
@@ -359,4 +365,14 @@ export default async function DashboardPage() {
       </Card>
     </div>
   )
+=======
+  // If not authenticated, redirect to login
+  if (!session?.user) {
+    redirect("/login")
+  }
+
+  // Redirect to role-specific dashboard
+  const defaultRoute = getDefaultRoute(session.user.role)
+  redirect(defaultRoute)
+>>>>>>> 8e34604e690472477f8638f5c76f0a3fbdccb998
 }

@@ -22,6 +22,7 @@ model Company {
   subscriptionId Int           @unique
   subscription   Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   users          User[]
+  departments    Department[]
   clients        Client[]
   stageMasters   StageMaster[]
   createdAt      DateTime      @default(now())
@@ -49,23 +50,42 @@ model Subscription {
   @@map("subscriptions")
 }
 
+model Department {
+  id               Int      @id @default(autoincrement())
+  name             String   // Engineering, Marketing, Design, Sales, etc.
+  description      String?  @db.Text
+  headOfDepartment String?  // Name of department head
+  color            String?  // Badge color: blue, purple, pink, green, etc.
+  companyId        Int
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  users            User[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("departments")
+}
+
 model User {
-  id         Int      @id @default(autoincrement())
-  email      String   @unique
-  password   String   // bcrypt hashed
-  name       String
-  role       String   // SuperAdmin (RUBIX only), Admin (company-level), Manager (department-level), User (data entry)
-  department String   // Marketing, POT/POC, Convey, Litigation, CO TAT, Accounts, HR - Module assignment
-  isActive   Boolean  @default(true) // Account status
-  companyId  Int?     // Nullable for SuperAdmin (RUBIX staff have no company), required for others
-  company    Company? @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           Int         @id @default(autoincrement())
+  email        String      @unique
+  password     String      // bcrypt hashed
+  name         String
+  role         String      // SuperAdmin, Admin, Manager, User - Permission level
+  departmentId Int?
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  isActive     Boolean     @default(true) // Account status
+  lastActivity DateTime?   // Last login/activity time
+  companyId    Int
+  company      Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
 
   @@index([companyId])
   @@index([email])
   @@index([role])
-  @@index([department])
+  @@index([departmentId])
   @@map("users")
 }
 
