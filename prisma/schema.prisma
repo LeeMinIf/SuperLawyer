@@ -136,6 +136,7 @@ model files {
   sourceSheet        String?
   department         String?
   actingFor          String?
+  typeOfMatter       String?        // NEW: For LITIGATION - COSEC, PUSAKA, CIVIL, HIBAH, SYARIAH, or custom
   bank               String?
   bankBranch         String?
   agentBanker        String?

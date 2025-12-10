@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useForm } from "react-hook-form"
+import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { Button } from "@/components/ui/button"
@@ -26,7 +26,9 @@ import {
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  Loader2
+  Loader2,
+  Plus,
+  Trash2
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
@@ -42,7 +44,7 @@ const fileIntakeSchema = z.object({
   fileStatus: z.string().optional(), // File Status
 
   // File Type & Source Info
-  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POC", "POT", "DEVELOPER"], {
+  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POT", "POC", "POT&POC", "DEVELOPER", "DOC/DRR", "AUCTION"], {
     required_error: "Please select a file type",
   }),
   fileFrom: z.string().min(1, "Required"),
@@ -50,11 +52,19 @@ const fileIntakeSchema = z.object({
   typeOfCase: z.string().min(1, "Required"),
   pairingFile: z.enum(["YES", "NO"]).optional(),
 
-  // Client Information
-  clientName: z.string().min(1, "Client name is required"),
-  clientNric: z.string().optional(),
-  clientPhone: z.string().optional(),
-  clientAddress: z.string().optional(),
+  // Litigation-specific fields
+  typeOfMatter: z.string().optional(), // For LITIGATION: COSEC, PUSAKA, CIVIL, HIBAH, SYARIAH or custom
+  customTypeOfMatter: z.string().optional(), // Custom type of matter if user adds new one
+
+  // Client Information (MULTIPLE CLIENTS SUPPORT)
+  clients: z.array(
+    z.object({
+      name: z.string().min(1, "Client name is required"),
+      nric: z.string().optional(),
+      phone: z.string().optional(),
+      address: z.string().optional(),
+    })
+  ).min(1, "At least one client is required"),
 
   // For SPA - Vendor Information
   vendorName: z.string().optional(),
@@ -66,6 +76,7 @@ const fileIntakeSchema = z.object({
   propertyType: z.string().optional(),
   propertyAddress: z.string().optional(),
   titleType: z.enum(["FREEHOLD", "LEASEHOLD", "STRATA"]).optional(), // NEW: Title Type
+  projectName: z.string().optional(), // NEW: Project Name (dynamic based on file type)
   purchasePrice: z.string().optional(),
   loanAmount: z.string().optional(),
 
@@ -93,6 +104,8 @@ export function FileIntakeForm() {
   const [currentStep, setCurrentStep] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [fileType, setFileType] = useState<string>("")
+  const [customMatters, setCustomMatters] = useState<string[]>([]) // Store custom type of matters
+  const [showCustomMatterInput, setShowCustomMatterInput] = useState(false)
 
   const {
     register,
@@ -100,14 +113,23 @@ export function FileIntakeForm() {
     formState: { errors },
     watch,
     setValue,
+    control,
   } = useForm<FileIntakeFormData>({
     resolver: zodResolver(fileIntakeSchema),
     defaultValues: {
       pairingFile: "NO",
+      clients: [{ name: "", nric: "", phone: "", address: "" }], // Start with 1 client
     },
   })
 
+  // For dynamic client fields
+  const { fields: clientFields, append: appendClient, remove: removeClient } = useFieldArray({
+    control,
+    name: "clients",
+  })
+
   const watchedFileType = watch("fileType")
+  const watchedTypeOfMatter = watch("typeOfMatter")
 
   const onSubmit = async (data: FileIntakeFormData) => {
     setIsSubmitting(true)
@@ -144,6 +166,47 @@ export function FileIntakeForm() {
   const isSPA = watchedFileType === "SPA"
   const isLoan = watchedFileType === "LOAN"
   const isLitigation = watchedFileType === "LITIGATION"
+  const isPOTandPOC = watchedFileType === "POT&POC"
+  const isPOCOnly = watchedFileType === "POC"
+
+  // Project Name options based on File Type
+  const getProjectOptions = () => {
+    switch (watchedFileType) {
+      case "LOAN":
+        return ["Projek Kubang Kerian", "Quality Homes", "Perakku"]
+      case "SPA":
+        return ["Perakku"]
+      case "POT&POC":
+        return [
+          "Setapak Rivierra",
+          "Vista Dedanau",
+          "Adelia2",
+          "PPAM Dalur",
+          "Idaman Abadi",
+          "Taman Mutiara Impian",
+          "Jintan",
+          "Bandar Bukit Mahkota",
+          "Youth City",
+          "Alpinia",
+          "Nexus",
+          "Aura Residence",
+          "Seri Temenggung",
+          "Masreca 19",
+        ]
+      case "POC":
+        return [
+          "PPAM Ketumbar",
+          "Residensi Mutiara",
+          "Residensi Skyawani-V",
+          "Gamuda",
+          "Pudina",
+          "PPAM Kasturi",
+          "Casa Bayu",
+        ]
+      default:
+        return []
+    }
+  }
 
   return (
     <div className="w-full max-w-5xl mx-auto p-6 space-y-6">
@@ -219,9 +282,12 @@ export function FileIntakeForm() {
                         <SelectItem value="LOAN">LOAN - Loan Application</SelectItem>
                         <SelectItem value="SPA">SPA - Sale & Purchase Agreement</SelectItem>
                         <SelectItem value="LITIGATION">LITIGATION - Legal Case</SelectItem>
-                        <SelectItem value="POC">POC - Perfection of Charge</SelectItem>
                         <SelectItem value="POT">POT - Perfection of Transfer</SelectItem>
+                        <SelectItem value="POC">POC - Perfection of Charge</SelectItem>
+                        <SelectItem value="POT&POC">POT & POC - Combined</SelectItem>
                         <SelectItem value="DEVELOPER">DEVELOPER - Developer Sale</SelectItem>
+                        <SelectItem value="DOC/DRR">DOC/DRR - Documentation & Registration</SelectItem>
+                        <SelectItem value="AUCTION">AUCTION - Auction Sale</SelectItem>
                       </SelectContent>
                     </Select>
                     {errors.fileType && (
@@ -229,23 +295,122 @@ export function FileIntakeForm() {
                     )}
                   </div>
 
+                  {/* Type of Matter (LITIGATION only) */}
+                  {isLitigation && (
+                    <div className="space-y-2">
+                      <Label htmlFor="typeOfMatter" className="text-sm font-medium">
+                        Type of Matter <span className="text-red-500">*</span>
+                      </Label>
+                      <div className="flex gap-2">
+                        <Select
+                          onValueChange={(value) => {
+                            if (value === "ADD_CUSTOM") {
+                              setShowCustomMatterInput(true)
+                            } else {
+                              setValue("typeOfMatter", value)
+                              setShowCustomMatterInput(false)
+                            }
+                          }}
+                        >
+                          <SelectTrigger className="flex-1">
+                            <SelectValue placeholder="Select matter type" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value="COSEC">COSEC</SelectItem>
+                            <SelectItem value="PUSAKA">PUSAKA</SelectItem>
+                            <SelectItem value="CIVIL">CIVIL</SelectItem>
+                            <SelectItem value="HIBAH">HIBAH</SelectItem>
+                            <SelectItem value="SYARIAH">SYARIAH</SelectItem>
+                            {customMatters.map((matter) => (
+                              <SelectItem key={matter} value={matter}>
+                                {matter}
+                              </SelectItem>
+                            ))}
+                            <SelectItem value="ADD_CUSTOM" className="text-blue-600 font-medium">
+                              + Add Custom Type
+                            </SelectItem>
+                          </SelectContent>
+                        </Select>
+                      </div>
+
+                      {/* Custom Type of Matter Input */}
+                      {showCustomMatterInput && (
+                        <div className="flex gap-2 mt-2">
+                          <Input
+                            id="customTypeOfMatter"
+                            placeholder="Enter custom type of matter"
+                            {...register("customTypeOfMatter")}
+                            className="flex-1"
+                          />
+                          <Button
+                            type="button"
+                            size="sm"
+                            onClick={() => {
+                              const customValue = watch("customTypeOfMatter")
+                              if (customValue && customValue.trim()) {
+                                setCustomMatters([...customMatters, customValue.trim().toUpperCase()])
+                                setValue("typeOfMatter", customValue.trim().toUpperCase())
+                                setValue("customTypeOfMatter", "")
+                                setShowCustomMatterInput(false)
+                              }
+                            }}
+                            className="bg-green-600 hover:bg-green-700"
+                          >
+                            <Plus className="w-4 h-4 mr-1" />
+                            Add
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setShowCustomMatterInput(false)
+                              setValue("customTypeOfMatter", "")
+                            }}
+                          >
+                            Cancel
+                          </Button>
+                        </div>
+                      )}
+
+                      {watchedTypeOfMatter && (
+                        <p className="text-sm text-green-600">
+                          Selected: <strong>{watchedTypeOfMatter}</strong>
+                        </p>
+                      )}
+                    </div>
+                  )}
+
                   {/* Type of Case */}
                   <div className="space-y-2">
                     <Label htmlFor="typeOfCase" className="text-sm font-medium">
                       Type of Case <span className="text-red-500">*</span>
                     </Label>
-                    <Select onValueChange={(value) => setValue("typeOfCase", value)}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select case type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="SUBSALE">Subsale</SelectItem>
-                        <SelectItem value="REFINANCING">Refinancing</SelectItem>
-                        <SelectItem value="AUCTION">Auction</SelectItem>
-                        <SelectItem value="DEVELOPER">Developer</SelectItem>
-                        <SelectItem value="BUSINESS LOAN">Business Loan</SelectItem>
-                      </SelectContent>
-                    </Select>
+
+                    {/* LITIGATION: Text Input */}
+                    {isLitigation ? (
+                      <Input
+                        id="typeOfCase"
+                        placeholder="Enter type of case"
+                        {...register("typeOfCase")}
+                        className={errors.typeOfCase ? "border-red-500" : ""}
+                      />
+                    ) : (
+                      /* Non-LITIGATION: Dropdown */
+                      <Select onValueChange={(value) => setValue("typeOfCase", value)}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select case type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="SUBSALE">Subsale</SelectItem>
+                          <SelectItem value="REFINANCING">Refinancing</SelectItem>
+                          <SelectItem value="AUCTION">Auction</SelectItem>
+                          <SelectItem value="DEVELOPER">Developer</SelectItem>
+                          <SelectItem value="BUSINESS LOAN">Business Loan</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    )}
+
                     {errors.typeOfCase && (
                       <p className="text-sm text-red-500">{errors.typeOfCase.message}</p>
                     )}
@@ -432,60 +597,93 @@ export function FileIntakeForm() {
             {/* Step 2: Client Information */}
             {currentStep === 2 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <h3 className="text-lg font-semibold text-gray-900">
-                  {isSPA ? "Purchaser Information" : "Client Information"}
-                </h3>
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-2">
-                    <Label htmlFor="clientName" className="text-sm font-medium">
-                      {isSPA ? "Purchaser" : "Client"} Name <span className="text-red-500">*</span>
-                    </Label>
-                    <Input
-                      id="clientName"
-                      placeholder="Full name"
-                      {...register("clientName")}
-                      className={errors.clientName ? "border-red-500" : ""}
-                    />
-                    {errors.clientName && (
-                      <p className="text-sm text-red-500">{errors.clientName.message}</p>
-                    )}
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="clientNric" className="text-sm font-medium">
-                      NRIC / Company No
-                    </Label>
-                    <Input
-                      id="clientNric"
-                      placeholder="e.g., 901010-05-1234"
-                      {...register("clientNric")}
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <Label htmlFor="clientPhone" className="text-sm font-medium">
-                      Contact Number
-                    </Label>
-                    <Input
-                      id="clientPhone"
-                      placeholder="e.g., 60123456789"
-                      {...register("clientPhone")}
-                    />
-                  </div>
-
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="clientAddress" className="text-sm font-medium">
-                      Address
-                    </Label>
-                    <Textarea
-                      id="clientAddress"
-                      placeholder="Full address"
-                      rows={2}
-                      {...register("clientAddress")}
-                    />
-                  </div>
+                <div className="flex items-center justify-between">
+                  <h3 className="text-lg font-semibold text-gray-900">
+                    {isSPA ? "Purchaser Information" : "Client Information"}
+                  </h3>
+                  <Button
+                    type="button"
+                    size="sm"
+                    onClick={() => appendClient({ name: "", nric: "", phone: "", address: "" })}
+                    className="bg-blue-600 hover:bg-blue-700"
+                  >
+                    <Plus className="w-4 h-4 mr-1" />
+                    Add Client
+                  </Button>
                 </div>
+
+                {/* Multiple Clients */}
+                {clientFields.map((field, index) => (
+                  <div key={field.id} className="border border-gray-200 rounded-lg p-4 space-y-4 bg-gray-50">
+                    <div className="flex items-center justify-between mb-2">
+                      <h4 className="font-medium text-gray-700">
+                        Client #{index + 1}
+                      </h4>
+                      {clientFields.length > 1 && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => removeClient(index)}
+                        >
+                          <Trash2 className="w-4 h-4 mr-1" />
+                          Remove
+                        </Button>
+                      )}
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div className="space-y-2">
+                        <Label htmlFor={`clients.${index}.name`} className="text-sm font-medium">
+                          {isSPA ? "Purchaser" : "Client"} Name <span className="text-red-500">*</span>
+                        </Label>
+                        <Input
+                          id={`clients.${index}.name`}
+                          placeholder="Full name"
+                          {...register(`clients.${index}.name` as const)}
+                          className={errors.clients?.[index]?.name ? "border-red-500" : ""}
+                        />
+                        {errors.clients?.[index]?.name && (
+                          <p className="text-sm text-red-500">{errors.clients[index]?.name?.message}</p>
+                        )}
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor={`clients.${index}.nric`} className="text-sm font-medium">
+                          NRIC / Company No
+                        </Label>
+                        <Input
+                          id={`clients.${index}.nric`}
+                          placeholder="e.g., 901010-05-1234"
+                          {...register(`clients.${index}.nric` as const)}
+                        />
+                      </div>
+
+                      <div className="space-y-2">
+                        <Label htmlFor={`clients.${index}.phone`} className="text-sm font-medium">
+                          Contact Number
+                        </Label>
+                        <Input
+                          id={`clients.${index}.phone`}
+                          placeholder="e.g., 60123456789"
+                          {...register(`clients.${index}.phone` as const)}
+                        />
+                      </div>
+
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor={`clients.${index}.address`} className="text-sm font-medium">
+                          Address
+                        </Label>
+                        <Textarea
+                          id={`clients.${index}.address`}
+                          placeholder="Full address"
+                          rows={2}
+                          {...register(`clients.${index}.address` as const)}
+                        />
+                      </div>
+                    </div>
+                  </div>
+                ))}
 
                 {/* Vendor Information (SPA only) */}
                 {isSPA && (
@@ -542,6 +740,27 @@ export function FileIntakeForm() {
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  {/* Project Name - Dynamic based on File Type */}
+                  {getProjectOptions().length > 0 && (
+                    <div className="space-y-2 md:col-span-2">
+                      <Label htmlFor="projectName" className="text-sm font-medium">
+                        Project Name
+                      </Label>
+                      <Select onValueChange={(value) => setValue("projectName", value)}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select project name" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {getProjectOptions().map((project) => (
+                            <SelectItem key={project} value={project}>
+                              {project}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
+
                   <div className="space-y-2">
                     <Label htmlFor="propertyType" className="text-sm font-medium">
                       Property Type
@@ -769,33 +988,49 @@ export function FileIntakeForm() {
                         <p className="text-gray-900 mt-1">{watch("actingFor") || "-"}</p>
                       </div>
                     )}
+                    {/* Type of Matter for LITIGATION */}
+                    {isLitigation && (
+                      <div>
+                        <span className="font-medium text-gray-700">Type of Matter:</span>
+                        <p className="text-gray-900 mt-1 font-semibold text-blue-600">
+                          {watch("typeOfMatter") || "-"}
+                        </p>
+                      </div>
+                    )}
                   </div>
                 </div>
 
-                {/* Client Information Section */}
+                {/* Client Information Section - MULTIPLE CLIENTS */}
                 <div className="bg-green-50 rounded-lg p-6 space-y-4 border border-green-200">
                   <h4 className="font-semibold text-green-900 flex items-center gap-2">
                     <User className="w-4 h-4" />
-                    {isSPA ? "Purchaser" : "Client"} Information
+                    {isSPA ? "Purchaser" : "Client"} Information ({watch("clients")?.length || 0} Client{(watch("clients")?.length || 0) > 1 ? 's' : ''})
                   </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                    <div>
-                      <span className="font-medium text-gray-700">{isSPA ? "Purchaser" : "Client"} Name:</span>
-                      <p className="text-gray-900 mt-1">{watch("clientName") || "-"}</p>
+
+                  {/* Loop through all clients */}
+                  {watch("clients")?.map((client, index) => (
+                    <div key={index} className="border-l-4 border-green-600 pl-4 py-2">
+                      <p className="font-semibold text-green-800 mb-2">Client #{index + 1}</p>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                        <div>
+                          <span className="font-medium text-gray-700">Name:</span>
+                          <p className="text-gray-900 mt-1">{client.name || "-"}</p>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">NRIC / Company No:</span>
+                          <p className="text-gray-900 mt-1">{client.nric || "-"}</p>
+                        </div>
+                        <div>
+                          <span className="font-medium text-gray-700">Contact Number:</span>
+                          <p className="text-gray-900 mt-1">{client.phone || "-"}</p>
+                        </div>
+                        <div className="md:col-span-2">
+                          <span className="font-medium text-gray-700">Address:</span>
+                          <p className="text-gray-900 mt-1">{client.address || "-"}</p>
+                        </div>
+                      </div>
                     </div>
-                    <div>
-                      <span className="font-medium text-gray-700">NRIC / Company No:</span>
-                      <p className="text-gray-900 mt-1">{watch("clientNric") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-medium text-gray-700">Contact Number:</span>
-                      <p className="text-gray-900 mt-1">{watch("clientPhone") || "-"}</p>
-                    </div>
-                    <div className="md:col-span-2">
-                      <span className="font-medium text-gray-700">Address:</span>
-                      <p className="text-gray-900 mt-1">{watch("clientAddress") || "-"}</p>
-                    </div>
-                  </div>
+                  ))}
                 </div>
 
                 {/* Vendor Information (SPA only) */}
@@ -829,6 +1064,14 @@ export function FileIntakeForm() {
                     Property Details
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                    {watch("projectName") && (
+                      <div className="md:col-span-2">
+                        <span className="font-medium text-gray-700">Project Name:</span>
+                        <p className="text-gray-900 mt-1 font-semibold text-orange-700">
+                          {watch("projectName")}
+                        </p>
+                      </div>
+                    )}
                     <div>
                       <span className="font-medium text-gray-700">Property Type:</span>
                       <p className="text-gray-900 mt-1">{watch("propertyType") || "-"}</p>

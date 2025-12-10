@@ -30,11 +30,11 @@ export async function POST(req: NextRequest) {
       pairingFile,
       actingFor,
 
-      // Client Information
-      clientName,
-      clientNric,
-      clientPhone,
-      clientAddress,
+      // Litigation-specific
+      typeOfMatter, // NEW: For LITIGATION files (COSEC, PUSAKA, CIVIL, HIBAH, SYARIAH, or custom)
+
+      // Client Information (MULTIPLE CLIENTS SUPPORT)
+      clients, // Array of clients: [{ name, nric, phone, address }, ...]
 
       // Vendor Information (for SPA)
       vendorName,
@@ -91,29 +91,72 @@ export async function POST(req: NextRequest) {
     // Extract year from refNumber or use current year
     const year = new Date().getFullYear()
 
+    // Validate clients array
+    if (!clients || !Array.isArray(clients) || clients.length === 0) {
+      return NextResponse.json(
+        { error: "At least one client is required" },
+        { status: 400 }
+      )
+    }
+
     // Create transaction to handle all related records
     const result = await prisma.$transaction(async (tx) => {
-      // 1. Create or find client (purchaser for SPA, client for others)
-      let client = null
-      if (clientNric) {
-        client = await tx.clients.findFirst({
+      // 1. Create or find PRIMARY client (first client in array)
+      const primaryClientData = clients[0]
+      let primaryClient = null
+
+      if (primaryClientData.nric) {
+        primaryClient = await tx.clients.findFirst({
           where: {
-            nric: clientNric,
+            nric: primaryClientData.nric,
             companyId: user.companyId,
           },
         })
       }
 
-      if (!client) {
-        client = await tx.clients.create({
+      if (!primaryClient) {
+        primaryClient = await tx.clients.create({
           data: {
-            name: clientName,
-            nric: clientNric || null,
-            phone: clientPhone || null,
-            address: clientAddress || null,
+            name: primaryClientData.name,
+            nric: primaryClientData.nric || null,
+            phone: primaryClientData.phone || null,
+            address: primaryClientData.address || null,
             companyId: user.companyId,
           },
         })
+      }
+
+      // 1b. Create ADDITIONAL clients if more than 1
+      const additionalClients = []
+      if (clients.length > 1) {
+        for (let i = 1; i < clients.length; i++) {
+          const clientData = clients[i]
+          let existingClient = null
+
+          if (clientData.nric) {
+            existingClient = await tx.clients.findFirst({
+              where: {
+                nric: clientData.nric,
+                companyId: user.companyId,
+              },
+            })
+          }
+
+          if (!existingClient) {
+            const newClient = await tx.clients.create({
+              data: {
+                name: clientData.name,
+                nric: clientData.nric || null,
+                phone: clientData.phone || null,
+                address: clientData.address || null,
+                companyId: user.companyId,
+              },
+            })
+            additionalClients.push(newClient)
+          } else {
+            additionalClients.push(existingClient)
+          }
+        }
       }
 
       // 2. Create vendor client if SPA and vendor info provided
@@ -181,20 +224,37 @@ export async function POST(req: NextRequest) {
           // SPA specific
           actingFor: actingFor || null,
 
+          // LITIGATION specific - Type of Matter
+          typeOfMatter: fileType === "LITIGATION" ? (typeOfMatter || null) : null,
+
           // LOAN specific
           bank: fileType === "LOAN" ? agencyBank : null,
           bankBranch: fileType === "LOAN" ? bankBranch : null,
           agentBanker: agentBanker || null,
           agencyBank: agencyBank || null,
 
-          // Relations
-          clientId: client.id,
+          // Relations - Use PRIMARY client as main client
+          clientId: primaryClient.id,
           propertyId: property?.id || null,
           financialId: financial.id,
         },
       })
 
-      return { file, client, property, financial }
+      // 5b. Store additional client info in remarks or create a note
+      // (Since database doesn't have multi-client relation, we store in remarks)
+      if (additionalClients.length > 0) {
+        const additionalClientNames = additionalClients.map((c) => c.name).join(", ")
+        const updatedRemarks = remarks
+          ? `${remarks}\n\n[Additional Clients: ${additionalClientNames}]`
+          : `[Additional Clients: ${additionalClientNames}]`
+
+        await tx.financials.update({
+          where: { id: financial.id },
+          data: { remarks: updatedRemarks },
+        })
+      }
+
+      return { file, primaryClient, additionalClients, property, financial }
     })
 
     return NextResponse.json({
