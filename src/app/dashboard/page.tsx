@@ -30,9 +30,9 @@ export default async function DashboardPage() {
     return <div>Error: No company associated with user</div>
   }
 
-  // Redirect Front Desk users to intake form
+  // Redirect Front Desk users to their dashboard
   if (isFrontDesk(session)) {
-    redirect("/dashboard/front-desk-intake")
+    redirect("/dashboard/front-desk")
   }
 
   const companyId = Number(session.user.companyId)

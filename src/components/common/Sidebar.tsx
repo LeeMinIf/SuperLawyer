@@ -77,12 +77,13 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     return session.user.name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
-  // Front Desk users only see the intake form
+  // Front Desk users see dashboard and data entry
   const isFrontDesk = session?.user?.department === 'Front Desk';
 
   const menuItems: SidebarItem[] = isFrontDesk
     ? [
-        { href: '/dashboard/front-desk-intake', label: 'Data Entry', icon: <FolderOpen size={20} /> },
+        { href: '/dashboard/front-desk', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+        { href: '/dashboard/front-desk-intake', label: 'New File Entry', icon: <FolderOpen size={20} /> },
       ]
     : [
         { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },

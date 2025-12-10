@@ -125,6 +125,7 @@ model files {
   refNumber          String         @unique
   pic                String?
   fileType           String
+  sancoFileType      String?        // NEW: SANCO sub-type (LOAN, SPA, QH PERAK)
   dof                DateTime?
   handoverDate       DateTime?
   fileStatus         String?

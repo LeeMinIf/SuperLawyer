@@ -44,9 +44,10 @@ const fileIntakeSchema = z.object({
   fileStatus: z.string().optional(), // File Status
 
   // File Type & Source Info
-  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POT", "POC", "POT&POC", "DEVELOPER", "DOC/DRR", "AUCTION"], {
+  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POT", "POC", "POT&POC", "DEVELOPER", "DOC/DRR", "AUCTION", "SANCO"], {
     required_error: "Please select a file type",
   }),
+  sancoFileType: z.enum(["LOAN", "SPA", "QH PERAK"]).optional(), // SANCO sub-type
   fileFrom: z.string().min(1, "Required"),
   internalIntroducer: z.string().optional(),
   typeOfCase: z.string().min(1, "Required"),
@@ -168,6 +169,7 @@ export function FileIntakeForm() {
   const isLitigation = watchedFileType === "LITIGATION"
   const isPOTandPOC = watchedFileType === "POT&POC"
   const isPOCOnly = watchedFileType === "POC"
+  const isSANCO = watchedFileType === "SANCO"
 
   // Project Name options based on File Type
   const getProjectOptions = () => {
@@ -176,6 +178,8 @@ export function FileIntakeForm() {
         return ["Projek Kubang Kerian", "Quality Homes", "Perakku"]
       case "SPA":
         return ["Perakku"]
+      case "LITIGATION":
+        return ["Hanawasi"] // NEW: Project name for Litigation
       case "POT&POC":
         return [
           "Setapak Rivierra",
@@ -229,7 +233,7 @@ export function FileIntakeForm() {
                   "w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all",
                   currentStep >= step.id
                     ? "bg-blue-600 border-blue-600 text-white"
-                    : "bg-white border-gray-300 text-gray-400"
+                    : "bg-background dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500"
                 )}
               >
                 <step.icon className="w-5 h-5" />
@@ -237,7 +241,7 @@ export function FileIntakeForm() {
               <span
                 className={cn(
                   "text-xs mt-2 font-medium",
-                  currentStep >= step.id ? "text-blue-600" : "text-gray-400"
+                  currentStep >= step.id ? "text-blue-600 dark:text-blue-400" : "text-gray-400 dark:text-gray-500"
                 )}
               >
                 {step.name}
@@ -247,7 +251,7 @@ export function FileIntakeForm() {
               <div
                 className={cn(
                   "h-1 flex-1 mx-2 transition-all",
-                  currentStep > step.id ? "bg-blue-600" : "bg-gray-200"
+                  currentStep > step.id ? "bg-blue-600" : "bg-gray-200 dark:bg-gray-700"
                 )}
               />
             )}
@@ -258,7 +262,7 @@ export function FileIntakeForm() {
       {/* Form Content */}
       <form onSubmit={handleSubmit(onSubmit)}>
         <Card className="shadow-lg">
-          <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50">
+          <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30">
             <CardTitle className="text-2xl">New File Intake</CardTitle>
             <CardDescription>
               Fill in the details to create a new file entry
@@ -268,7 +272,7 @@ export function FileIntakeForm() {
             {/* Step 1: File Type */}
             {currentStep === 1 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <h3 className="text-lg font-semibold text-foreground">
                   File Type & Source
                 </h3>
 
@@ -297,12 +301,32 @@ export function FileIntakeForm() {
                         <SelectItem value="DEVELOPER">DEVELOPER - Developer Sale</SelectItem>
                         <SelectItem value="DOC/DRR">DOC/DRR - Documentation & Registration</SelectItem>
                         <SelectItem value="AUCTION">AUCTION - Auction Sale</SelectItem>
+                        <SelectItem value="SANCO">SANCO</SelectItem>
                       </SelectContent>
                     </Select>
                     {errors.fileType && (
                       <p className="text-sm text-red-500">{errors.fileType.message}</p>
                     )}
                   </div>
+
+                  {/* SANCO File Type - Shown when SANCO is selected */}
+                  {isSANCO && (
+                    <div className="space-y-2">
+                      <Label htmlFor="sancoFileType" className="text-sm font-medium">
+                        SANCO File Type <span className="text-red-500">*</span>
+                      </Label>
+                      <Select onValueChange={(value) => setValue("sancoFileType", value as any)}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select SANCO file type" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value="LOAN">Loan</SelectItem>
+                          <SelectItem value="SPA">SPA</SelectItem>
+                          <SelectItem value="QH PERAK">QH Perak</SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
 
                   {/* Project Name - Dynamic based on File Type */}
                   {getProjectOptions().length > 0 && (
@@ -628,7 +652,7 @@ export function FileIntakeForm() {
             {currentStep === 2 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
                 <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-gray-900">
+                  <h3 className="text-lg font-semibold text-foreground">
                     {isSPA ? "Purchaser Information" : "Client Information"}
                   </h3>
                   <Button
@@ -644,9 +668,9 @@ export function FileIntakeForm() {
 
                 {/* Multiple Clients */}
                 {clientFields.map((field, index) => (
-                  <div key={field.id} className="border border-gray-200 rounded-lg p-4 space-y-4 bg-gray-50">
+                  <div key={field.id} className="border border-border dark:border-gray-700 rounded-lg p-4 space-y-4 bg-white dark:bg-gray-800/30">
                     <div className="flex items-center justify-between mb-2">
-                      <h4 className="font-medium text-gray-700">
+                      <h4 className="font-medium text-foreground">
                         Client #{index + 1}
                       </h4>
                       {clientFields.length > 1 && (
@@ -718,8 +742,8 @@ export function FileIntakeForm() {
                 {/* Vendor Information (SPA only) */}
                 {isSPA && (
                   <>
-                    <hr className="my-6" />
-                    <h3 className="text-lg font-semibold text-gray-900">
+                    <hr className="my-6 border-border dark:border-gray-700" />
+                    <h3 className="text-lg font-semibold text-foreground">
                       Vendor Information
                     </h3>
 
@@ -765,7 +789,7 @@ export function FileIntakeForm() {
             {/* Step 3: Property Information */}
             {currentStep === 3 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <h3 className="text-lg font-semibold text-foreground">
                   Property Details
                 </h3>
 
@@ -827,7 +851,7 @@ export function FileIntakeForm() {
             {/* Step 4: Financial Information */}
             {currentStep === 4 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <h3 className="text-lg font-semibold text-gray-900">
+                <h3 className="text-lg font-semibold text-foreground">
                   Financial & Agency Details
                 </h3>
 
@@ -924,84 +948,90 @@ export function FileIntakeForm() {
             {/* Step 5: Review */}
             {currentStep === 5 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-green-600" />
+                <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400" />
                   Review & Submit
                 </h3>
-                <p className="text-sm text-gray-600">
+                <p className="text-sm text-muted-foreground">
                   Please review all information before submitting. Empty fields will be shown as "-"
                 </p>
 
                 {/* File Type & Source Section */}
-                <div className="bg-blue-50 rounded-lg p-6 space-y-4 border border-blue-200">
-                  <h4 className="font-semibold text-blue-900 flex items-center gap-2">
+                <div className="bg-blue-50 dark:bg-blue-950/20 rounded-lg p-6 space-y-4 border border-blue-200 dark:border-blue-900">
+                  <h4 className="font-semibold text-blue-900 dark:text-blue-200 flex items-center gap-2">
                     <FileText className="w-4 h-4" />
                     File Type & Source Information
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                     <div>
-                      <span className="font-medium text-gray-700">Reference Number:</span>
-                      <p className="text-gray-900 mt-1">{watch("refNumber") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Reference Number:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("refNumber") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">File Type:</span>
-                      <p className="text-gray-900 mt-1">{watch("fileType") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">File Type:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("fileType") || "-"}</p>
+                    </div>
+                    {isSANCO && watch("sancoFileType") && (
+                      <div>
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">SANCO File Type:</span>
+                        <p className="text-blue-700 dark:text-blue-400 mt-1 font-semibold">{watch("sancoFileType")}</p>
+                      </div>
+                    )}
+                    <div>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Type of Case:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("typeOfCase") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Type of Case:</span>
-                      <p className="text-gray-900 mt-1">{watch("typeOfCase") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">PIC (Person In Charge):</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("pic") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">PIC (Person In Charge):</span>
-                      <p className="text-gray-900 mt-1">{watch("pic") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-medium text-gray-700">Date of File (D.O.F):</span>
-                      <p className="text-gray-900 mt-1">
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Date of File (D.O.F):</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">
                         {watch("dof") ? new Date(watch("dof") as string).toLocaleDateString("en-MY") : "-"}
                       </p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Handover Date:</span>
-                      <p className="text-gray-900 mt-1">
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Handover Date:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">
                         {watch("handoverDate") ? new Date(watch("handoverDate") as string).toLocaleDateString("en-MY") : "-"}
                       </p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Denning Number:</span>
-                      <p className="text-gray-900 mt-1">{watch("denningNumber") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Denning Number:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("denningNumber") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Quotation Number:</span>
-                      <p className="text-gray-900 mt-1">{watch("quotationNumber") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Quotation Number:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("quotationNumber") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">File Status:</span>
-                      <p className="text-gray-900 mt-1">{watch("fileStatus") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">File Status:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("fileStatus") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">File From:</span>
-                      <p className="text-gray-900 mt-1">{watch("fileFrom") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">File From:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("fileFrom") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Internal Introducer:</span>
-                      <p className="text-gray-900 mt-1">{watch("internalIntroducer") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Internal Introducer:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("internalIntroducer") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Pairing File:</span>
-                      <p className="text-gray-900 mt-1">{watch("pairingFile") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Pairing File:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("pairingFile") || "-"}</p>
                     </div>
                     {isSPA && (
                       <div>
-                        <span className="font-medium text-gray-700">Acting For:</span>
-                        <p className="text-gray-900 mt-1">{watch("actingFor") || "-"}</p>
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Acting For:</span>
+                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("actingFor") || "-"}</p>
                       </div>
                     )}
                     {/* Type of Matter for LITIGATION */}
                     {isLitigation && (
                       <div>
-                        <span className="font-medium text-gray-700">Type of Matter:</span>
-                        <p className="text-gray-900 mt-1 font-semibold text-blue-600">
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Type of Matter:</span>
+                        <p className="text-blue-700 dark:text-blue-400 mt-1 font-semibold">
                           {watch("typeOfMatter") || "-"}
                         </p>
                       </div>
@@ -1010,32 +1040,32 @@ export function FileIntakeForm() {
                 </div>
 
                 {/* Client Information Section - MULTIPLE CLIENTS */}
-                <div className="bg-green-50 rounded-lg p-6 space-y-4 border border-green-200">
-                  <h4 className="font-semibold text-green-900 flex items-center gap-2">
+                <div className="bg-green-50 dark:bg-green-950/20 rounded-lg p-6 space-y-4 border border-green-200 dark:border-green-900">
+                  <h4 className="font-semibold text-green-900 dark:text-green-200 flex items-center gap-2">
                     <User className="w-4 h-4" />
                     {isSPA ? "Purchaser" : "Client"} Information ({watch("clients")?.length || 0} Client{(watch("clients")?.length || 0) > 1 ? 's' : ''})
                   </h4>
 
                   {/* Loop through all clients */}
                   {watch("clients")?.map((client, index) => (
-                    <div key={index} className="border-l-4 border-green-600 pl-4 py-2">
-                      <p className="font-semibold text-green-800 mb-2">Client #{index + 1}</p>
+                    <div key={index} className="border-l-4 border-green-600 dark:border-green-400 pl-4 py-2">
+                      <p className="font-semibold text-green-800 dark:text-green-300 mb-2">Client #{index + 1}</p>
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                         <div>
-                          <span className="font-medium text-gray-700">Name:</span>
-                          <p className="text-gray-900 mt-1">{client.name || "-"}</p>
+                          <span className="font-semibold text-gray-900 dark:text-gray-300">Name:</span>
+                          <p className="text-gray-800 dark:text-gray-100 mt-1">{client.name || "-"}</p>
                         </div>
                         <div>
-                          <span className="font-medium text-gray-700">NRIC / Company No:</span>
-                          <p className="text-gray-900 mt-1">{client.nric || "-"}</p>
+                          <span className="font-semibold text-gray-900 dark:text-gray-300">NRIC / Company No:</span>
+                          <p className="text-gray-800 dark:text-gray-100 mt-1">{client.nric || "-"}</p>
                         </div>
                         <div>
-                          <span className="font-medium text-gray-700">Contact Number:</span>
-                          <p className="text-gray-900 mt-1">{client.phone || "-"}</p>
+                          <span className="font-semibold text-gray-900 dark:text-gray-300">Contact Number:</span>
+                          <p className="text-gray-800 dark:text-gray-100 mt-1">{client.phone || "-"}</p>
                         </div>
                         <div className="md:col-span-2">
-                          <span className="font-medium text-gray-700">Address:</span>
-                          <p className="text-gray-900 mt-1">{client.address || "-"}</p>
+                          <span className="font-semibold text-gray-900 dark:text-gray-300">Address:</span>
+                          <p className="text-gray-800 dark:text-gray-100 mt-1">{client.address || "-"}</p>
                         </div>
                       </div>
                     </div>
@@ -1044,109 +1074,109 @@ export function FileIntakeForm() {
 
                 {/* Vendor Information (SPA only) */}
                 {isSPA && (
-                  <div className="bg-purple-50 rounded-lg p-6 space-y-4 border border-purple-200">
-                    <h4 className="font-semibold text-purple-900 flex items-center gap-2">
+                  <div className="bg-purple-50 dark:bg-purple-950/20 rounded-lg p-6 space-y-4 border border-purple-200 dark:border-purple-900">
+                    <h4 className="font-semibold text-purple-900 dark:text-purple-200 flex items-center gap-2">
                       <User className="w-4 h-4" />
                       Vendor Information
                     </h4>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                       <div>
-                        <span className="font-medium text-gray-700">Vendor Name:</span>
-                        <p className="text-gray-900 mt-1">{watch("vendorName") || "-"}</p>
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Vendor Name:</span>
+                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("vendorName") || "-"}</p>
                       </div>
                       <div>
-                        <span className="font-medium text-gray-700">Vendor NRIC:</span>
-                        <p className="text-gray-900 mt-1">{watch("vendorNric") || "-"}</p>
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Vendor NRIC:</span>
+                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("vendorNric") || "-"}</p>
                       </div>
                       <div>
-                        <span className="font-medium text-gray-700">Vendor Contact:</span>
-                        <p className="text-gray-900 mt-1">{watch("vendorPhone") || "-"}</p>
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Vendor Contact:</span>
+                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("vendorPhone") || "-"}</p>
                       </div>
                     </div>
                   </div>
                 )}
 
                 {/* Property Information Section */}
-                <div className="bg-orange-50 rounded-lg p-6 space-y-4 border border-orange-200">
-                  <h4 className="font-semibold text-orange-900 flex items-center gap-2">
+                <div className="bg-orange-50 dark:bg-orange-950/20 rounded-lg p-6 space-y-4 border border-orange-200 dark:border-orange-900">
+                  <h4 className="font-semibold text-orange-900 dark:text-orange-200 flex items-center gap-2">
                     <Home className="w-4 h-4" />
                     Property Details
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                     {watch("projectName") && (
                       <div className="md:col-span-2">
-                        <span className="font-medium text-gray-700">Project Name:</span>
-                        <p className="text-gray-900 mt-1 font-semibold text-orange-700">
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Project Name:</span>
+                        <p className="text-orange-700 dark:text-orange-400 mt-1 font-semibold">
                           {watch("projectName")}
                         </p>
                       </div>
                     )}
                     <div>
-                      <span className="font-medium text-gray-700">Property Type:</span>
-                      <p className="text-gray-900 mt-1">{watch("propertyType") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Property Type:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("propertyType") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">Title Type:</span>
-                      <p className="text-gray-900 mt-1">{watch("titleType") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Title Type:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("titleType") || "-"}</p>
                     </div>
                     <div className="md:col-span-2">
-                      <span className="font-medium text-gray-700">Property Address:</span>
-                      <p className="text-gray-900 mt-1">{watch("propertyAddress") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Property Address:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("propertyAddress") || "-"}</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Financial & Agency Information Section */}
-                <div className="bg-yellow-50 rounded-lg p-6 space-y-4 border border-yellow-200">
-                  <h4 className="font-semibold text-yellow-900 flex items-center gap-2">
+                <div className="bg-yellow-50 dark:bg-yellow-950/20 rounded-lg p-6 space-y-4 border border-yellow-200 dark:border-yellow-900">
+                  <h4 className="font-semibold text-yellow-900 dark:text-yellow-200 flex items-center gap-2">
                     <DollarSign className="w-4 h-4" />
                     Financial & Agency Details
                   </h4>
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
                     {isSPA && (
                       <div>
-                        <span className="font-medium text-gray-700">Purchase Price (RM):</span>
-                        <p className="text-gray-900 mt-1">
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Purchase Price (RM):</span>
+                        <p className="text-gray-800 dark:text-gray-100 mt-1">
                           {watch("purchasePrice") ? `RM ${Number(watch("purchasePrice")).toLocaleString()}` : "-"}
                         </p>
                       </div>
                     )}
                     {isLoan && (
                       <div>
-                        <span className="font-medium text-gray-700">Loan Amount (RM):</span>
-                        <p className="text-gray-900 mt-1">
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Loan Amount (RM):</span>
+                        <p className="text-gray-800 dark:text-gray-100 mt-1">
                           {watch("loanAmount") ? `RM ${Number(watch("loanAmount")).toLocaleString()}` : "-"}
                         </p>
                       </div>
                     )}
                     <div>
-                      <span className="font-medium text-gray-700">{isLoan ? "Bank" : "Agency"}:</span>
-                      <p className="text-gray-900 mt-1">{watch("agencyBank") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">{isLoan ? "Bank" : "Agency"}:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("agencyBank") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">{isLoan ? "Banker Name" : "Agent Name"}:</span>
-                      <p className="text-gray-900 mt-1">{watch("agentBanker") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">{isLoan ? "Banker Name" : "Agent Name"}:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("agentBanker") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-medium text-gray-700">{isLoan ? "Banker Contact" : "Agent Contact"}:</span>
-                      <p className="text-gray-900 mt-1">{watch("agentPhone") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">{isLoan ? "Banker Contact" : "Agent Contact"}:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("agentPhone") || "-"}</p>
                     </div>
                     {isLoan && (
                       <div>
-                        <span className="font-medium text-gray-700">Bank Branch:</span>
-                        <p className="text-gray-900 mt-1">{watch("bankBranch") || "-"}</p>
+                        <span className="font-semibold text-gray-900 dark:text-gray-300">Bank Branch:</span>
+                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("bankBranch") || "-"}</p>
                       </div>
                     )}
                     <div className="md:col-span-2">
-                      <span className="font-medium text-gray-700">Remarks / Notes:</span>
-                      <p className="text-gray-900 mt-1">{watch("remarks") || "-"}</p>
+                      <span className="font-semibold text-gray-900 dark:text-gray-300">Remarks / Notes:</span>
+                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("remarks") || "-"}</p>
                     </div>
                   </div>
                 </div>
 
                 {/* Warning for empty required fields */}
-                <div className="bg-amber-50 border border-amber-300 rounded-lg p-4">
-                  <p className="text-sm text-amber-800">
+                <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-900 rounded-lg p-4">
+                  <p className="text-sm text-amber-800 dark:text-amber-200">
                     <strong>Note:</strong> Please ensure all required fields (marked with *) are filled.
                     Empty optional fields will be saved as blank.
                   </p>
