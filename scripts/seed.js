@@ -5,7 +5,7 @@ const { execSync } = require('child_process');
 const path = require('path');
 
 // Set environment variable
-process.env.DATABASE_URL = 'mysql://root:@localhost:3306/super_lawyer';
+process.env.DATABASE_URL = 'mysql://root:root@localhost:3306/super_lawyer';
 
 console.log('🌱 Running database seed with MySQL connection...\n');
 

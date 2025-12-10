@@ -37,6 +37,35 @@ export default async function DashboardPage() {
 
   const companyId = Number(session.user.companyId)
 
+  const userRole = session.user.role
+  const userDepartment = session.user.department
+
+  // Build WHERE clause based on role
+  const getFileWhereClause = () => {
+    const baseWhere: any = {
+      client: {
+        companyId: companyId
+      }
+    }
+
+    // Manager: Filter by department
+    if (userRole === 'Manager' && userDepartment) {
+      baseWhere.department = userDepartment
+    }
+
+    // Agent: Filter by files assigned to them (PIC)
+    if (userRole === 'Agent' && session.user.name) {
+      baseWhere.pic = session.user.name
+    }
+
+    // User (Front Desk): Should be redirected to intake form
+    // No need to query files for User role
+
+    return baseWhere
+  }
+
+  const fileWhereClause = getFileWhereClause()
+
   // Fetch real data from database
   const [
     totalFiles,
@@ -49,79 +78,59 @@ export default async function DashboardPage() {
     filesByType
   ] = await Promise.all([
     // Total files count
-    prisma.files.count({
-      where: {
-        clients: {
-          companyId: companyId
-        }
-      }
+    prisma.file.count({
+      where: fileWhereClause
     }),
 
     // Total clients count
-    prisma.clients.count({
+    prisma.client.count({
       where: { companyId: companyId }
     }),
 
     // Active files (not completed or cancelled)
-    prisma.files.count({
+    prisma.file.count({
       where: {
-        clients: { companyId: companyId },
+        ...fileWhereClause,
         fileStatus: { notIn: ['Completed', 'Cancelled'] }
       }
     }),
 
     // Completed files
-    prisma.files.count({
+    prisma.file.count({
       where: {
-        clients: { companyId: companyId },
+        ...fileWhereClause,
         fileStatus: 'Completed'
       }
     }),
 
     // Total revenue (sum of paid amounts)
-    prisma.financials.aggregate({
+    prisma.financial.aggregate({
       _sum: { paidToDate: true },
       where: {
-        files: {
-          clients: {
-            companyId: companyId
-          }
-        }
+        file: fileWhereClause
       }
     }),
 
     // Outstanding payments (sum of balance unpaid)
-    prisma.financials.aggregate({
+    prisma.financial.aggregate({
       _sum: { balanceUnpaid: true },
       where: {
-        files: {
-          clients: {
-            companyId: companyId
-          }
-        }
+        file: fileWhereClause
       }
     }),
 
     // Recent files (last 5)
-    prisma.files.findMany({
-      where: {
-        clients: {
-          companyId: companyId
-        }
-      },
-      include: { clients: true },
+    prisma.file.findMany({
+      where: fileWhereClause,
+      include: { client: true },
       orderBy: { createdAt: 'desc' },
       take: 5
     }),
 
     // Files grouped by type
-    prisma.files.groupBy({
+    prisma.file.groupBy({
       by: ['fileType'],
-      where: {
-        clients: {
-          companyId: companyId
-        }
-      },
+      where: fileWhereClause,
       _count: { id: true }
     })
   ])
@@ -129,19 +138,38 @@ export default async function DashboardPage() {
   const revenue = totalRevenue._sum.paidToDate || 0
   const outstanding = outstandingPayments._sum.balanceUnpaid || 0
 
+  // Get dashboard title based on role
+  const getDashboardTitle = () => {
+    if (userRole === 'Admin') return 'Admin Dashboard - Company Overview'
+    if (userRole === 'Manager') return `Manager Dashboard - ${userDepartment}`
+    if (userRole === 'Agent') return 'My Dashboard - Assigned Files'
+    if (userRole === 'User') return 'My Dashboard'
+    return 'Dashboard'
+  }
+
+  const getDashboardSubtitle = () => {
+    if (userRole === 'Admin') return 'Manage all departments and view company-wide metrics'
+    if (userRole === 'Manager') return `Department-specific metrics and file management`
+    if (userRole === 'Agent') return 'View and manage your assigned files and tasks'
+    if (userRole === 'User') return 'View your assigned files and tasks'
+    return `Welcome back, ${session?.user?.name}`
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-          <p className="text-muted-foreground">Welcome back, {session?.user?.name}</p>
+          <h1 className="text-3xl font-bold text-foreground">{getDashboardTitle()}</h1>
+          <p className="text-muted-foreground">{getDashboardSubtitle()}</p>
         </div>
-        <Link href="/dashboard/new-file">
-          <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg">
-            <Plus className="w-4 h-4 mr-2" />
-            New File
-          </Button>
-        </Link>
+        {(userRole === 'Admin' || userRole === 'Manager') && (
+          <Link href="/dashboard/new-file">
+            <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg">
+              <Plus className="w-4 h-4 mr-2" />
+              New File
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Stats Cards */}
@@ -280,7 +308,7 @@ export default async function DashboardPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground truncate">{file.refNumber}</p>
-                        <p className="text-xs text-muted-foreground truncate">{file.clients.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">{file.client.name}</p>
                       </div>
                       <div className="flex items-center space-x-2">
                         <span className="text-xs bg-muted px-2 py-1 rounded text-foreground">

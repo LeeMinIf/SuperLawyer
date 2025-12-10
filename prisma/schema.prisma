@@ -84,43 +84,55 @@ model Client {
   companyId       Int
   createdAt       DateTime  @default(now())
   updatedAt       DateTime  @updatedAt
-  companies       companies @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  files           files[]
+  company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  files           File[]
 
   @@index([companyId])
   @@index([email])
   @@index([name])
+  @@map("clients")
 }
 
-model companies {
-  id             Int             @id @default(autoincrement())
-  name           String
-  subscriptionId Int             @unique
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
-  clients        clients[]
-  subscriptions  subscriptions   @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
-  stage_masters  stage_masters[]
-  users          users[]
+model Property {
+  id              Int      @id @default(autoincrement())
+  propertyAddress String?  @db.Text
+  propertyType    String?
+  developerName   String?
+  unitNo          String?
+  purchasePrice   Decimal? @db.Decimal(15, 2)
+  loanAmount      Decimal? @db.Decimal(15, 2)
+  projectName     String?
+  title           String?
+  markupPrice     Decimal? @db.Decimal(15, 2)
+  consent         String?
+  titleType       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  files           File[]
+
+  @@map("properties")
 }
 
-model file_stages {
-  id            Int           @id @default(autoincrement())
-  fileId        Int
-  stageId       Int
-  date          DateTime?
-  remarks       String?       @db.Text
-  status        String?
-  createdAt     DateTime      @default(now())
-  updatedAt     DateTime      @updatedAt
-  files         files         @relation(fields: [fileId], references: [id], onDelete: Cascade)
-  stage_masters stage_masters @relation(fields: [stageId], references: [id], onDelete: Cascade)
+model Financial {
+  id             Int      @id @default(autoincrement())
+  totalQuotation Decimal? @db.Decimal(15, 2)
+  legalFees      Decimal? @db.Decimal(15, 2)
+  subsidiaryFees Decimal? @db.Decimal(15, 2)
+  disbursement   Decimal? @db.Decimal(15, 2)
+  sst            Decimal? @db.Decimal(15, 2)
+  stampDuty      Decimal? @db.Decimal(15, 2)
+  paidToDate     Decimal? @db.Decimal(15, 2)
+  balanceUnpaid  Decimal? @db.Decimal(15, 2)
+  statusPayment  String?
+  remarks        String?  @db.Text
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  file           File?
 
-  @@index([fileId])
-  @@index([stageId])
+  @@map("financials")
 }
 
-model files {
+model File {
   id                 Int            @id @default(autoincrement())
   refNumber          String         @unique
   pic                String?
@@ -154,56 +166,22 @@ model files {
   financialId        Int?           @unique
   createdAt          DateTime       @default(now())
   updatedAt          DateTime       @updatedAt
-  file_stages        file_stages[]
-  clients            clients        @relation(fields: [clientId], references: [id], onDelete: Cascade)
-  stage_masters      stage_masters? @relation(fields: [currentStageId], references: [id])
-  financials         financials?    @relation(fields: [financialId], references: [id])
-  properties         properties?    @relation(fields: [propertyId], references: [id])
+  fileStages         FileStage[]
+  client             Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  currentStage       StageMaster?   @relation(fields: [currentStageId], references: [id])
+  financial          Financial?     @relation(fields: [financialId], references: [id])
+  property           Property?      @relation(fields: [propertyId], references: [id])
 
   @@index([clientId])
-  @@index([currentStageId], map: "files_currentStageId_fkey")
+  @@index([currentStageId])
   @@index([fileStatus])
   @@index([fileType])
-  @@index([propertyId], map: "files_propertyId_fkey")
+  @@index([propertyId])
   @@index([refNumber])
+  @@map("files")
 }
 
-model financials {
-  id             Int      @id @default(autoincrement())
-  totalQuotation Decimal? @db.Decimal(15, 2)
-  legalFees      Decimal? @db.Decimal(15, 2)
-  subsidiaryFees Decimal? @db.Decimal(15, 2)
-  disbursement   Decimal? @db.Decimal(15, 2)
-  sst            Decimal? @db.Decimal(15, 2)
-  stampDuty      Decimal? @db.Decimal(15, 2)
-  paidToDate     Decimal? @db.Decimal(15, 2)
-  balanceUnpaid  Decimal? @db.Decimal(15, 2)
-  statusPayment  String?
-  remarks        String?  @db.Text
-  createdAt      DateTime @default(now())
-  updatedAt      DateTime @updatedAt
-  files          files?
-}
-
-model properties {
-  id              Int      @id @default(autoincrement())
-  propertyAddress String?  @db.Text
-  propertyType    String?
-  developerName   String?
-  unitNo          String?
-  purchasePrice   Decimal? @db.Decimal(15, 2)
-  loanAmount      Decimal? @db.Decimal(15, 2)
-  projectName     String?
-  title           String?
-  markupPrice     Decimal? @db.Decimal(15, 2)
-  consent         String?
-  titleType       String?
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
-  files           files[]
-}
-
-model stage_masters {
+model StageMaster {
   id               Int           @id @default(autoincrement())
   companyId        Int
   stageCode        String
@@ -214,48 +192,30 @@ model stage_masters {
   sequenceOrder    Int
   createdAt        DateTime      @default(now())
   updatedAt        DateTime      @updatedAt
-  file_stages      file_stages[]
-  files            files[]
-  companies        companies     @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  fileStages       FileStage[]
+  files            File[]
+  company          Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@unique([companyId, stageCode])
   @@index([category])
   @@index([companyId])
   @@index([fileType])
+  @@map("stage_masters")
 }
 
-model subscriptions {
-  id               Int        @id @default(autoincrement())
-  moduleMarketing  Boolean    @default(false)
-  modulePOT        Boolean    @default(false)
-  moduleConvey     Boolean    @default(false)
-  moduleLitigation Boolean    @default(false)
-  moduleAccounts   Boolean    @default(false)
-  moduleHR         Boolean    @default(false)
-  moduleCOTAT      Boolean    @default(false)
-  maxUsers         Int        @default(5)
-  maxFiles         Int        @default(1000)
-  isActive         Boolean    @default(true)
-  createdAt        DateTime   @default(now())
-  updatedAt        DateTime   @updatedAt
-  companies        companies?
-}
+model FileStage {
+  id            Int           @id @default(autoincrement())
+  fileId        Int
+  stageId       Int
+  date          DateTime?
+  remarks       String?       @db.Text
+  status        String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  file          File          @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  stage         StageMaster   @relation(fields: [stageId], references: [id], onDelete: Cascade)
 
-model users {
-  id         Int       @id @default(autoincrement())
-  email      String    @unique
-  password   String
-  name       String
-  role       String
-  department String
-  isActive   Boolean   @default(true)
-  companyId  Int
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-  companies  companies @relation(fields: [companyId], references: [id], onDelete: Cascade)
-
-  @@index([companyId])
-  @@index([department])
-  @@index([email])
-  @@index([role])
+  @@index([fileId])
+  @@index([stageId])
+  @@map("file_stages")
 }

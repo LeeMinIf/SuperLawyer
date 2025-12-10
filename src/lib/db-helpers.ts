@@ -166,30 +166,37 @@ export function getPaginationMeta(total: number, page: number, limit: number) {
 
 /**
  * Combine filters for file queries
- * @param companyId - Company ID
+ * @param companyId - Company ID (null for SuperAdmin)
  * @param department - User department
  * @param filters - Additional filters
+ * @param isSuperAdmin - Is user SuperAdmin
  * @returns Combined Prisma where clause
  */
 export function combineFileFilters(
-  companyId: number,
+  companyId: number | null,
   department: string,
   filters: {
     fileType?: string
     fileStatus?: string
     department?: string
     search?: string
-  }
+  },
+  isSuperAdmin: boolean = false
 ) {
-  const where: any = {
-    client: {
+  const where: any = {}
+
+  // Company isolation - SuperAdmin can see all companies
+  if (!isSuperAdmin && companyId !== null) {
+    where.client = {
       companyId, // Company isolation through client relationship
-    },
+    }
   }
 
-  // Add department-based file type filter
-  const departmentFilter = getFileTypeFilter(department)
-  Object.assign(where, departmentFilter)
+  // Add department-based file type filter (skip for SuperAdmin)
+  if (!isSuperAdmin) {
+    const departmentFilter = getFileTypeFilter(department)
+    Object.assign(where, departmentFilter)
+  }
 
   // Add specific filters
   if (filters.fileType) {

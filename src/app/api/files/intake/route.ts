@@ -1,14 +1,24 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { auth } from "@/lib/auth"
 import { prisma } from "@/lib/prisma"
+import { isSuperAdmin, isAdmin, isManager, isUser } from "@/lib/rbac"
 
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
+    }
+
+    // RBAC: Only SuperAdmin, Admin, Manager, and User (data entry) can create files
+    const canCreateFile = isSuperAdmin(session) || isAdmin(session) || isManager(session) || isUser(session)
+
+    if (!canCreateFile) {
+      return NextResponse.json(
+        { error: "Forbidden: You do not have permission to create files" },
+        { status: 403 }
+      )
     }
 
     const body = await req.json()
@@ -48,14 +58,28 @@ export async function POST(req: NextRequest) {
       remarks,
     } = body
 
-    // Get current user's company ID
-    const user = await prisma.users.findUnique({
+    // Get current user's company ID and department
+    const user = await prisma.user.findUnique({
       where: { email: session.user.email! },
-      select: { companyId: true, department: true },
+      select: { companyId: true, department: true, role: true },
     })
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 })
+    }
+
+    // SuperAdmin must have a companyId to create files (cannot create files without a company context)
+    // In production, SuperAdmin might select which company to create the file for
+    if (!user.companyId && user.role !== "SuperAdmin") {
+      return NextResponse.json({ error: "Company not found for user" }, { status: 400 })
+    }
+
+    // For SuperAdmin without companyId, reject (they need to specify which company)
+    if (isSuperAdmin(session) && !user.companyId) {
+      return NextResponse.json(
+        { error: "SuperAdmin must specify a company to create files for" },
+        { status: 400 }
+      )
     }
 
     // Generate reference number
@@ -63,7 +87,7 @@ export async function POST(req: NextRequest) {
     const month = String(new Date().getMonth() + 1).padStart(2, "0")
 
     // Count existing files this month
-    const fileCount = await prisma.files.count({
+    const fileCount = await prisma.file.count({
       where: {
         refNumber: {
           contains: `/${fileType}/`,
@@ -80,7 +104,7 @@ export async function POST(req: NextRequest) {
       // 1. Create or find client (purchaser for SPA, client for others)
       let client = null
       if (clientNric) {
-        client = await tx.clients.findFirst({
+        client = await tx.client.findFirst({
           where: {
             nric: clientNric,
             companyId: user.companyId,
@@ -89,7 +113,7 @@ export async function POST(req: NextRequest) {
       }
 
       if (!client) {
-        client = await tx.clients.create({
+        client = await tx.client.create({
           data: {
             name: clientName,
             nric: clientNric || null,
@@ -104,7 +128,7 @@ export async function POST(req: NextRequest) {
       let vendorClient = null
       if (fileType === "SPA" && vendorName) {
         if (vendorNric) {
-          vendorClient = await tx.clients.findFirst({
+          vendorClient = await tx.client.findFirst({
             where: {
               nric: vendorNric,
               companyId: user.companyId,
@@ -113,7 +137,7 @@ export async function POST(req: NextRequest) {
         }
 
         if (!vendorClient) {
-          vendorClient = await tx.clients.create({
+          vendorClient = await tx.client.create({
             data: {
               name: vendorName,
               nric: vendorNric || null,
@@ -127,7 +151,7 @@ export async function POST(req: NextRequest) {
       // 3. Create property record if property info provided
       let property = null
       if (propertyAddress || propertyType) {
-        property = await tx.properties.create({
+        property = await tx.property.create({
           data: {
             propertyAddress: propertyAddress || null,
             propertyType: propertyType || null,
@@ -138,14 +162,14 @@ export async function POST(req: NextRequest) {
       }
 
       // 4. Create financial record
-      const financial = await tx.financials.create({
+      const financial = await tx.financial.create({
         data: {
           remarks: remarks || null,
         },
       })
 
       // 5. Create file record
-      const file = await tx.files.create({
+      const file = await tx.file.create({
         data: {
           refNumber,
           fileType,

@@ -38,9 +38,24 @@ export async function GET() {
       },
     })
 
-    // 3. Create Users
+    // 3. Create Users (including SuperAdmin)
     const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
 
+    // Create SuperAdmin first (no company - RUBIX staff)
+    await prisma.user.upsert({
+      where: { email: 'superadmin@superlawyer.com' },
+      update: {},
+      create: {
+        email: 'superadmin@superlawyer.com',
+        name: 'Super Admin',
+        role: 'SuperAdmin',
+        department: 'Admin',
+        password: hashedPassword,
+        companyId: null, // SuperAdmin has no company
+      },
+    })
+
+    // Create regular users for the company
     const users = [
       { email: 'admin@superlawyer.com', name: 'Admin User', role: 'Admin', department: 'Admin' },
       { email: 'marketing@superlawyer.com', name: 'Marketing Manager', role: 'Manager', department: 'Marketing' },
@@ -261,13 +276,23 @@ export async function GET() {
       success: true,
       message: '🎉 Database seeded successfully!',
       data: {
-        users: users.length,
+        users: users.length + 1, // +1 for SuperAdmin
         stages: stages.length,
         clients: clients.length,
         files: 2,
         credentials: {
-          email: 'admin@superlawyer.com',
-          password: 'SuperLawyer@2025!',
+          superAdmin: {
+            email: 'superadmin@superlawyer.com',
+            password: 'SuperLawyer@2025!',
+            role: 'SuperAdmin',
+            note: 'Full system access - can manage all companies and users'
+          },
+          admin: {
+            email: 'admin@superlawyer.com',
+            password: 'SuperLawyer@2025!',
+            role: 'Admin',
+            note: 'Company admin - can manage users and files within Super Lawyer Demo Firm'
+          },
         },
       },
     })

@@ -38,7 +38,8 @@ export async function GET(req: NextRequest) {
   try {
     // Require authentication
     const session = await requireAuth()
-    const companyId = parseInt(session.user.companyId as string)
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
 
     // Parse pagination from URL
     const { searchParams } = new URL(req.url)
@@ -46,9 +47,14 @@ export async function GET(req: NextRequest) {
     const search = searchParams.get("search") || ""
 
     // Build where clause with company isolation and search
-    const where = {
-      companyId,
+    // SuperAdmin can see all clients, others are restricted to their company
+    const where: any = {
       ...buildClientSearchFilter(search),
+    }
+
+    // Only add company filter if not SuperAdmin
+    if (userRole !== 'SuperAdmin' && companyId !== null) {
+      where.companyId = companyId
     }
 
     // Execute queries in parallel for better performance
@@ -91,13 +97,21 @@ export async function POST(req: NextRequest) {
   try {
     // Require authentication
     const session = await requireAuth()
-    const companyId = parseInt(session.user.companyId as string)
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
 
     // Parse request body
     const body = await req.json()
 
-    // Add companyId to the data
-    body.companyId = companyId
+    // SuperAdmin must specify companyId in request body
+    if (userRole === 'SuperAdmin') {
+      if (!body.companyId) {
+        return errorResponse("SuperAdmin must specify companyId when creating clients", 400)
+      }
+    } else {
+      // Regular users: Add their companyId to the data
+      body.companyId = companyId
+    }
 
     // Validate input data using Zod schema
     const validatedData = clientSchema.parse(body)
@@ -106,7 +120,7 @@ export async function POST(req: NextRequest) {
     if (validatedData.nric) {
       const existingClient = await prisma.client.findFirst({
         where: {
-          companyId,
+          companyId: validatedData.companyId,
           nric: validatedData.nric,
         },
       })
