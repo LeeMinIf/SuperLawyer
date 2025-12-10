@@ -203,6 +203,15 @@ export function FileIntakeForm() {
           "PPAM Kasturi",
           "Casa Bayu",
         ]
+      case "DEVELOPER":
+        return [
+          "Projek Taman Salak Idaman",
+          "PPAM Setapak",
+          "Mutiara Hill",
+          "Shorea Garden",
+          "Residensi Flora Hijauan",
+          "Business Loan",
+        ]
       default:
         return []
     }
@@ -294,6 +303,27 @@ export function FileIntakeForm() {
                       <p className="text-sm text-red-500">{errors.fileType.message}</p>
                     )}
                   </div>
+
+                  {/* Project Name - Dynamic based on File Type */}
+                  {getProjectOptions().length > 0 && (
+                    <div className="space-y-2">
+                      <Label htmlFor="projectName" className="text-sm font-medium">
+                        Project Name
+                      </Label>
+                      <Select onValueChange={(value) => setValue("projectName", value)}>
+                        <SelectTrigger>
+                          <SelectValue placeholder="Select project name" />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {getProjectOptions().map((project) => (
+                            <SelectItem key={project} value={project}>
+                              {project}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
 
                   {/* Type of Matter (LITIGATION only) */}
                   {isLitigation && (
@@ -740,27 +770,6 @@ export function FileIntakeForm() {
                 </h3>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Project Name - Dynamic based on File Type */}
-                  {getProjectOptions().length > 0 && (
-                    <div className="space-y-2 md:col-span-2">
-                      <Label htmlFor="projectName" className="text-sm font-medium">
-                        Project Name
-                      </Label>
-                      <Select onValueChange={(value) => setValue("projectName", value)}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select project name" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {getProjectOptions().map((project) => (
-                            <SelectItem key={project} value={project}>
-                              {project}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
                   <div className="space-y-2">
                     <Label htmlFor="propertyType" className="text-sm font-medium">
                       Property Type
