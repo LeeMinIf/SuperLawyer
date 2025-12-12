@@ -17,6 +17,19 @@ import {
   Megaphone,
   Settings,
   Search,
+  Crown,
+  Shield,
+  BarChart3,
+  FileText,
+  FileCheck,
+  Calendar,
+  Clock,
+  AlertCircle,
+  ChevronDown,
+  ChevronRight,
+  TrendingUp,
+  Upload,
+  Download,
 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 
@@ -43,6 +56,48 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
   const pathname = usePathname();
   const { data: session } = useSession();
   const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0 });
+
+  // Dropdown state management
+  const [expandedSections, setExpandedSections] = useState<{ [key: string]: boolean }>({
+    adminPanel: false,
+    departments: false,
+    superAdmin: false,
+    fileManagement: false,
+    dataManagement: false,
+    frontDesk: false,
+  });
+
+  const toggleSection = (section: string) => {
+    setExpandedSections(prev => ({
+      ...prev,
+      [section]: !prev[section]
+    }));
+  };
+
+  // Auto-expand sections based on current route
+  useEffect(() => {
+    if (pathname.startsWith('/dashboard/admin')) {
+      setExpandedSections(prev => ({ ...prev, adminPanel: true }));
+    }
+    if (pathname.startsWith('/dashboard/superadmin')) {
+      setExpandedSections(prev => ({ ...prev, superAdmin: true }));
+    }
+    if (pathname.startsWith('/dashboard/departments')) {
+      setExpandedSections(prev => ({ ...prev, departments: true }));
+    }
+    // Auto-expand File Management
+    if (pathname.startsWith('/dashboard/files') || pathname.startsWith('/dashboard/new-file') || pathname.startsWith('/dashboard/stages')) {
+      setExpandedSections(prev => ({ ...prev, fileManagement: true }));
+    }
+    // Auto-expand Data Management
+    if (pathname.startsWith('/dashboard/clients') || pathname.startsWith('/dashboard/property') || pathname.startsWith('/dashboard/financial')) {
+      setExpandedSections(prev => ({ ...prev, dataManagement: true }));
+    }
+    // Auto-expand Front Desk
+    if (pathname.startsWith('/dashboard/front-desk')) {
+      setExpandedSections(prev => ({ ...prev, frontDesk: true }));
+    }
+  }, [pathname]);
 
   // Fetch sidebar stats
   useEffect(() => {
@@ -75,20 +130,136 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     return session.user.name.split(' ').map(n => n[0]).join('').toUpperCase();
   };
 
-  const menuItems: SidebarItem[] = [
-    { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
-    { href: '/dashboard/files', label: 'Files', icon: <FolderOpen size={20} />, badge: stats.files },
-    { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} />, badge: stats.clients },
-    { href: '/dashboard/property', label: 'Property', icon: <Building2 size={20} /> },
-    { href: '/dashboard/financial', label: 'Financial', icon: <DollarSign size={20} /> },
-    { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
+  // Get user role and department
+  const userRole = session?.user?.role;
+  const userDepartment = session?.user?.department;
+  const isFrontDesk = userDepartment === 'Front Desk';
+
+  // Helper function to get menu items based on role
+  const getMenuItemsByRole = (): SidebarItem[] => {
+    // User Role = Front Desk ONLY (Data Entry)
+    // Note: All "User" role users are Front Desk staff
+    // Front Desk users will have a dropdown menu, so return empty array here
+    if (userRole === 'User' || isFrontDesk) {
+      return [];
+    }
+
+    // PIC Role - Person In Charge / File Handlers
+    // PICs can view and update files they're assigned to
+    if (userRole === 'PIC') {
+      return [
+        { href: '/dashboard', label: 'My Dashboard', icon: <LayoutDashboard size={20} /> },
+        { href: '/dashboard/my-files', label: 'My Files', icon: <FolderOpen size={20} />, badge: stats.files },
+        { href: '/dashboard/stages', label: 'Update Stages', icon: <ListChecks size={20} /> },
+        { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} /> },
+      ];
+    }
+
+    // Manager Role - Department-specific menus
+    if (userRole === 'Manager') {
+      const baseMenu = [
+        { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+        { href: '/dashboard/files', label: 'Files', icon: <FolderOpen size={20} />, badge: stats.files },
+        { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} />, badge: stats.clients },
+      ];
+
+      // Department-specific menu items
+      switch (userDepartment) {
+        case 'Marketing':
+          return [
+            ...baseMenu,
+            { href: '/dashboard/marketing/leads', label: 'Leads', icon: <Megaphone size={20} /> },
+            { href: '/dashboard/marketing/introducers', label: 'Introducers', icon: <Users2 size={20} /> },
+            { href: '/dashboard/marketing/reports', label: 'Reports', icon: <BarChart3 size={20} /> },
+          ];
+
+        case 'Accounts':
+          return [
+            ...baseMenu,
+            { href: '/dashboard/financial', label: 'Financial', icon: <DollarSign size={20} /> },
+            { href: '/dashboard/accounts/quotations', label: 'Quotations', icon: <FileText size={20} /> },
+            { href: '/dashboard/accounts/payments', label: 'Payments', icon: <DollarSign size={20} /> },
+            { href: '/dashboard/accounts/reports', label: 'Reports', icon: <BarChart3 size={20} /> },
+          ];
+
+        case 'POT/POC':
+          return [
+            ...baseMenu,
+            { href: '/dashboard/property', label: 'Property', icon: <Building2 size={20} /> },
+            { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
+            { href: '/dashboard/pot-poc/perfection', label: 'Title Perfection', icon: <FileCheck size={20} /> },
+          ];
+
+        case 'Litigation':
+          return [
+            ...baseMenu,
+            { href: '/dashboard/stages', label: 'Case Stages', icon: <ListChecks size={20} />, badge: stats.stages },
+            { href: '/dashboard/litigation/court-dates', label: 'Court Dates', icon: <Calendar size={20} /> },
+            { href: '/dashboard/litigation/cases', label: 'Active Cases', icon: <Shield size={20} /> },
+          ];
+
+        case 'CO TAT':
+          return [
+            ...baseMenu,
+            { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
+            { href: '/dashboard/co-tat/timeline', label: 'Timeline', icon: <Clock size={20} /> },
+            { href: '/dashboard/co-tat/compliance', label: 'TAT Compliance', icon: <AlertCircle size={20} /> },
+          ];
+
+        case 'HR':
+          return [
+            ...baseMenu,
+            { href: '/dashboard/hr/staff', label: 'Staff', icon: <Users2 size={20} /> },
+            { href: '/dashboard/hr/performance', label: 'Performance', icon: <BarChart3 size={20} /> },
+            { href: '/dashboard/hr/reports', label: 'Reports', icon: <FileText size={20} /> },
+          ];
+
+        default:
+          // Generic manager menu if department doesn't match
+          return [
+            ...baseMenu,
+            { href: '/dashboard/property', label: 'Property', icon: <Building2 size={20} /> },
+            { href: '/dashboard/financial', label: 'Financial', icon: <DollarSign size={20} /> },
+            { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
+          ];
+      }
+    }
+
+    // Admin & SuperAdmin - Full access
+    return [
+      { href: '/dashboard', label: 'Dashboard', icon: <LayoutDashboard size={20} /> },
+      { href: '/dashboard/files', label: 'Files', icon: <FolderOpen size={20} />, badge: stats.files },
+      { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} />, badge: stats.clients },
+      { href: '/dashboard/property', label: 'Property', icon: <Building2 size={20} /> },
+      { href: '/dashboard/financial', label: 'Financial', icon: <DollarSign size={20} /> },
+      { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
+      { href: '/dashboard/new-file', label: 'New File', icon: <FolderOpen size={20} /> },
+    ];
+  };
+
+  const menuItems = getMenuItemsByRole();
+
+  // Department items - visible to Admin and Manager roles only
+  const departmentItems: SidebarItem[] = (userRole === 'Admin' || userRole === 'Manager' || userRole === 'SuperAdmin')
+    ? [
+        { href: '/dashboard/departments/marketing', label: 'Marketing', icon: <Megaphone size={20} /> },
+        { href: '/dashboard/departments/pot-poc', label: 'POT/POC', icon: <Building2 size={20} /> },
+        { href: '/dashboard/departments/litigation', label: 'Litigation', icon: <Shield size={20} /> },
+        { href: '/dashboard/departments/accounts', label: 'Accounts', icon: <Calculator size={20} /> },
+        { href: '/dashboard/departments/co-tat', label: 'CO TAT', icon: <ListChecks size={20} /> },
+        { href: '/dashboard/departments/hr', label: 'HR', icon: <Users2 size={20} /> },
+      ]
+    : [];
+
+  // SuperAdmin menu items
+  const superAdminItems: SidebarItem[] = [
+    { href: '/dashboard/superadmin', label: 'SuperAdmin', icon: <Crown size={20} /> },
+    { href: '/dashboard/superadmin/users', label: 'User Management', icon: <Shield size={20} /> },
+    { href: '/dashboard/superadmin/companies', label: 'Company Management', icon: <Building2 size={20} /> },
   ];
 
-  const departmentItems: SidebarItem[] = [
-    { href: '/dashboard/departments/marketing', label: 'Marketing', icon: <Megaphone size={20} /> },
-    { href: '/dashboard/departments/accounts', label: 'Accounts', icon: <Calculator size={20} /> },
-    { href: '/dashboard/departments/hr', label: 'HR', icon: <Users2 size={20} /> },
-  ];
+  // Check if user is SuperAdmin
+  const isSuperAdmin = session?.user?.role === 'SuperAdmin';
 
   const isActive = (path: string) => pathname === path;
 
@@ -154,86 +325,519 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                 </h2>
               )}
               <nav className="space-y-1">
-                {menuItems.map((item) => (
-                  <Link
-                    suppressHydrationWarning
-                    key={item.href}
-                    href={item.href}
-                    onClick={handleLinkClick}
-                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                      isActive(item.href)
+                {/* Dashboard - Always visible */}
+                <Link
+                  suppressHydrationWarning
+                  href="/dashboard"
+                  onClick={handleLinkClick}
+                  className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                    isActive('/dashboard')
+                      ? 'bg-gray-800 text-white font-medium'
+                      : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                  } ${isCollapsed ? 'justify-center' : ''}`}
+                >
+                  <span className={isActive('/dashboard') ? 'text-blue-500' : ''}>
+                    <LayoutDashboard size={20} />
+                  </span>
+                  {!isCollapsed && <span className="flex-1">Dashboard</span>}
+                  {isCollapsed && (
+                    <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                      Dashboard
+                    </div>
+                  )}
+                </Link>
+
+                {/* Front Desk Dropdown - ONLY for User role */}
+                {(userRole === 'User' || isFrontDesk) && (
+                  <>
+                    <button
+                      onClick={() => !isCollapsed && toggleSection('frontDesk')}
+                      className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                        pathname.startsWith('/dashboard/front-desk')
+                          ? 'bg-gray-800 text-white font-medium'
+                          : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                      } ${isCollapsed ? 'justify-center' : ''}`}
+                    >
+                      <span className={pathname.startsWith('/dashboard/front-desk') ? 'text-blue-500' : ''}>
+                        <FileText size={20} />
+                      </span>
+                      {!isCollapsed && (
+                        <>
+                          <span className="flex-1 text-left">Front Desk</span>
+                          {expandedSections.frontDesk ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        </>
+                      )}
+                      {isCollapsed && (
+                        <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                          Front Desk
+                        </div>
+                      )}
+                    </button>
+
+                    {!isCollapsed && expandedSections.frontDesk && (
+                      <div className="ml-6 space-y-1 border-l border-gray-700/30 pl-3">
+                        <Link
+                          href="/dashboard/front-desk-intake"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/front-desk-intake'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <FileText size={16} />
+                          <span>New File Intake</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/front-desk/import"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/front-desk/import'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Upload size={16} />
+                          <span>Import CSV</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/front-desk/export"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/front-desk/export'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Download size={16} />
+                          <span>Export CSV</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/files"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/files'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <FolderOpen size={16} />
+                          <span>View All Files</span>
+                          {stats.files > 0 && (
+                            <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                              {stats.files}
+                            </span>
+                          )}
+                        </Link>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* File Management Dropdown */}
+                {userRole !== 'User' && (
+                  <>
+                    <button
+                      onClick={() => !isCollapsed && toggleSection('fileManagement')}
+                      className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                        (pathname.startsWith('/dashboard/files') || pathname.startsWith('/dashboard/new-file') || pathname.startsWith('/dashboard/stages'))
+                          ? 'bg-gray-800 text-white font-medium'
+                          : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                      } ${isCollapsed ? 'justify-center' : ''}`}
+                    >
+                      <span className={(pathname.startsWith('/dashboard/files') || pathname.startsWith('/dashboard/new-file') || pathname.startsWith('/dashboard/stages')) ? 'text-blue-500' : ''}>
+                        <FolderOpen size={20} />
+                      </span>
+                      {!isCollapsed && (
+                        <>
+                          <span className="flex-1 text-left">File Management</span>
+                          {expandedSections.fileManagement ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        </>
+                      )}
+                      {isCollapsed && (
+                        <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                          File Management
+                        </div>
+                      )}
+                    </button>
+
+                    {!isCollapsed && expandedSections.fileManagement && (
+                      <div className="ml-6 space-y-1 border-l border-gray-700/30 pl-3">
+                        <Link
+                          href="/dashboard/files"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/files'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <FolderOpen size={16} />
+                          <span>All Files</span>
+                          {stats.files > 0 && (
+                            <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                              {stats.files}
+                            </span>
+                          )}
+                        </Link>
+                        <Link
+                          href="/dashboard/new-file"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/new-file'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <FolderOpen size={16} />
+                          <span>New File</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/stages"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/stages'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <ListChecks size={16} />
+                          <span>Stages</span>
+                          {stats.stages > 0 && (
+                            <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                              {stats.stages}
+                            </span>
+                          )}
+                        </Link>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* Data Management Dropdown */}
+                {userRole !== 'User' && (
+                  <>
+                    <button
+                      onClick={() => !isCollapsed && toggleSection('dataManagement')}
+                      className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                        (pathname.startsWith('/dashboard/clients') || pathname.startsWith('/dashboard/property') || pathname.startsWith('/dashboard/financial'))
+                          ? 'bg-gray-800 text-white font-medium'
+                          : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                      } ${isCollapsed ? 'justify-center' : ''}`}
+                    >
+                      <span className={(pathname.startsWith('/dashboard/clients') || pathname.startsWith('/dashboard/property') || pathname.startsWith('/dashboard/financial')) ? 'text-blue-500' : ''}>
+                        <Users size={20} />
+                      </span>
+                      {!isCollapsed && (
+                        <>
+                          <span className="flex-1 text-left">Data Management</span>
+                          {expandedSections.dataManagement ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        </>
+                      )}
+                      {isCollapsed && (
+                        <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                          Data Management
+                        </div>
+                      )}
+                    </button>
+
+                    {!isCollapsed && expandedSections.dataManagement && (
+                      <div className="ml-6 space-y-1 border-l border-gray-700/30 pl-3">
+                        <Link
+                          href="/dashboard/clients"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/clients'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Users size={16} />
+                          <span>Clients</span>
+                          {stats.clients > 0 && (
+                            <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                              {stats.clients}
+                            </span>
+                          )}
+                        </Link>
+                        <Link
+                          href="/dashboard/property"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/property'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Building2 size={16} />
+                          <span>Property</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/financial"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/financial'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <DollarSign size={16} />
+                          <span>Financial</span>
+                        </Link>
+                      </div>
+                    )}
+                  </>
+                )}
+              </nav>
+            </div>
+
+            {/* Admin Panel Section - Collapsible Dropdown (Admin & SuperAdmin) */}
+            {(userRole === 'Admin' || userRole === 'SuperAdmin') && (
+              <div className="mb-6">
+                {!isCollapsed && (
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-orange-500 mb-3 px-3">
+                    🔧 Admin Panel
+                  </h2>
+                )}
+                {isCollapsed && (
+                  <div className="h-px bg-orange-800 my-3"></div>
+                )}
+                <nav className="space-y-1">
+                  {/* Admin Panel Dropdown Trigger */}
+                  <button
+                    onClick={() => !isCollapsed && toggleSection('adminPanel')}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                      pathname.startsWith('/dashboard/admin')
+                        ? 'bg-orange-900/50 text-white font-medium'
+                        : 'text-gray-400 hover:bg-orange-900/20 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/admin') ? 'text-orange-400' : ''}>
+                      <Shield size={20} />
+                    </span>
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1 text-left">Admin Panel</span>
+                        {expandedSections.adminPanel ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                      </>
+                    )}
+
+                    {/* Tooltip for collapsed mode */}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-orange-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        Admin Panel
+                      </div>
+                    )}
+                  </button>
+
+                  {/* Admin Panel Dropdown Items */}
+                  {!isCollapsed && expandedSections.adminPanel && (
+                    <div className="ml-6 space-y-1 border-l border-orange-800/30 pl-3">
+                      <Link
+                        href="/dashboard/admin/users"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/admin/users'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Users size={16} />
+                        <span>Users</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/admin/departments"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/admin/departments'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Building2 size={16} />
+                        <span>Departments</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/admin/subscription"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/admin/subscription'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Shield size={16} />
+                        <span>Subscription</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/admin/analytics"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/admin/analytics'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <TrendingUp size={16} />
+                        <span>Analytics</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/admin/logs"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/admin/logs'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <FileText size={16} />
+                        <span>Activity Logs</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/admin/settings"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/admin/settings'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Settings size={16} />
+                        <span>Settings</span>
+                      </Link>
+                    </div>
+                  )}
+                </nav>
+              </div>
+            )}
+
+            {/* SuperAdmin Section - Collapsible Dropdown */}
+            {isSuperAdmin && (
+              <div className="mb-6">
+                {!isCollapsed && (
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-purple-500 mb-3 px-3">
+                    🔐 SuperAdmin
+                  </h2>
+                )}
+                {isCollapsed && (
+                  <div className="h-px bg-purple-800 my-3"></div>
+                )}
+                <nav className="space-y-1">
+                  {/* SuperAdmin Dropdown Trigger */}
+                  <button
+                    onClick={() => !isCollapsed && toggleSection('superAdmin')}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                      pathname.startsWith('/dashboard/superadmin')
+                        ? 'bg-purple-900/50 text-white font-medium'
+                        : 'text-gray-400 hover:bg-purple-900/20 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/superadmin') ? 'text-purple-400' : ''}>
+                      <Crown size={20} />
+                    </span>
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1 text-left">SuperAdmin</span>
+                        {expandedSections.superAdmin ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                      </>
+                    )}
+
+                    {/* Tooltip for collapsed mode */}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-purple-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        SuperAdmin
+                      </div>
+                    )}
+                  </button>
+
+                  {/* SuperAdmin Dropdown Items */}
+                  {!isCollapsed && expandedSections.superAdmin && (
+                    <div className="ml-6 space-y-1 border-l border-purple-800/30 pl-3">
+                      {superAdminItems.map((item) => (
+                        <Link
+                          suppressHydrationWarning
+                          key={item.href}
+                          href={item.href}
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            isActive(item.href)
+                              ? 'bg-purple-900/30 text-white'
+                              : 'text-gray-400 hover:bg-purple-900/10 hover:text-white'
+                          }`}
+                        >
+                          <span className="w-4">{item.icon}</span>
+                          <span>{item.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </nav>
+              </div>
+            )}
+
+            {/* Departments - Collapsible Dropdown */}
+            {departmentItems.length > 0 && (
+              <div className="mb-6">
+                {!isCollapsed && (
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3 px-3">
+                    Departments
+                  </h2>
+                )}
+                {isCollapsed && (
+                  <div className="h-px bg-gray-800 my-3"></div>
+                )}
+                <nav className="space-y-1">
+                  {/* Departments Dropdown Trigger */}
+                  <button
+                    onClick={() => !isCollapsed && toggleSection('departments')}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                      pathname.startsWith('/dashboard/departments')
                         ? 'bg-gray-800 text-white font-medium'
                         : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                     } ${isCollapsed ? 'justify-center' : ''}`}
                   >
-                    <span className={isActive(item.href) ? 'text-blue-500' : ''}>
-                      {item.icon}
+                    <span className={pathname.startsWith('/dashboard/departments') ? 'text-blue-500' : ''}>
+                      <Building2 size={20} />
                     </span>
                     {!isCollapsed && (
                       <>
-                        <span className="flex-1">{item.label}</span>
-                        {item.badge && (
-                          <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
-                            {item.badge}
-                          </span>
-                        )}
+                        <span className="flex-1 text-left">Departments</span>
+                        {expandedSections.departments ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
                       </>
                     )}
 
                     {/* Tooltip for collapsed mode */}
                     {isCollapsed && (
                       <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                        {item.label}
-                        {item.badge && (
-                          <span className="ml-2 px-2 py-0.5 text-xs bg-gray-700 rounded-full">
-                            {item.badge}
-                          </span>
-                        )}
+                        Departments
                       </div>
                     )}
-                  </Link>
-                ))}
-              </nav>
-            </div>
+                  </button>
 
-            {/* Departments */}
-            <div className="mb-6">
-              {!isCollapsed && (
-                <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3 px-3">
-                  Departments
-                </h2>
-              )}
-              {isCollapsed && (
-                <div className="h-px bg-gray-800 my-3"></div>
-              )}
-              <nav className="space-y-1">
-                {departmentItems.map((item) => (
-                  <Link
-                    suppressHydrationWarning
-                    key={item.href}
-                    href={item.href}
-                    onClick={handleLinkClick}
-                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                      isActive(item.href)
-                        ? 'bg-gray-800 text-white font-medium'
-                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
-                    } ${isCollapsed ? 'justify-center' : ''}`}
-                  >
-                    <span className={isActive(item.href) ? 'text-blue-500' : ''}>
-                      {item.icon}
-                    </span>
-                    {!isCollapsed && <span className="flex-1">{item.label}</span>}
-
-                    {/* Tooltip for collapsed mode */}
-                    {isCollapsed && (
-                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                        {item.label}
-                      </div>
-                    )}
-                  </Link>
-                ))}
-              </nav>
-            </div>
+                  {/* Departments Dropdown Items */}
+                  {!isCollapsed && expandedSections.departments && (
+                    <div className="ml-6 space-y-1 border-l border-gray-700/30 pl-3">
+                      {departmentItems.map((item) => (
+                        <Link
+                          suppressHydrationWarning
+                          key={item.href}
+                          href={item.href}
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            isActive(item.href)
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <span className="w-4">{item.icon}</span>
+                          <span>{item.label}</span>
+                        </Link>
+                      ))}
+                    </div>
+                  )}
+                </nav>
+              </div>
+            )}
 
             {/* Settings */}
             <div>
@@ -269,14 +873,39 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
           {!isCollapsed && (
             <div className="p-4 border-t border-gray-800">
               <div className="flex items-center space-x-3">
-                <Avatar className="h-10 w-10">
-                  <AvatarFallback className="bg-blue-500 text-white font-semibold">
+                <Avatar className={`h-10 w-10 ${
+                  userRole === 'SuperAdmin' ? 'ring-2 ring-purple-500' :
+                  userRole === 'Admin' ? 'ring-2 ring-blue-500' :
+                  userRole === 'Manager' ? 'ring-2 ring-green-500' :
+                  userRole === 'PIC' ? 'ring-2 ring-yellow-500' :
+                  'ring-2 ring-gray-600'
+                }`}>
+                  <AvatarFallback className={`text-white font-semibold ${
+                    userRole === 'SuperAdmin' ? 'bg-purple-600' :
+                    userRole === 'Admin' ? 'bg-blue-600' :
+                    userRole === 'Manager' ? 'bg-green-600' :
+                    userRole === 'PIC' ? 'bg-yellow-600' :
+                    'bg-gray-600'
+                  }`}>
                     {getUserInitials()}
                   </AvatarFallback>
                 </Avatar>
                 <div className="flex-1 min-w-0">
                   <p className="text-sm font-medium truncate">{session?.user?.name || 'User'}</p>
-                  <p className="text-xs text-gray-400 truncate">{session?.user?.role}</p>
+                  <div className="flex items-center gap-2">
+                    <p className={`text-xs truncate ${
+                      userRole === 'SuperAdmin' ? 'text-purple-400' :
+                      userRole === 'Admin' ? 'text-blue-400' :
+                      userRole === 'Manager' ? 'text-green-400' :
+                      userRole === 'PIC' ? 'text-yellow-400' :
+                      'text-gray-400'
+                    }`}>
+                      {session?.user?.role}
+                    </p>
+                    {userDepartment && userDepartment !== 'Admin' && (
+                      <span className="text-xs text-gray-500">• {userDepartment}</span>
+                    )}
+                  </div>
                 </div>
               </div>
             </div>

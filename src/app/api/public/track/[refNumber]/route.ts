@@ -10,10 +10,10 @@ import { prisma } from '@/lib/prisma'
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { refNumber: string } }
+  { params }: { params: Promise<{ refNumber: string }> }
 ) {
   try {
-    const refNumber = params.refNumber
+    const { refNumber } = await params;
 
     if (!refNumber) {
       return NextResponse.json(

@@ -9,19 +9,61 @@ import {
   FileText,
   Clock,
   CheckCircle2,
-  AlertCircle
+  Plus
 } from "lucide-react"
 import Link from "next/link"
+import { Button } from "@/components/ui/button"
+import { redirect } from "next/navigation"
+import { isFrontDesk } from "@/lib/rbac"
 
 export default async function DashboardPage() {
   const session = await auth()
+
+  // Redirect SuperAdmin to their dedicated dashboard
+  if (session?.user?.role === 'SuperAdmin') {
+    redirect('/dashboard/superadmin')
+  }
 
   // Ensure companyId is a valid number
   if (!session?.user?.companyId) {
     return <div>Error: No company associated with user</div>
   }
 
+  // Redirect Front Desk users to their dashboard
+  if (isFrontDesk(session)) {
+    redirect("/dashboard/front-desk")
+  }
+
   const companyId = Number(session.user.companyId)
+
+  const userRole = session.user.role
+  const userDepartment = session.user.department
+
+  // Build WHERE clause based on role
+  const getFileWhereClause = () => {
+    const baseWhere: any = {
+      client: {
+        companyId: companyId
+      }
+    }
+
+    // Manager: Filter by department
+    if (userRole === 'Manager' && userDepartment) {
+      baseWhere.department = userDepartment
+    }
+
+    // Agent: Filter by files assigned to them (PIC)
+    if (userRole === 'Agent' && session.user.name) {
+      baseWhere.pic = session.user.name
+    }
+
+    // User (Front Desk): Should be redirected to intake form
+    // No need to query files for User role
+
+    return baseWhere
+  }
+
+  const fileWhereClause = getFileWhereClause()
 
   // Fetch real data from database
   const [
@@ -36,11 +78,7 @@ export default async function DashboardPage() {
   ] = await Promise.all([
     // Total files count
     prisma.file.count({
-      where: {
-        client: {
-          companyId: companyId
-        }
-      }
+      where: fileWhereClause
     }),
 
     // Total clients count
@@ -51,7 +89,7 @@ export default async function DashboardPage() {
     // Active files (not completed or cancelled)
     prisma.file.count({
       where: {
-        client: { companyId: companyId },
+        ...fileWhereClause,
         fileStatus: { notIn: ['Completed', 'Cancelled'] }
       }
     }),
@@ -59,7 +97,7 @@ export default async function DashboardPage() {
     // Completed files
     prisma.file.count({
       where: {
-        client: { companyId: companyId },
+        ...fileWhereClause,
         fileStatus: 'Completed'
       }
     }),
@@ -68,11 +106,7 @@ export default async function DashboardPage() {
     prisma.financial.aggregate({
       _sum: { paidToDate: true },
       where: {
-        file: {
-          client: {
-            companyId: companyId
-          }
-        }
+        file: fileWhereClause
       }
     }),
 
@@ -80,21 +114,13 @@ export default async function DashboardPage() {
     prisma.financial.aggregate({
       _sum: { balanceUnpaid: true },
       where: {
-        file: {
-          client: {
-            companyId: companyId
-          }
-        }
+        file: fileWhereClause
       }
     }),
 
     // Recent files (last 5)
     prisma.file.findMany({
-      where: {
-        client: {
-          companyId: companyId
-        }
-      },
+      where: fileWhereClause,
       include: { client: true },
       orderBy: { createdAt: 'desc' },
       take: 5
@@ -103,11 +129,7 @@ export default async function DashboardPage() {
     // Files grouped by type
     prisma.file.groupBy({
       by: ['fileType'],
-      where: {
-        client: {
-          companyId: companyId
-        }
-      },
+      where: fileWhereClause,
       _count: { id: true }
     })
   ])
@@ -115,11 +137,38 @@ export default async function DashboardPage() {
   const revenue = totalRevenue._sum.paidToDate || 0
   const outstanding = outstandingPayments._sum.balanceUnpaid || 0
 
+  // Get dashboard title based on role
+  const getDashboardTitle = () => {
+    if (userRole === 'Admin') return 'Admin Dashboard - Company Overview'
+    if (userRole === 'Manager') return `Manager Dashboard - ${userDepartment}`
+    if (userRole === 'Agent') return 'My Dashboard - Assigned Files'
+    if (userRole === 'User') return 'My Dashboard'
+    return 'Dashboard'
+  }
+
+  const getDashboardSubtitle = () => {
+    if (userRole === 'Admin') return 'Manage all departments and view company-wide metrics'
+    if (userRole === 'Manager') return `Department-specific metrics and file management`
+    if (userRole === 'Agent') return 'View and manage your assigned files and tasks'
+    if (userRole === 'User') return 'View your assigned files and tasks'
+    return `Welcome back, ${session?.user?.name}`
+  }
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Dashboard</h1>
-        <p className="text-muted-foreground">Welcome back, {session?.user?.name}</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">{getDashboardTitle()}</h1>
+          <p className="text-muted-foreground">{getDashboardSubtitle()}</p>
+        </div>
+        {(userRole === 'Admin' || userRole === 'Manager') && (
+          <Link href="/dashboard/new-file">
+            <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg">
+              <Plus className="w-4 h-4 mr-2" />
+              New File
+            </Button>
+          </Link>
+        )}
       </div>
 
       {/* Stats Cards */}

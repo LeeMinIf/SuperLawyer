@@ -48,15 +48,17 @@ export default function LoginPage() {
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       {/* Theme Toggle & Home Button - Top Right */}
       <div className="fixed top-4 right-4 z-50 flex items-center space-x-2">
-        <Link href="/">
-          <Button
-            variant="outline"
-            size="icon"
-            className="transition-all duration-200 hover:scale-110 hover:bg-primary hover:text-primary-foreground hover:border-primary"
-          >
-            <Home className="h-4 w-4" />
-          </Button>
-        </Link>
+        <div suppressHydrationWarning>
+          <Link href="/">
+            <Button
+              variant="outline"
+              size="icon"
+              className="transition-all duration-200 hover:scale-110 hover:bg-primary hover:text-primary-foreground hover:border-primary"
+            >
+              <Home className="h-4 w-4" />
+            </Button>
+          </Link>
+        </div>
         <ThemeToggle />
       </div>
 
@@ -125,7 +127,7 @@ export default function LoginPage() {
           </form>
           <div className="mt-4 text-center text-sm text-muted-foreground">
             <p>Demo Credentials:</p>
-            <p className="font-mono text-xs">admin@superlawyer.com</p>
+            <p className="font-mono text-xs">admin@ahs.com</p>
             <p className="font-mono text-xs">Password: SuperLawyer@2025!</p>
           </div>
         </CardContent>

@@ -15,15 +15,16 @@ async function resetAutoIncrement() {
   console.log('🔄 Resetting auto-increment IDs...')
 
   const tables = [
-    'subscriptions',
-    'companies',
-    'users',
-    'clients',
-    'properties',
-    'financials',
-    'files',
-    'stage_masters',
     'file_stages',
+    'files',
+    'financials',
+    'properties',
+    'clients',
+    'stage_masters',
+    'users',
+    'departments',
+    'companies',
+    'subscriptions',
   ]
 
   for (const table of tables) {
@@ -42,18 +43,23 @@ async function resetAutoIncrement() {
 async function clearDatabase() {
   console.log('🗑️  Clearing existing data...')
 
-  // Delete in correct order (respect foreign key constraints)
-  await prisma.fileStage.deleteMany({})
-  await prisma.file.deleteMany({})
-  await prisma.financial.deleteMany({})
-  await prisma.property.deleteMany({})
-  await prisma.client.deleteMany({})
-  await prisma.stageMaster.deleteMany({})
-  await prisma.user.deleteMany({})
-  await prisma.company.deleteMany({})
-  await prisma.subscription.deleteMany({})
+  try {
+    // Delete in correct order (respect foreign key constraints)
+    await prisma.fileStage.deleteMany({})
+    await prisma.file.deleteMany({})
+    await prisma.financial.deleteMany({})
+    await prisma.property.deleteMany({})
+    await prisma.client.deleteMany({})
+    await prisma.stageMaster.deleteMany({})
+    await prisma.user.deleteMany({})
+    await prisma.department.deleteMany({})
+    await prisma.company.deleteMany({})
+    await prisma.subscription.deleteMany({})
 
-  console.log('  ✓ All tables cleared')
+    console.log('  ✓ All tables cleared')
+  } catch (error) {
+    console.log('  ℹ️  Database is already empty or tables not created yet')
+  }
 }
 
 async function main() {
@@ -71,6 +77,7 @@ async function main() {
     data: {
       moduleMarketing: true,
       modulePOT: true,
+      moduleConvey: true,
       moduleLitigation: true,
       moduleAccounts: true,
       moduleHR: true,
@@ -90,96 +97,189 @@ async function main() {
     },
   })
 
-  // 3. Create Users (one for each department with proper roles)
+  // 3. Create Departments
+  console.log('🏢 Creating departments...')
+  const departmentsData = [
+    { name: 'Marketing', description: 'Lead generation and client acquisition', headOfDepartment: null, color: 'purple' },
+    { name: 'Accounts', description: 'Financial management and billing', headOfDepartment: null, color: 'orange' },
+    { name: 'POT/POC', description: 'Property title transfers and conveyancing', headOfDepartment: null, color: 'green' },
+    { name: 'Litigation', description: 'Legal litigation and court cases', headOfDepartment: null, color: 'blue' },
+    { name: 'CO TAT', description: 'TAT compliance and stage monitoring', headOfDepartment: null, color: 'red' },
+    { name: 'HR', description: 'Human resources and personnel management', headOfDepartment: null, color: 'pink' },
+    { name: 'Front Desk', description: 'Data entry and file intake', headOfDepartment: null, color: 'gray' },
+  ]
+
+  const createdDepartments: { [key: string]: any } = {}
+  for (const dept of departmentsData) {
+    const created = await prisma.department.create({
+      data: {
+        ...dept,
+        companyId: company.id,
+      },
+    })
+    createdDepartments[dept.name] = created
+  }
+
+  console.log(`✅ Created ${departmentsData.length} departments`)
+
+  // 4. Create Users (one for each department with proper roles)
   console.log('👥 Creating test users...')
   const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
-
-  // All 6 departments
-  const departments = ['Marketing', 'Accounts', 'POT/POC', 'Litigation', 'CO TAT', 'HR']
 
   const users = []
 
   // ============================================
-  // ADMIN ROLE - All Departments
+  // ROLE HIERARCHY:
+  // 1. SuperAdmin - RUBIX staff only, full system control across all companies
+  // 2. Admin - Company-level admin, can manage users/roles and view all departments
+  // 3. Manager - Department-level management, can manage their department
+  // 4. PIC - Person In Charge, can update file progress and stages
+  // 5. User - Data entry staff (Front Desk only), can only input data in forms
   // ============================================
-  departments.forEach((dept) => {
-    users.push({
-      email: `admin.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@superlawyer.com`,
-      name: `Admin - ${dept}`,
-      role: 'Admin',
-      department: dept,
-      isActive: true,
-    })
+
+  // ============================================
+  // SUPERADMIN ROLE - RUBIX Staff (No Company)
+  // - Full system access across all companies
+  // - Can manage all users, companies, and settings
+  // - companyId is NULL (RUBIX staff)
+  // ============================================
+  users.push({
+    email: 'superadmin@rubix.com',
+    name: 'RUBIX SuperAdmin',
+    role: 'SuperAdmin',
+    departmentId: null, // SuperAdmins have no department (can manage all)
+    isActive: true,
+    companyId: null, // SuperAdmin doesn't belong to any specific company
   })
 
   // ============================================
-  // MANAGER ROLE - All Departments
+  // ADMIN ROLE - Company-Level (One per company)
+  // - Can manage users and assign roles within their company
+  // - Can view all departments within their company
+  // - Can access all modules (if enabled in subscription)
+  // - Cannot create SuperAdmin users
+  // - Email format: admin@ahs.com
   // ============================================
-  departments.forEach((dept) => {
+  users.push({
+    email: 'admin@ahs.com',
+    name: 'Asiah Hisam (Admin)',
+    role: 'Admin',
+    departmentId: null, // Admin can access all departments
+    isActive: true,
+  })
+
+  // ============================================
+  // MANAGER ROLE - Department-Level (All Departments)
+  // - Can manage data within their department
+  // - Can assign tasks within their department
+  // - Can view reports for their department
+  // - Cannot manage users or change roles
+  // - Email format: manager.{department}@ahs.com
+  // ============================================
+  const departmentNames = ['Marketing', 'Accounts', 'POT/POC', 'Litigation', 'CO TAT', 'HR']
+  departmentNames.forEach((dept) => {
     users.push({
-      email: `manager.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@superlawyer.com`,
+      email: `manager.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@ahs.com`,
       name: `Manager - ${dept}`,
       role: 'Manager',
-      department: dept,
+      departmentId: createdDepartments[dept].id,
       isActive: true,
     })
   })
 
   // ============================================
-  // USER ROLE - All Departments
+  // PIC ROLE - Person In Charge / File Handlers (Department-Level)
+  // - Assigned as PIC (Person In Charge) to files
+  // - Can update file progress and stages
+  // - Can view and edit assigned files
+  // - Reports to their department Manager
+  // - Email format: pic.{name}@ahs.com
   // ============================================
-  departments.forEach((dept) => {
+  const pics = [
+    // Marketing PICs
+    { email: 'pic.farah@ahs.com', name: 'Farah Liyana binti Azman', dept: 'Marketing' },
+    { email: 'pic.daniel@ahs.com', name: 'Daniel Lim Wei Jie', dept: 'Marketing' },
+
+    // POT/POC PICs
+    { email: 'pic.ahmad@ahs.com', name: 'Ahmad Hafiz bin Abdullah', dept: 'POT/POC' },
+    { email: 'pic.siti@ahs.com', name: 'Siti Nurhaliza binti Talib', dept: 'POT/POC' },
+
+    // Litigation PICs
+    { email: 'pic.lee@ahs.com', name: 'Lee Wei Ming', dept: 'Litigation' },
+    { email: 'pic.priya@ahs.com', name: 'Priya Devi a/p Subramaniam', dept: 'Litigation' },
+
+    // Accounts PICs
+    { email: 'pic.rajesh@ahs.com', name: 'Rajesh Kumar a/l Rajan', dept: 'Accounts' },
+    { email: 'pic.nurul@ahs.com', name: 'Nurul Huda binti Rahman', dept: 'Accounts' },
+
+    // CO TAT PICs
+    { email: 'pic.alex@ahs.com', name: 'Alex Tan Choon Huat', dept: 'CO TAT' },
+
+    // HR PICs
+    { email: 'pic.sarah@ahs.com', name: 'Sarah Wong Mei Ling', dept: 'HR' },
+  ]
+
+  pics.forEach((pic) => {
     users.push({
-      email: `user.${dept.toLowerCase().replace(/\//g, '-').replace(/\s/g, '-')}@superlawyer.com`,
-      name: `User - ${dept}`,
-      role: 'User',
-      department: dept,
+      email: pic.email,
+      name: pic.name,
+      role: 'PIC',
+      departmentId: createdDepartments[pic.dept].id,
       isActive: true,
     })
   })
 
   // ============================================
-  // PIC/AGENTS (for Agent Performance Module)
+  // USER ROLE - Front Desk Data Entry ONLY
+  // - Role "User" is ONLY for Front Desk staff (data entry)
+  // - Can input data in forms (File Intake)
+  // - Cannot view, edit, or delete data
+  // - Limited to creating new files only
+  // - Email format: frontdesk{number}@ahs.com
   // ============================================
   users.push(
     {
-      email: 'ahmad.hafiz@superlawyer.com',
-      name: 'Ahmad Hafiz',
+      email: 'frontdesk@ahs.com',
+      name: 'Nur Aisyah binti Hassan',
       role: 'User',
-      department: 'POT/POC',
+      departmentId: createdDepartments['Front Desk'].id, // Assigned to Front Desk department
       isActive: true,
     },
     {
-      email: 'siti.nurhaliza@superlawyer.com',
-      name: 'Siti Nurhaliza',
+      email: 'frontdesk2@ahs.com',
+      name: 'Tan Li Ying',
       role: 'User',
-      department: 'POT/POC',
+      departmentId: createdDepartments['Front Desk'].id, // Assigned to Front Desk department
       isActive: true,
     },
     {
-      email: 'lee.weiming@superlawyer.com',
-      name: 'Lee Wei Ming',
+      email: 'frontdesk3@ahs.com',
+      name: 'Kumar Selvam a/l Rajan',
       role: 'User',
-      department: 'Litigation',
-      isActive: true,
-    },
-    {
-      email: 'rajesh.kumar@superlawyer.com',
-      name: 'Rajesh Kumar',
-      role: 'User',
-      department: 'Accounts',
+      departmentId: createdDepartments['Front Desk'].id, // Assigned to Front Desk department
       isActive: true,
     }
   )
 
   const createdUsers = []
   for (const userData of users) {
+    // SuperAdmin users don't have a company, others do
+    const userCreateData: any = {
+      email: userData.email,
+      name: userData.name,
+      role: userData.role,
+      departmentId: userData.departmentId,
+      isActive: userData.isActive,
+      password: hashedPassword,
+    }
+
+    // Only add companyId if user is not SuperAdmin
+    if (userData.companyId !== null) {
+      userCreateData.companyId = company.id
+    }
+
     const user = await prisma.user.create({
-      data: {
-        ...userData,
-        password: hashedPassword,
-        companyId: company.id,
-      },
+      data: userCreateData,
     })
     createdUsers.push(user)
   }
@@ -419,7 +519,7 @@ async function main() {
   const file1 = await prisma.file.create({
     data: {
       refNumber: 'AHS/SPA/KB/01/12-24/AHM',
-      pic: 'Ahmad Hafiz',
+      pic: 'Ahmad Hafiz bin Abdullah', // Must match agent name exactly
       fileType: 'SPA',
       dof: new Date('2024-12-15'),
       handoverDate: new Date('2025-03-01'),
@@ -439,7 +539,7 @@ async function main() {
   const file2 = await prisma.file.create({
     data: {
       refNumber: 'AHS/POT/KB/02/01-25/SIT',
-      pic: 'Siti Nurhaliza',
+      pic: 'Siti Nurhaliza binti Talib', // Must match agent name exactly
       fileType: 'POT',
       dof: new Date('2025-01-10'),
       handoverDate: new Date('2025-02-15'),
@@ -460,7 +560,7 @@ async function main() {
   const file3 = await prisma.file.create({
     data: {
       refNumber: 'AHS/LIT/KB/03/01-25/LEE',
-      pic: 'Lee Wei Ming',
+      pic: 'Lee Wei Ming', // Must match agent name exactly
       fileType: 'Litigation',
       dof: new Date('2025-01-20'),
       fileFrom: 'Client Direct',
@@ -476,7 +576,7 @@ async function main() {
   const file4 = await prisma.file.create({
     data: {
       refNumber: 'AHS/LOAN/KB/04/02-25/RAJ',
-      pic: 'Rajesh Kumar',
+      pic: 'Rajesh Kumar a/l Rajan', // Must match agent name exactly
       fileType: 'LOAN',
       dof: new Date('2025-02-01'),
       fileFrom: 'Bank Introducer - CIMB',
@@ -586,37 +686,46 @@ async function main() {
   console.log('\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
   console.log('📝 TEST CREDENTIALS (Password: SuperLawyer@2025!)')
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
-  console.log('\n👑 ADMIN ROLE:')
-  console.log('  admin.marketing@superlawyer.com      - Admin - Marketing')
-  console.log('  admin.accounts@superlawyer.com       - Admin - Accounts')
-  console.log('  admin.pot-poc@superlawyer.com        - Admin - POT/POC')
-  console.log('  admin.litigation@superlawyer.com     - Admin - Litigation')
-  console.log('  admin.co-tat@superlawyer.com         - Admin - CO TAT')
-  console.log('  admin.hr@superlawyer.com             - Admin - HR')
-  console.log('\n👔 MANAGER ROLE:')
-  console.log('  manager.marketing@superlawyer.com    - Manager - Marketing')
-  console.log('  manager.accounts@superlawyer.com     - Manager - Accounts')
-  console.log('  manager.pot-poc@superlawyer.com      - Manager - POT/POC')
-  console.log('  manager.litigation@superlawyer.com   - Manager - Litigation')
-  console.log('  manager.co-tat@superlawyer.com       - Manager - CO TAT')
-  console.log('  manager.hr@superlawyer.com           - Manager - HR')
-  console.log('\n👤 USER ROLE:')
-  console.log('  user.marketing@superlawyer.com       - User - Marketing')
-  console.log('  user.accounts@superlawyer.com        - User - Accounts')
-  console.log('  user.pot-poc@superlawyer.com         - User - POT/POC')
-  console.log('  user.litigation@superlawyer.com      - User - Litigation')
-  console.log('  user.co-tat@superlawyer.com          - User - CO TAT')
-  console.log('  user.hr@superlawyer.com              - User - HR')
-  console.log('\n🏆 PIC/AGENTS (for testing Agent Performance):')
-  console.log('  ahmad.hafiz@superlawyer.com          - Ahmad Hafiz (POT/POC)')
-  console.log('  siti.nurhaliza@superlawyer.com       - Siti Nurhaliza (POT/POC)')
-  console.log('  lee.weiming@superlawyer.com          - Lee Wei Ming (Litigation)')
-  console.log('  rajesh.kumar@superlawyer.com         - Rajesh Kumar (Accounts)')
+  console.log('\n🔐 SUPERADMIN ROLE (RUBIX Staff):')
+  console.log('  superadmin@rubix.com                 - RUBIX SuperAdmin (Full System Access)')
+  console.log('\n👑 ADMIN ROLE (Company-Level):')
+  console.log('  admin@ahs.com                        - Asiah Hisam (Admin)')
+  console.log('\n👔 MANAGER ROLE (Department-Level):')
+  console.log('  manager.marketing@ahs.com            - Manager - Marketing')
+  console.log('  manager.accounts@ahs.com             - Manager - Accounts')
+  console.log('  manager.pot-poc@ahs.com              - Manager - POT/POC')
+  console.log('  manager.litigation@ahs.com           - Manager - Litigation')
+  console.log('  manager.co-tat@ahs.com               - Manager - CO TAT')
+  console.log('  manager.hr@ahs.com                   - Manager - HR')
+  console.log('\n🎯 PIC ROLE (Person In Charge - File Handlers):')
+  console.log('  pic.ahmad@ahs.com                    - Ahmad Hafiz bin Abdullah (POT/POC)')
+  console.log('  pic.siti@ahs.com                     - Siti Nurhaliza binti Talib (POT/POC)')
+  console.log('  pic.lee@ahs.com                      - Lee Wei Ming (Litigation)')
+  console.log('  pic.rajesh@ahs.com                   - Rajesh Kumar a/l Rajan (Accounts)')
+  console.log('  pic.farah@ahs.com                    - Farah Liyana binti Azman (Marketing)')
+  console.log('  ...and 5 more PICs')
+  console.log('\n👤 USER ROLE (Front Desk Data Entry ONLY):')
+  console.log('  frontdesk@ahs.com                    - Nur Aisyah binti Hassan 🎯')
+  console.log('  frontdesk2@ahs.com                   - Tan Li Ying')
+  console.log('  frontdesk3@ahs.com                   - Kumar Selvam a/l Rajan')
+  console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
+  console.log('\n🎯 RECOMMENDED FOR TESTING:')
+  console.log('  ✅ superadmin@rubix.com              - SuperAdmin (All Companies)')
+  console.log('  ✅ admin@ahs.com                     - Admin (Company-Wide)')
+  console.log('  ✅ manager.marketing@ahs.com         - Manager (Department Manager)')
+  console.log('  ✅ pic.ahmad@ahs.com                 - PIC (File Handler)')
+  console.log('  ✅ frontdesk@ahs.com                 - User (Front Desk Data Entry)')
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
   console.log('\n📊 SEEDED DATA SUMMARY')
   console.log('━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━')
   console.log(`✓ Company: Asiah Hisam & Co`)
-  console.log(`✓ Users: ${users.length} (3 roles × 6 departments + 4 PICs)`)
+  console.log(`✓ Departments: 7 (Marketing, Accounts, POT/POC, Litigation, CO TAT, HR, Front Desk)`)
+  console.log(`✓ Users: ${users.length} total`)
+  console.log(`  - 1 SuperAdmin (RUBIX staff, no company)`)
+  console.log(`  - 1 Admin (Company admin)`)
+  console.log(`  - 6 Managers (Department-specific)`)
+  console.log(`  - 10 PICs (Person In Charge / File handlers)`)
+  console.log(`  - 3 Front Desk Users (Data entry only)`)
   console.log(`✓ Stages: ${stages.length} (Conveyancing, POT/POC, Litigation, Loan, Developer)`)
   console.log(`✓ Clients: 4 (Different names from PICs)`)
   console.log(`✓ Properties: 2`)

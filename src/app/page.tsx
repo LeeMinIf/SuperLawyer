@@ -6,7 +6,7 @@ import { FileSearch, LogIn, Shield, Clock, Users, TrendingUp } from 'lucide-reac
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background" suppressHydrationWarning>
       {/* Header */}
       <header className="bg-card border-b shadow-sm">
         <div className="container mx-auto px-4 py-4">
@@ -25,15 +25,17 @@ export default function HomePage() {
             {/* Actions */}
             <div className="flex items-center space-x-3">
               <ThemeToggle />
-              <Link href="/login">
-                <Button
-                  variant="outline"
-                  className="flex items-center space-x-2 transition-all duration-200 hover:scale-105 hover:bg-primary hover:text-primary-foreground hover:border-primary hover:shadow-lg"
-                >
-                  <LogIn className="h-4 w-4" />
-                  <span>Staff Login</span>
-                </Button>
-              </Link>
+              <div suppressHydrationWarning>
+                <Link href="/login">
+                  <Button
+                    variant="outline"
+                    className="flex items-center space-x-2 transition-all duration-200 hover:scale-105 hover:bg-primary hover:text-primary-foreground hover:border-primary hover:shadow-lg"
+                  >
+                    <LogIn className="h-4 w-4" />
+                    <span>Staff Login</span>
+                  </Button>
+                </Link>
+              </div>
             </div>
           </div>
         </div>
@@ -53,52 +55,56 @@ export default function HomePage() {
         {/* Main Action Cards */}
         <div className="grid md:grid-cols-2 gap-6 max-w-4xl mx-auto mb-16">
           {/* Track Your File Card */}
-          <Link href="/track">
-            <Card className="hover:shadow-lg transition-shadow cursor-pointer border-2 hover:border-blue-500">
-              <CardHeader className="text-center pb-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <FileSearch className="h-8 w-8 text-white" />
-                </div>
-                <CardTitle className="text-2xl">Track Your File</CardTitle>
-                <CardDescription className="text-base">
-                  Check your case progress in real-time
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="text-center">
-                <p className="text-muted-foreground mb-4">
-                  Enter your reference number to view detailed progress, timeline, and payment status of your case
-                </p>
-                <Button className="w-full" size="lg">
-                  <FileSearch className="mr-2 h-5 w-5" />
-                  Track Now
-                </Button>
-              </CardContent>
-            </Card>
-          </Link>
+          <div suppressHydrationWarning>
+            <Link href="/track">
+              <Card className="hover:shadow-lg transition-shadow cursor-pointer border-2 hover:border-blue-500">
+                <CardHeader className="text-center pb-4">
+                  <div className="w-16 h-16 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <FileSearch className="h-8 w-8 text-white" />
+                  </div>
+                  <CardTitle className="text-2xl">Track Your File</CardTitle>
+                  <CardDescription className="text-base">
+                    Check your case progress in real-time
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="text-center">
+                  <p className="text-muted-foreground mb-4">
+                    Enter your reference number to view detailed progress, timeline, and payment status of your case
+                  </p>
+                  <Button className="w-full" size="lg">
+                    <FileSearch className="mr-2 h-5 w-5" />
+                    Track Now
+                  </Button>
+                </CardContent>
+              </Card>
+            </Link>
+          </div>
 
           {/* Staff Login Card */}
-          <Link href="/login">
-            <Card className="hover:shadow-lg transition-shadow cursor-pointer border-2 hover:border-green-500">
-              <CardHeader className="text-center pb-4">
-                <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Shield className="h-8 w-8 text-white" />
-                </div>
-                <CardTitle className="text-2xl">Staff Dashboard</CardTitle>
-                <CardDescription className="text-base">
-                  Access the internal management system
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="text-center">
-                <p className="text-muted-foreground mb-4">
-                  Login to manage files, clients, financials, and track case progress across all departments
-                </p>
-                <Button className="w-full bg-green-600 hover:bg-green-700" size="lg">
-                  <LogIn className="mr-2 h-5 w-5" />
-                  Staff Login
-                </Button>
-              </CardContent>
-            </Card>
-          </Link>
+          <div suppressHydrationWarning>
+            <Link href="/login">
+              <Card className="hover:shadow-lg transition-shadow cursor-pointer border-2 hover:border-green-500">
+                <CardHeader className="text-center pb-4">
+                  <div className="w-16 h-16 bg-gradient-to-br from-green-500 to-emerald-500 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <Shield className="h-8 w-8 text-white" />
+                  </div>
+                  <CardTitle className="text-2xl">Staff Dashboard</CardTitle>
+                  <CardDescription className="text-base">
+                    Access the internal management system
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="text-center">
+                  <p className="text-muted-foreground mb-4">
+                    Login to manage files, clients, financials, and track case progress across all departments
+                  </p>
+                  <Button className="w-full bg-green-600 hover:bg-green-700" size="lg">
+                    <LogIn className="mr-2 h-5 w-5" />
+                    Staff Login
+                  </Button>
+                </CardContent>
+              </Card>
+            </Link>
+          </div>
         </div>
 
         {/* Features Section */}

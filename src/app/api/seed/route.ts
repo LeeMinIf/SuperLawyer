@@ -38,17 +38,77 @@ export async function GET() {
       },
     })
 
-    // 3. Create Users
-    const hashedPassword = await bcrypt.hash('password123', 10)
+    // 3. Create Departments
+    const departmentsData = [
+      { name: 'Engineering', description: 'Software development and technical operations', headOfDepartment: 'Sarah Chen', color: 'blue' },
+      { name: 'Marketing', description: 'Brand management and customer outreach', headOfDepartment: 'Marcus Johnson', color: 'purple' },
+      { name: 'Design', description: 'UI/UX and creative design', headOfDepartment: 'Emily Rodriguez', color: 'pink' },
+      { name: 'Sales', description: 'Customer acquisition and revenue growth', headOfDepartment: 'David Kim', color: 'green' },
+      { name: 'Accounts', description: 'Financial management and accounting', headOfDepartment: null, color: 'orange' },
+      { name: 'HR', description: 'Human resources and personnel management', headOfDepartment: null, color: 'red' },
+      { name: 'Litigation', description: 'Legal litigation and court cases', headOfDepartment: null, color: 'blue' },
+      { name: 'POT/POC', description: 'Property transfer and conveyancing', headOfDepartment: null, color: 'green' },
+    ]
 
+    const createdDepartments: any = {}
+    for (const dept of departmentsData) {
+      const created = await prisma.department.upsert({
+        where: {
+          companyId_name: {
+            companyId: company.id,
+            name: dept.name,
+          },
+        },
+        update: dept,
+        create: {
+          ...dept,
+          companyId: company.id,
+        },
+      })
+      createdDepartments[dept.name] = created
+    }
+
+    // 4. Create Users
+    const hashedPassword = await bcrypt.hash('SuperLawyer@2025!', 10)
+
+    // Create SuperAdmin first (no company - RUBIX staff)
+    await prisma.user.upsert({
+      where: { email: 'superadmin@rubix.com' },
+      update: {},
+      create: {
+        email: 'superadmin@rubix.com',
+        name: 'RUBIX SuperAdmin',
+        role: 'SuperAdmin',
+        departmentId: null, // SuperAdmin has no department
+        password: hashedPassword,
+        companyId: null, // SuperAdmin has no company
+      },
+    })
+
+    // Create regular users for the company
     const users = [
-      { email: 'admin@superlawyer.com', name: 'Admin User', role: 'Admin', department: 'Admin' },
-      { email: 'marketing@superlawyer.com', name: 'Marketing Manager', role: 'Manager', department: 'Marketing' },
-      { email: 'accounts@superlawyer.com', name: 'Accounts Manager', role: 'Manager', department: 'Accounts' },
-      { email: 'pot@superlawyer.com', name: 'POT Officer', role: 'User', department: 'POT/POC' },
-      { email: 'litigation@superlawyer.com', name: 'Litigation Officer', role: 'User', department: 'Litigation' },
-      { email: 'cotat@superlawyer.com', name: 'CO TAT Officer', role: 'User', department: 'CO TAT' },
-      { email: 'hr@superlawyer.com', name: 'HR Manager', role: 'Manager', department: 'HR' },
+      // Admin
+      { email: 'admin@ahs.com', name: 'Asiah Hisam (Admin)', role: 'Admin', departmentId: null },
+
+      // Managers (one per department)
+      { email: 'manager.marketing@ahs.com', name: 'Manager - Marketing', role: 'Manager', departmentId: createdDepartments['Marketing'].id },
+      { email: 'manager.accounts@ahs.com', name: 'Manager - Accounts', role: 'Manager', departmentId: createdDepartments['Accounts'].id },
+      { email: 'manager.pot-poc@ahs.com', name: 'Manager - POT/POC', role: 'Manager', departmentId: createdDepartments['POT/POC'].id },
+      { email: 'manager.litigation@ahs.com', name: 'Manager - Litigation', role: 'Manager', departmentId: createdDepartments['Litigation'].id },
+      { email: 'manager.co-tat@ahs.com', name: 'Manager - CO TAT', role: 'Manager', departmentId: createdDepartments['POT/POC'].id },
+      { email: 'manager.hr@ahs.com', name: 'Manager - HR', role: 'Manager', departmentId: createdDepartments['HR'].id },
+
+      // Agents (multiple per department)
+      { email: 'agent.farah@ahs.com', name: 'Farah Liyana binti Azman', role: 'Agent', departmentId: createdDepartments['Marketing'].id },
+      { email: 'agent.daniel@ahs.com', name: 'Daniel Lim Wei Jie', role: 'Agent', departmentId: createdDepartments['Marketing'].id },
+      { email: 'agent.ahmad@ahs.com', name: 'Ahmad Hafiz bin Abdullah', role: 'Agent', departmentId: createdDepartments['POT/POC'].id },
+      { email: 'agent.siti@ahs.com', name: 'Siti Nurhaliza binti Talib', role: 'Agent', departmentId: createdDepartments['POT/POC'].id },
+      { email: 'agent.lee@ahs.com', name: 'Lee Wei Ming', role: 'Agent', departmentId: createdDepartments['Litigation'].id },
+      { email: 'agent.priya@ahs.com', name: 'Priya Devi a/p Subramanian', role: 'Agent', departmentId: createdDepartments['Litigation'].id },
+
+      // Users (data entry staff)
+      { email: 'user.kelly@ahs.com', name: 'Kelly Tan Hui Min', role: 'User', departmentId: createdDepartments['Accounts'].id },
+      { email: 'user.rahman@ahs.com', name: 'Abdul Rahman bin Hassan', role: 'User', departmentId: createdDepartments['HR'].id },
     ]
 
     for (const userData of users) {
@@ -104,9 +164,17 @@ export async function GET() {
 
     for (const stage of stages) {
       await prisma.stageMaster.upsert({
-        where: { stageCode: stage.stageCode },
+        where: {
+          companyId_stageCode: {
+            companyId: company.id,
+            stageCode: stage.stageCode
+          }
+        },
         update: {},
-        create: stage,
+        create: {
+          ...stage,
+          companyId: company.id
+        },
       })
     }
 
@@ -253,13 +321,45 @@ export async function GET() {
       success: true,
       message: '🎉 Database seeded successfully!',
       data: {
+        departments: departmentsData.length,
         users: users.length,
         stages: stages.length,
         clients: clients.length,
         files: 2,
         credentials: {
-          email: 'admin@superlawyer.com',
-          password: 'password123',
+          superAdmin: {
+            email: 'superadmin@rubix.com',
+            password: 'SuperLawyer@2025!',
+            role: 'SuperAdmin',
+            note: 'RUBIX staff - Full system access across all companies'
+          },
+          admin: {
+            email: 'admin@ahs.com',
+            password: 'SuperLawyer@2025!',
+            role: 'Admin',
+            note: 'Company admin - can manage users and files within Super Lawyer Demo Firm'
+          },
+          allUsers: {
+            note: 'All users have the same password: SuperLawyer@2025!',
+            availableUsers: [
+              'superadmin@rubix.com - SuperAdmin (RUBIX staff, no company)',
+              'admin@ahs.com - Admin (Super Lawyer Demo Firm)',
+              'manager.marketing@ahs.com - Manager (Marketing)',
+              'manager.accounts@ahs.com - Manager (Accounts)',
+              'manager.pot-poc@ahs.com - Manager (POT/POC)',
+              'manager.litigation@ahs.com - Manager (Litigation)',
+              'manager.co-tat@ahs.com - Manager (CO TAT)',
+              'manager.hr@ahs.com - Manager (HR)',
+              'agent.farah@ahs.com - Agent (Marketing)',
+              'agent.daniel@ahs.com - Agent (Marketing)',
+              'agent.ahmad@ahs.com - Agent (POT/POC)',
+              'agent.siti@ahs.com - Agent (POT/POC)',
+              'agent.lee@ahs.com - Agent (Litigation)',
+              'agent.priya@ahs.com - Agent (Litigation)',
+              'user.kelly@ahs.com - User (Accounts)',
+              'user.rahman@ahs.com - User (HR)',
+            ]
+          },
         },
       },
     })

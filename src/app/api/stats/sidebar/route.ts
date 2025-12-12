@@ -9,32 +9,33 @@ import { prisma } from "@/lib/prisma"
 export async function GET(req: NextRequest) {
   try {
     const session = await auth()
-    if (!session?.user?.companyId) {
+    if (!session?.user) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 })
     }
 
-    const companyId = Number(session.user.companyId)
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? Number(session.user.companyId) : null
+
+    // Build WHERE clause based on role
+    const fileWhere: any = {}
+    const clientWhere: any = {}
+
+    // SuperAdmin can see all data, others are restricted to their company
+    if (userRole !== 'SuperAdmin' && companyId !== null) {
+      fileWhere.client = { companyId }
+      clientWhere.companyId = companyId
+    }
 
     // Fetch counts in parallel
     const [filesCount, clientsCount, stagesCount] = await Promise.all([
-      // Total files for this company
-      prisma.file.count({
-        where: {
-          client: {
-            companyId: companyId
-          }
-        }
-      }),
+      // Total files
+      prisma.file.count({ where: fileWhere }),
 
-      // Total clients for this company
-      prisma.client.count({
-        where: { companyId: companyId }
-      }),
+      // Total clients
+      prisma.client.count({ where: clientWhere }),
 
-      // Total stages for this company
-      prisma.stageMaster.count({
-        where: { companyId: companyId }
-      })
+      // Total stages (shared across all companies - no company filter)
+      prisma.stageMaster.count()
     ])
 
     return NextResponse.json({

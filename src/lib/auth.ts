@@ -37,6 +37,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
                 subscription: true,
               },
             },
+            department: true,
           },
         })
 
@@ -51,8 +52,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           return null
         }
 
-        // Check if company subscription is active
-        if (!user.company.subscription.isActive) {
+        // Check if company subscription is active (skip for SuperAdmin - they have no company)
+        if (user.company && !user.company.subscription.isActive) {
           return null
         }
 
@@ -62,9 +63,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           email: user.email,
           name: user.name,
           role: user.role,
-          department: user.department,
-          companyId: user.companyId.toString(),
-          companyName: user.company.name,
+          department: user.department?.name || null,
+          companyId: user.companyId?.toString() || null,
+          companyName: user.company?.name || "RUBIX",
         }
       },
     }),

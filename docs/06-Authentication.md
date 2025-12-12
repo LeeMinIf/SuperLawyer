@@ -534,38 +534,40 @@ export default function AdminOnly({ children }: { children: React.ReactNode }) {
 // prisma/seed.ts
 import bcrypt from "bcryptjs"
 
+const hashedPassword = await bcrypt.hash("SuperLawyer@2025!", 10)
+
 const users = [
   {
     email: "admin@superlawyer.com",
-    password: await bcrypt.hash("admin123", 10),
+    password: hashedPassword,
     name: "Admin User",
     department: "Admin",
     role: "admin",
   },
   {
     email: "marketing@superlawyer.com",
-    password: await bcrypt.hash("marketing123", 10),
+    password: hashedPassword,
     name: "Marketing User",
     department: "Marketing",
     role: "user",
   },
   {
     email: "accounts@superlawyer.com",
-    password: await bcrypt.hash("accounts123", 10),
+    password: hashedPassword,
     name: "Accounts Manager",
     department: "Accounts",
     role: "manager",
   },
   {
     email: "pot@superlawyer.com",
-    password: await bcrypt.hash("pot123", 10),
+    password: hashedPassword,
     name: "POT User",
     department: "POT/POC",
     role: "user",
   },
   {
     email: "litigation@superlawyer.com",
-    password: await bcrypt.hash("litigation123", 10),
+    password: hashedPassword,
     name: "Litigation User",
     department: "Litigation",
     role: "user",

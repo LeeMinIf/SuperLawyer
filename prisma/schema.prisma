@@ -1,10 +1,8 @@
-// Super Lawyer System - Database Schema
-// Multi-Tenant SaaS Application
-
-generator erd {
-  provider = "prisma-erd-generator"
-  output   = "../docs/erd.svg"
-}
+// Temporarily disabled to fix file lock issue
+// generator erd {
+//   provider = "prisma-erd-generator"
+//   output   = "../docs/erd.svg"
+// }
 
 generator client {
   provider = "prisma-client-js"
@@ -25,6 +23,7 @@ model Company {
   subscriptionId Int           @unique
   subscription   Subscription  @relation(fields: [subscriptionId], references: [id], onDelete: Cascade)
   users          User[]
+  departments    Department[]
   clients        Client[]
   stageMasters   StageMaster[]
   createdAt      DateTime      @default(now())
@@ -52,23 +51,45 @@ model Subscription {
   @@map("subscriptions")
 }
 
+model Department {
+  id               Int      @id @default(autoincrement())
+  name             String   // Engineering, Marketing, Design, Sales, etc.
+  description      String?  @db.Text
+  headOfDepartment String?  // Name of department head
+  color            String?  // Badge color: blue, purple, pink, green, etc.
+  companyId        Int
+  company          Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  users            User[]
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  @@unique([companyId, name])
+  @@index([companyId])
+  @@map("departments")
+}
+
 model User {
-  id         Int      @id @default(autoincrement())
-  email      String   @unique
-  password   String   // bcrypt hashed
-  name       String
-  role       String   // SuperAdmin, Admin, Manager, User - Permission level
-  department String   // Marketing, POT/POC, Convey, Litigation, CO TAT, Accounts, HR - Module assignment
-  isActive   Boolean  @default(true) // Account status
-  companyId  Int
-  company    Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
-  updatedAt  DateTime @updatedAt
+  id           Int           @id @default(autoincrement())
+  email        String        @unique
+  password     String        // bcrypt hashed
+  name         String
+  role         String        // SuperAdmin, Admin, Manager, User - Permission level
+  departmentId Int?
+  department   Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  isActive     Boolean       @default(true) // Account status
+  lastActivity DateTime?     // Last login/activity time
+  companyId    Int?          // Nullable for SuperAdmin (RUBIX staff have no company)
+  company      Company?      @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  importLogs   ImportLog[]
+  exportLogs   ExportLog[]
+  activityLogs ActivityLog[]
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
 
   @@index([companyId])
   @@index([email])
   @@index([role])
-  @@index([department])
+  @@index([departmentId])
   @@map("users")
 }
 
@@ -81,18 +102,18 @@ model Client {
   name            String
   nric            String?
   phone           String?
-  address         String?  @db.Text
-  email           String? // Client email address
-  businessLicense String? // Business license for litigation business clients
+  address         String?   @db.Text
+  email           String?
+  businessLicense String?
   companyId       Int
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
   company         Company  @relation(fields: [companyId], references: [id], onDelete: Cascade)
   files           File[]
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
 
   @@index([companyId])
-  @@index([name])
   @@index([email])
+  @@index([name])
   @@map("clients")
 }
 
@@ -106,15 +127,12 @@ model Property {
   loanAmount      Decimal? @db.Decimal(15, 2)
   projectName     String?
   title           String?
-
-  // Additional fields from old database
-  markupPrice Decimal? @db.Decimal(15, 2) // Markup/selling price for SPA
-  consent     String? // Consent status for POT/POC
-  titleType   String? // Title type for TAT manager
-
-  files     File[]
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  markupPrice     Decimal? @db.Decimal(15, 2)
+  consent         String?
+  titleType       String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+  files           File[]
 
   @@map("properties")
 }
@@ -131,107 +149,214 @@ model Financial {
   balanceUnpaid  Decimal? @db.Decimal(15, 2)
   statusPayment  String?
   remarks        String?  @db.Text
-  file           File?
   createdAt      DateTime @default(now())
   updatedAt      DateTime @updatedAt
+  file           File?
 
   @@map("financials")
 }
 
 model File {
-  id                 Int       @id @default(autoincrement())
-  refNumber          String    @unique
-  pic                String? // Person in charge
-  fileType           String // SPA, LOAN, POT, POC, Litigation, Developer
-  dof                DateTime? // Date of file
+  id                 Int            @id @default(autoincrement())
+  refNumber          String         @unique
+  pic                String?
+  fileType           String
+  dof                DateTime?
   handoverDate       DateTime?
   fileStatus         String?
-  fileFrom           String? // Lead source
+  fileFrom           String?
   internalIntroducer String?
   typeOfCase         String?
   pairingFile        String?
   year               Int?
-  sourceSheet        String? // For import tracking
-  department         String? // Marketing, POT, Convey, CO TAT, Litigation, etc
-
-  // Additional fields from old database
-  actingFor          String? // P/V/P&V (Purchaser/Vendor/Both) for SPA files
-  bank               String? // Bank name for LOAN files
-  bankBranch         String? // CAWANGAN BANK
-  agentBanker        String? // Agent or banker name
-  agencyBank         String? // Agency or bank name
-  loanSolicitor      String? // Loan solicitor name
-  purchaserSolicitor String? // Purchaser solicitor name
-  vendorSolicitor    String? // Vendor solicitor name
-
-  // Date tracking fields for TAT management
-  dateReceivedLI    DateTime? // Date received Letter of Instruction
-  dateClosedFile    DateTime? // Date file was closed
-  spaDate           DateTime? // Sale & Purchase Agreement date
-  completionDate    DateTime? // Actual completion date
-  estimatedCompDate DateTime? // Estimated completion date
-
-  // Current stage tracking
-  currentStageId Int?         // Current stage the file is at
-  currentStage   StageMaster? @relation("CurrentFileStage", fields: [currentStageId], references: [id], onDelete: SetNull)
-
-  // Relationships
-  clientId Int
-  client   Client @relation(fields: [clientId], references: [id], onDelete: Cascade)
-
-  propertyId Int?
-  property   Property? @relation(fields: [propertyId], references: [id], onDelete: SetNull)
-
-  financialId Int?       @unique
-  financial   Financial? @relation(fields: [financialId], references: [id], onDelete: SetNull)
-
-  fileStages FileStage[]
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  sourceSheet        String?
+  department         String?
+  actingFor          String?
+  bank               String?
+  bankBranch         String?
+  agentBanker        String?
+  agencyBank         String?
+  loanSolicitor      String?
+  purchaserSolicitor String?
+  vendorSolicitor    String?
+  dateReceivedLI     DateTime?
+  dateClosedFile     DateTime?
+  spaDate            DateTime?
+  completionDate     DateTime?
+  estimatedCompDate  DateTime?
+  currentStageId     Int?
+  clientId           Int
+  propertyId         Int?
+  financialId        Int?           @unique
+  createdAt          DateTime       @default(now())
+  updatedAt          DateTime       @updatedAt
+  fileStages         FileStage[]
+  metadata           FileMetadata?
+  fileTypes          FileType[]
+  client             Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
+  currentStage       StageMaster?   @relation(fields: [currentStageId], references: [id])
+  financial          Financial?     @relation(fields: [financialId], references: [id])
+  property           Property?      @relation(fields: [propertyId], references: [id])
 
   @@index([clientId])
-  @@index([refNumber])
-  @@index([fileType])
+  @@index([currentStageId])
   @@index([fileStatus])
+  @@index([fileType])
+  @@index([propertyId])
+  @@index([refNumber])
   @@map("files")
 }
 
 model StageMaster {
-  id               Int         @id @default(autoincrement())
+  id               Int           @id @default(autoincrement())
   companyId        Int
-  company          Company     @relation(fields: [companyId], references: [id], onDelete: Cascade)
   stageCode        String
   stageName        String
-  stageDescription String?     @db.Text
-  category         String // SE, OFS, LOD, POT, TAT, Litigation, SPA, LOAN, POC, Developer
-  fileType         String? // SPA, LOAN, POT, POC, Litigation, Developer (which file type this stage applies to)
+  stageDescription String?       @db.Text
+  category         String
+  fileType         String?
   sequenceOrder    Int
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
   fileStages       FileStage[]
-  currentFiles     File[]      @relation("CurrentFileStage") // Files currently at this stage
-  createdAt        DateTime    @default(now())
-  updatedAt        DateTime    @updatedAt
+  files            File[]
+  company          Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
 
   @@unique([companyId, stageCode])
-  @@index([companyId])
   @@index([category])
+  @@index([companyId])
   @@index([fileType])
   @@map("stage_masters")
 }
 
 model FileStage {
-  id        Int         @id @default(autoincrement())
-  fileId    Int
-  file      File        @relation(fields: [fileId], references: [id], onDelete: Cascade)
-  stageId   Int
-  stage     StageMaster @relation(fields: [stageId], references: [id], onDelete: Cascade)
-  date      DateTime?
-  remarks   String?     @db.Text
-  status    String? // Pending, Completed, Overdue
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id            Int           @id @default(autoincrement())
+  fileId        Int
+  stageId       Int
+  date          DateTime?
+  remarks       String?       @db.Text
+  status        String?
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+  file          File          @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  stage         StageMaster   @relation(fields: [stageId], references: [id], onDelete: Cascade)
 
   @@index([fileId])
   @@index([stageId])
   @@map("file_stages")
+}
+
+// ============================================
+// FRONT DESK FEATURES
+// ============================================
+
+model FileMetadata {
+  id           Int       @id @default(autoincrement())
+  fileId       Int       @unique
+  file         File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
+  title        String?
+  description  String?   @db.Text
+  tags         String?   // JSON array: ["tag1", "tag2"]
+  notes        String?   @db.Text
+  lastEditedBy Int?
+  lastEditedAt DateTime?
+  editCount    Int       @default(0)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  @@index([fileId])
+  @@map("file_metadata")
+}
+
+model ImportLog {
+  id          Int      @id @default(autoincrement())
+  userId      Int
+  user        User     @relation(fields: [userId], references: [id])
+  totalRows   Int
+  successRows Int
+  failedRows  Int
+  errors      String?  @db.Text
+  fileName    String?
+  fileSize    Int?
+  createdAt   DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("import_logs")
+}
+
+model ExportLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  totalRows  Int
+  exportType String
+  filters    String?  @db.Text
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([createdAt])
+  @@map("export_logs")
+}
+
+model ActivityLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int
+  user       User     @relation(fields: [userId], references: [id])
+  action     String
+  entityType String
+  entityId   Int?
+  details    String?  @db.Text
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  @@index([userId])
+  @@index([action])
+  @@index([createdAt])
+  @@map("activity_logs")
+}
+
+// ============================================
+// FILE TYPES / DOCUMENTS
+// ============================================
+
+model FileType {
+  id            Int       @id @default(autoincrement())
+  fileId        Int
+  file          File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
+
+  // Type Details
+  typeName      String    // e.g., "SPA Agreement", "NRIC Copy", "Property Deed"
+  typeCategory  String?   // e.g., "Agreement", "Identification", "Property", "Court", "Payment"
+  description   String?   @db.Text
+
+  // Document Info
+  fileName      String?   // Original filename
+  fileUrl       String?   @db.Text // S3 URL or file path
+  fileSize      Int?      // in bytes
+  mimeType      String?   // e.g., "application/pdf", "image/jpeg"
+
+  // Status & Tracking
+  status        String?   @default("Pending") // Pending, Received, Verified, Missing, N/A
+  isRequired    Boolean   @default(false)
+  receivedDate  DateTime?
+  verifiedDate  DateTime?
+  verifiedBy    Int?      // User ID who verified
+
+  // Metadata
+  pageCount     Int?
+  notes         String?   @db.Text
+  tags          String?   // JSON array
+
+  // Ordering
+  displayOrder  Int       @default(0)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@index([fileId])
+  @@index([typeCategory])
+  @@index([status])
+  @@map("file_type")
 }

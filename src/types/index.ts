@@ -41,7 +41,7 @@ export interface Financial {
 }
 
 export type FileType = 'SPA' | 'LOAN' | 'POT' | 'POC' | 'Litigation' | 'Developer';
-export type Department = 'Marketing' | 'CO TAT' | 'POT/POC' | 'Civil' | 'Syariah' | 'Litigation' | 'Accounts' | 'HR';
+export type Department = 'Marketing' | 'CO TAT' | 'POT/POC' | 'Civil' | 'Syariah' | 'Litigation' | 'Accounts' | 'HR' | 'Front Desk';
 
 export interface File {
   id: number;
@@ -99,7 +99,7 @@ export interface FileStage {
   stage?: StageMaster;
 }
 
-export type UserRole = 'Admin' | 'Marketing' | 'CO TAT' | 'POT/POC' | 'Litigation' | 'Accounts' | 'HR';
+export type UserRole = 'Admin' | 'Marketing' | 'CO TAT' | 'POT/POC' | 'Litigation' | 'Accounts' | 'HR' | 'Front Desk' | 'User' | 'Manager';
 
 export interface User {
   id: number;

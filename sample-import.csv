@@ -1,0 +1,6 @@
+refNumber,clientName,fileType,dof,fileStatus,department,typeOfCase
+AHS/SPA/KB/01/12-24,Farah Aisyah binti Ismail,SPA,2024-12-15,Active,Marketing,Property Sale
+AHS/POT/KB/02/01-25,Mohamad Azlan bin Rahman,POT,2025-01-02,Active,POT/POC,Title Transfer
+AHS/LOAN/KB/03/01-25,Siti Nurhaliza binti Ahmad,LOAN,2025-01-03,Active,Marketing,Housing Loan
+AHS/LIT/KB/04/01-25,Tan Chee Keong,Litigation,2025-01-04,Pending Review,Litigation,Civil Case
+AHS/SPA/KB/05/01-25,Ahmad Faizal bin Hassan,SPA,2025-01-05,Active,Marketing,Condo Purchase

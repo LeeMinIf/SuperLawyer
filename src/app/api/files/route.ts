@@ -43,7 +43,8 @@ export async function GET(req: NextRequest) {
     const session = await requireAuth()
 
     // Get user details from session
-    const companyId = parseInt(session.user.companyId as string)
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
     const department = session.user.department as string
 
     // Parse pagination and filters from URL
@@ -52,7 +53,8 @@ export async function GET(req: NextRequest) {
     const filters = parseFilters(searchParams)
 
     // Combine filters with company isolation and department-based access
-    const where = combineFileFilters(companyId, department, filters)
+    // SuperAdmin can see all files, others are restricted to their company
+    const where = combineFileFilters(companyId, department, filters, userRole === 'SuperAdmin')
 
     // Execute queries in parallel for better performance
     const [files, total] = await Promise.all([
