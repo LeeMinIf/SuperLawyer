@@ -192,7 +192,7 @@ model File {
   updatedAt          DateTime       @updatedAt
   fileStages         FileStage[]
   metadata           FileMetadata?
-  fileTabs           FileTab[]
+  fileTypes          FileType[]
   client             Client         @relation(fields: [clientId], references: [id], onDelete: Cascade)
   currentStage       StageMaster?   @relation(fields: [currentStageId], references: [id])
   financial          Financial?     @relation(fields: [financialId], references: [id])
@@ -318,17 +318,17 @@ model ActivityLog {
 }
 
 // ============================================
-// FILE TABS / DOCUMENTS
+// FILE TYPES / DOCUMENTS
 // ============================================
 
-model FileTab {
+model FileType {
   id            Int       @id @default(autoincrement())
   fileId        Int
   file          File      @relation(fields: [fileId], references: [id], onDelete: Cascade)
 
-  // Tab Details
-  tabName       String    // e.g., "SPA Agreement", "NRIC Copy", "Property Deed"
-  tabType       String?   // e.g., "Agreement", "Identification", "Property", "Court", "Payment"
+  // Type Details
+  typeName      String    // e.g., "SPA Agreement", "NRIC Copy", "Property Deed"
+  typeCategory  String?   // e.g., "Agreement", "Identification", "Property", "Court", "Payment"
   description   String?   @db.Text
 
   // Document Info
@@ -356,7 +356,7 @@ model FileTab {
   updatedAt     DateTime  @updatedAt
 
   @@index([fileId])
-  @@index([tabType])
+  @@index([typeCategory])
   @@index([status])
-  @@map("file_tabs")
+  @@map("file_type")
 }
