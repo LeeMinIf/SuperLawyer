@@ -41,7 +41,7 @@ export interface Financial {
 }
 
 export type FileType = 'SPA' | 'LOAN' | 'POT' | 'POC' | 'Litigation' | 'Developer';
-export type Department = 'Marketing' | 'CO TAT' | 'POT/POC' | 'Civil' | 'Syariah' | 'Litigation' | 'Accounts' | 'HR' | 'Front Desk';
+export type Department = 'Marketing' | 'Conveyancing' | 'Litigation' | 'Accounts' | 'HR' | 'Front Desk';
 
 export interface File {
   id: number;

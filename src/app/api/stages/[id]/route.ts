@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, execute } from "@/lib/db"
+import { buildUpdateQuery } from "@/lib/query-builder"
 
 /**
  * GET /api/stages/[id]
@@ -20,12 +21,10 @@ export async function GET(
     const stageId = parseInt(id)
     const companyId = Number(session.user.companyId)
 
-    const stage = await prisma.stageMaster.findFirst({
-      where: {
-        id: stageId,
-        companyId: companyId, // Ensure company isolation
-      },
-    })
+    const stage = await queryOne(
+      'SELECT * FROM stage_masters WHERE id = ? AND companyId = ?',
+      [stageId, companyId]
+    )
 
     if (!stage) {
       return NextResponse.json(
@@ -76,12 +75,10 @@ export async function PUT(
     const body = await req.json()
 
     // Check if stage exists and belongs to user's company
-    const existingStage = await prisma.stageMaster.findFirst({
-      where: {
-        id: stageId,
-        companyId: companyId,
-      },
-    })
+    const existingStage = await queryOne(
+      'SELECT * FROM stage_masters WHERE id = ? AND companyId = ?',
+      [stageId, companyId]
+    )
 
     if (!existingStage) {
       return NextResponse.json(
@@ -93,18 +90,17 @@ export async function PUT(
     // Update stage (stageCode and companyId cannot be changed)
     const { stageName, stageDescription, category, fileType, sequenceOrder } = body
 
-    const updatedStage = await prisma.stageMaster.update({
-      where: {
-        id: stageId,
-      },
-      data: {
-        ...(stageName && { stageName }),
-        ...(stageDescription !== undefined && { stageDescription }),
-        ...(category && { category }),
-        ...(fileType !== undefined && { fileType }),
-        ...(sequenceOrder !== undefined && { sequenceOrder }),
-      },
-    })
+    const updateData: any = {}
+    if (stageName) updateData.stageName = stageName
+    if (stageDescription !== undefined) updateData.stageDescription = stageDescription
+    if (category) updateData.category = category
+    if (fileType !== undefined) updateData.fileType = fileType
+    if (sequenceOrder !== undefined) updateData.sequenceOrder = sequenceOrder
+
+    const { sql, params: queryParams } = buildUpdateQuery('stage_masters', updateData, { id: stageId })
+    await execute(sql, queryParams)
+
+    const updatedStage = await queryOne('SELECT * FROM stage_masters WHERE id = ?', [stageId])
 
     return NextResponse.json({
       success: true,
@@ -147,12 +143,10 @@ export async function DELETE(
     const companyId = Number(session.user.companyId)
 
     // Check if stage exists and belongs to user's company
-    const existingStage = await prisma.stageMaster.findFirst({
-      where: {
-        id: stageId,
-        companyId: companyId,
-      },
-    })
+    const existingStage = await queryOne(
+      'SELECT * FROM stage_masters WHERE id = ? AND companyId = ?',
+      [stageId, companyId]
+    )
 
     if (!existingStage) {
       return NextResponse.json(
@@ -162,26 +156,23 @@ export async function DELETE(
     }
 
     // Check if stage is being used by any files
-    const fileStageCount = await prisma.fileStage.count({
-      where: { stageId: stageId }
-    })
+    const fileStageCount = await queryOne(
+      'SELECT COUNT(*) as count FROM file_stages WHERE stageId = ?',
+      [stageId]
+    )
 
-    if (fileStageCount > 0) {
+    if (fileStageCount && fileStageCount.count > 0) {
       return NextResponse.json(
         {
           success: false,
-          error: `Cannot delete stage. It is being used by ${fileStageCount} file(s).`,
+          error: `Cannot delete stage. It is being used by ${fileStageCount.count} file(s).`,
         },
         { status: 400 }
       )
     }
 
     // Delete stage
-    await prisma.stageMaster.delete({
-      where: {
-        id: stageId,
-      },
-    })
+    await execute('DELETE FROM stage_masters WHERE id = ?', [stageId])
 
     return NextResponse.json({
       success: true,

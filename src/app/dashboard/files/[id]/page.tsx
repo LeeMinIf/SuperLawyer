@@ -25,7 +25,6 @@ import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { format } from "date-fns"
-import FileTabManager from "@/components/file-tabs/FileTabManager"
 
 interface FileData {
   id: number
@@ -522,9 +521,6 @@ export default function FileDetailsPage() {
           </CardContent>
         </Card>
       )}
-
-      {/* Document Tabs Section */}
-      <FileTabManager fileId={file.id} userRole={session.user.role as string} />
     </div>
   )
 }

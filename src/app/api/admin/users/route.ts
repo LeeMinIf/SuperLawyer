@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { query, queryOne, insert } from '@/lib/db';
 import bcrypt from 'bcryptjs';
 
 // GET - Fetch all users
@@ -23,26 +23,29 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const users = await prisma.user.findMany({
-      where: {
-        companyId: parseInt(session.user.companyId),
-      },
-      include: {
-        department: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: 'desc',
-      },
-    });
+    const users = await query(`
+      SELECT
+        u.*,
+        d.id AS department_id,
+        d.name AS department_name
+      FROM users u
+      LEFT JOIN departments d ON u.departmentId = d.id
+      WHERE u.companyId = ?
+      ORDER BY u.createdAt DESC
+    `, [parseInt(session.user.companyId)]);
+
+    // Transform to match Prisma structure
+    const transformedUsers = users.map((user: any) => ({
+      ...user,
+      department: user.department_id ? {
+        id: user.department_id,
+        name: user.department_name
+      } : null
+    }));
 
     return NextResponse.json({
       success: true,
-      data: users,
+      data: transformedUsers,
     });
   } catch (error) {
     console.error('Error fetching users:', error);
@@ -83,10 +86,32 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    // IMPORTANT: User role can ONLY be assigned to Front Desk department
+    if (role === 'User') {
+      if (!departmentId) {
+        return NextResponse.json(
+          { success: false, error: 'User role requires a department (must be Front Desk)' },
+          { status: 400 }
+        );
+      }
+
+      // Verify the department is Front Desk
+      const department = await queryOne(`
+        SELECT name FROM departments WHERE id = ? AND companyId = ?
+      `, [departmentId, parseInt(session.user.companyId)]);
+
+      if (!department || department.name !== 'Front Desk') {
+        return NextResponse.json(
+          { success: false, error: 'User role can only be assigned to Front Desk department' },
+          { status: 400 }
+        );
+      }
+    }
+
     // Check if email already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    });
+    const existingUser = await queryOne(`
+      SELECT id FROM users WHERE email = ?
+    `, [email]);
 
     if (existingUser) {
       return NextResponse.json(
@@ -99,28 +124,41 @@ export async function POST(req: NextRequest) {
     const hashedPassword = await bcrypt.hash(password, 10);
 
     // Create user
-    const user = await prisma.user.create({
-      data: {
-        name,
-        email,
-        password: hashedPassword,
-        role,
-        departmentId: departmentId || null,
-        companyId: parseInt(session.user.companyId),
-      },
-      include: {
-        department: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
-    });
+    const userId = await insert(`
+      INSERT INTO users (name, email, password, role, departmentId, companyId)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `, [
+      name,
+      email,
+      hashedPassword,
+      role,
+      departmentId || null,
+      parseInt(session.user.companyId)
+    ]);
+
+    // Fetch created user with department
+    const user = await queryOne(`
+      SELECT
+        u.*,
+        d.id AS department_id,
+        d.name AS department_name
+      FROM users u
+      LEFT JOIN departments d ON u.departmentId = d.id
+      WHERE u.id = ?
+    `, [userId]);
+
+    // Transform to match Prisma structure
+    const transformedUser = {
+      ...user,
+      department: user.department_id ? {
+        id: user.department_id,
+        name: user.department_name
+      } : null
+    };
 
     return NextResponse.json({
       success: true,
-      data: user,
+      data: transformedUser,
       message: 'User created successfully',
     });
   } catch (error) {

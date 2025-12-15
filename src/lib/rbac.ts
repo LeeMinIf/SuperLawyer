@@ -2,11 +2,19 @@
  * Role-Based Access Control (RBAC) Utilities
  * Helper functions to check user permissions and module access
  *
- * ROLE HIERARCHY:
+ * ROLE HIERARCHY (5 Roles):
  * 1. SuperAdmin - RUBIX staff only, full system control across all companies
  * 2. Admin - Company-level admin, can manage users/roles and view all departments
  * 3. Manager - Department-level management, can manage their department
- * 4. User - Data entry staff, can only input data in forms
+ * 4. PIC - Person In Charge, handles individual files (assigned files only)
+ * 5. User - Data entry staff, can only input data in forms
+ *
+ * DEPARTMENT STRUCTURE (5 Departments):
+ * 1. HR - Human Resources
+ * 2. Marketing - Client acquisition & lead generation
+ * 3. Accounts - Financial management
+ * 4. Conveyancing - Property transactions (SPA, LOAN, POT, POC, Developer) + CO TAT compliance
+ * 5. Litigation - Court cases & legal disputes
  */
 
 import { Session } from "next-auth"
@@ -18,7 +26,7 @@ import { Session } from "next-auth"
  */
 export function canAccessModule(
   session: Session | null,
-  module: "marketing" | "pot" | "convey" | "litigation" | "accounts" | "hr" | "cotat"
+  module: "marketing" | "convey" | "litigation" | "accounts" | "hr"
 ): boolean {
   if (!session?.user) return false
 
@@ -28,30 +36,28 @@ export function canAccessModule(
   // Admin can access all modules within their company
   if (isAdmin(session)) return true
 
-  // Manager can access their department's module
-  if (isManager(session)) {
+  // Manager and PIC can access their department's module
+  if (isManager(session) || isPIC(session)) {
     const departmentModuleMap: Record<string, string[]> = {
       Marketing: ["marketing"],
-      "POT/POC": ["pot"],
-      Convey: ["convey"],
+      Conveyancing: ["convey"], // Includes SPA, LOAN, POT, POC, Developer + CO TAT
       Litigation: ["litigation"],
       Accounts: ["accounts"],
       HR: ["hr"],
-      "CO TAT": ["cotat"],
+      "Front Desk": ["convey", "litigation"], // Can access all modules for data entry
     }
     const allowedModules = departmentModuleMap[session.user.department] ?? []
     return allowedModules.includes(module)
   }
 
-  // User (data entry) - limited access based on department
+  // User (data entry) - Front Desk can access all modules for file creation
   const departmentModuleMap: Record<string, string[]> = {
     Marketing: ["marketing"],
-    "POT/POC": ["pot"],
-    Convey: ["convey"],
+    Conveyancing: ["convey"], // Includes SPA, LOAN, POT, POC, Developer + CO TAT
     Litigation: ["litigation"],
     Accounts: ["accounts"],
     HR: ["hr"],
-    "CO TAT": ["cotat"],
+    "Front Desk": ["marketing", "convey", "litigation", "accounts", "hr"], // Can create files for all departments
   }
 
   const allowedModules = departmentModuleMap[session.user.department] ?? []
@@ -108,6 +114,19 @@ export function isManager(session: Session | null): boolean {
 }
 
 /**
+ * Check if user is PIC (Person In Charge)
+ * PIC handles individual files assigned to them
+ * PIC can:
+ * - View files assigned to them (pic = their name)
+ * - Edit their assigned files
+ * - Update stages for their files
+ * - Cannot delete files or manage users
+ */
+export function isPIC(session: Session | null): boolean {
+  return session?.user?.role === "PIC"
+}
+
+/**
  * Check if user is regular User (data entry / Front Desk)
  * User can:
  * - Input data in forms (create files)
@@ -149,16 +168,14 @@ export function getAllowedFileTypes(session: Session | null): string[] {
     return ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"]
   }
 
-  // Department-specific file types for Manager and User
+  // Department-specific file types for Manager, PIC, and User
   const departmentFileTypes: Record<string, string[]> = {
-    "POT/POC": ["POT", "POC", "SPA", "LOAN", "Developer"],
-    Convey: ["SPA", "LOAN", "Developer"],
+    Conveyancing: ["SPA", "LOAN", "POT", "POC", "Developer"], // Conveyancing handles all property files + CO TAT
     Litigation: ["Litigation"],
     Marketing: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for lead tracking
     Accounts: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for financial tracking
-    "CO TAT": ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for TAT monitoring
     HR: ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can see all for staff workload
-    "Front Desk": ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Can create all file types via intake form
+    "Front Desk": ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"], // Data entry for all file types
   }
 
   return departmentFileTypes[session.user.department] ?? []
@@ -257,14 +274,14 @@ export function isDataEntry(session: Session | null): boolean {
 export function canUpdateStages(session: Session | null): boolean {
   if (!session) return false
 
-  // Admin can update all stages
-  if (isAdmin(session)) return true
+  // SuperAdmin and Admin can update all stages
+  if (isSuperAdmin(session) || isAdmin(session)) return true
 
-  // CO TAT can update all stages
-  if (session.user.department === "CO TAT") return true
+  // Conveyancing department can update all conveyancing stages (includes CO TAT monitoring)
+  if (session.user.department === "Conveyancing") return true
 
-  // Department users can only update their own department's stages
-  return true
+  // Manager, PIC, and User can update their department's stages
+  return isManager(session) || isPIC(session) || isUser(session)
 }
 
 /**
@@ -273,16 +290,18 @@ export function canUpdateStages(session: Session | null): boolean {
 export function getAllowedStageCategories(session: Session | null): string[] {
   if (!session) return []
 
-  // Admin and CO TAT can update all stages
-  if (isAdmin(session) || session.user.department === "CO TAT") {
-    return ["SE", "OFS", "LOD", "POT", "TAT", "Litigation"]
+  // SuperAdmin and Admin can update all stages
+  if (isSuperAdmin(session) || isAdmin(session)) {
+    return ["CONVEYANCING", "POT_POC", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND", "LITIGATION"]
   }
 
-  // Department-specific stage categories
+  // Department-specific stage categories (updated to match stage.md)
   const departmentStages: Record<string, string[]> = {
-    "POT/POC": ["SE", "OFS", "LOD", "POT"],
-    Litigation: ["Litigation"],
-    Marketing: ["SE"], // Only search-related stages
+    Conveyancing: ["CONVEYANCING", "POT_POC", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND"], // CO TAT monitors all conveyancing stages
+    Litigation: ["LITIGATION"],
+    Marketing: [], // Marketing doesn't update stages
+    Accounts: [], // Accounts doesn't update stages
+    HR: [], // HR doesn't update stages
   }
 
   return departmentStages[session.user.department] ?? []
@@ -301,11 +320,17 @@ export function canViewAllFiles(session: Session | null): boolean {
   if (isAdmin(session)) return true
 
   // These departments can view all files (cross-department visibility)
-  const allAccessDepartments = ["Marketing", "Accounts", "CO TAT", "HR"]
+  const allAccessDepartments = ["Marketing", "Accounts", "Conveyancing", "HR"]
 
   // Managers in these departments can view all files
+  // Note: Conveyancing includes CO TAT monitoring (TAT compliance tracking)
   if (isManager(session) && allAccessDepartments.includes(session.user.department)) {
     return true
+  }
+
+  // PIC can only view files assigned to them (pic = their name)
+  if (isPIC(session)) {
+    return false // Will be filtered by pic field in queries
   }
 
   // Regular users can only view their department's files
@@ -322,20 +347,18 @@ export function isFrontDesk(session: Session | null): boolean {
 
 /**
  * Check if user can create files
- * All authenticated users (SuperAdmin, Admin, Manager, User, Front Desk) can create files
- * Front Desk staff specifically use the intake form
+ * All authenticated users (SuperAdmin, Admin, Manager, PIC, User) can create files
  */
 export function canCreateFile(session: Session | null): boolean {
   if (!session) return false
 
-  // All roles can create files (SuperAdmin, Admin, Manager, User)
-  // Front Desk users are "User" role with "Front Desk" department
-  return isSuperAdmin(session) || isAdmin(session) || isManager(session) || isUser(session)
+  // All roles can create files (SuperAdmin, Admin, Manager, PIC, User)
+  return isSuperAdmin(session) || isAdmin(session) || isManager(session) || isPIC(session) || isUser(session)
 }
 
 /**
  * Check if user can edit files
- * All authenticated users can edit files (SuperAdmin, Admin, Manager, PIC, User/Front Desk)
+ * All authenticated users can edit files (SuperAdmin, Admin, Manager, PIC, User)
  */
 export function canEditFile(session: Session | null): boolean {
   if (!session) return false
@@ -352,11 +375,14 @@ export function getDashboardWidgets(session: Session | null): string[] {
 
   const widgets: string[] = ["total-files", "recent-files"]
 
+  // Role-specific widgets
+  if (isSuperAdmin(session)) {
+    widgets.push("total-users", "total-companies", "system-health")
+    return widgets
+  }
+
   // Department-specific widgets
   switch (session.user.department) {
-    case "Admin":
-      widgets.push("total-users", "total-companies", "system-health")
-      break
     case "Marketing":
       widgets.push("lead-conversion", "file-sources", "introducer-performance")
       break
@@ -367,14 +393,17 @@ export function getDashboardWidgets(session: Session | null): string[] {
         "payment-collection-rate"
       )
       break
-    case "POT/POC":
-      widgets.push("pot-files-progress", "title-perfection-stages")
+    case "Conveyancing":
+      widgets.push(
+        "conveyancing-files-progress",
+        "pot-poc-stages",
+        "tat-compliance", // CO TAT monitoring
+        "overdue-stages",
+        "bottleneck-analysis"
+      )
       break
     case "Litigation":
       widgets.push("active-court-cases", "upcoming-court-dates")
-      break
-    case "CO TAT":
-      widgets.push("tat-compliance", "overdue-stages", "bottleneck-analysis")
       break
     case "HR":
       widgets.push("staff-performance", "workload-distribution")
@@ -421,11 +450,15 @@ export function getNavigationItems(session: Session | null): NavigationItem[] {
     )
   }
 
-  // POT/POC Module
-  if (dept === "POT/POC" || isAdmin(session)) {
+  // Conveyancing Module (includes POT/POC + CO TAT)
+  if (dept === "Conveyancing" || isAdmin(session)) {
     items.push(
-      { label: "POT Files", href: "/dashboard/pot-files", icon: "Home", module: "pot" },
-      { label: "POC Files", href: "/dashboard/poc-files", icon: "Home", module: "pot" }
+      { label: "SPA Files", href: "/dashboard/spa-files", icon: "FileText", module: "convey" },
+      { label: "LOAN Files", href: "/dashboard/loan-files", icon: "DollarSign", module: "convey" },
+      { label: "POT Files", href: "/dashboard/pot-files", icon: "Home", module: "convey" },
+      { label: "POC Files", href: "/dashboard/poc-files", icon: "Home", module: "convey" },
+      { label: "TAT Monitoring", href: "/dashboard/tat-monitoring", icon: "TrendingUp", module: "convey" },
+      { label: "Stage Timeline", href: "/dashboard/stage-timeline", icon: "GitBranch", module: "convey" }
     )
   }
 
@@ -451,14 +484,6 @@ export function getNavigationItems(session: Session | null): NavigationItem[] {
     items.push(
       { label: "Staff", href: "/dashboard/staff", icon: "Users", module: "hr" },
       { label: "Attendance", href: "/dashboard/attendance", icon: "Clock", module: "hr" }
-    )
-  }
-
-  // CO TAT Module
-  if (dept === "CO TAT" || isAdmin(session)) {
-    items.push(
-      { label: "TAT Monitoring", href: "/dashboard/tat-monitoring", icon: "TrendingUp", module: "cotat" },
-      { label: "Stage Timeline", href: "/dashboard/stage-timeline", icon: "GitBranch", module: "cotat" }
     )
   }
 

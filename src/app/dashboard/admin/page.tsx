@@ -42,35 +42,14 @@ export default function AdminDashboardPage() {
 
   const fetchDashboardStats = async () => {
     try {
-      // TODO: Create API endpoint for dashboard stats
-      // For now, using mock data
-      setStats({
-        totalUsers: 12,
-        activeUsers: 10,
-        totalFiles: 248,
-        totalClients: 156,
-        totalDepartments: 6,
-        recentActivity: [
-          {
-            id: 1,
-            type: 'user',
-            message: 'New user John Doe added to Marketing',
-            timestamp: '2 hours ago',
-          },
-          {
-            id: 2,
-            type: 'file',
-            message: '15 new files created today',
-            timestamp: '5 hours ago',
-          },
-          {
-            id: 3,
-            type: 'system',
-            message: 'System backup completed successfully',
-            timestamp: '1 day ago',
-          },
-        ],
-      });
+      const response = await fetch('/api/stats/admin')
+      const data = await response.json()
+
+      if (data.success) {
+        setStats(data.data)
+      } else {
+        console.error('Failed to fetch stats:', data.error)
+      }
     } catch (error) {
       console.error('Error fetching dashboard stats:', error);
     } finally {

@@ -278,11 +278,10 @@ export function FileForm({ fileId, initialData, mode }: FileFormProps) {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Marketing">Marketing</SelectItem>
-                  <SelectItem value="POT/POC">POT/POC</SelectItem>
+                  <SelectItem value="Conveyancing">Conveyancing</SelectItem>
                   <SelectItem value="Litigation">Litigation</SelectItem>
                   <SelectItem value="Accounts">Accounts</SelectItem>
                   <SelectItem value="HR">HR</SelectItem>
-                  <SelectItem value="CO TAT">CO TAT</SelectItem>
                 </SelectContent>
               </Select>
             </div>

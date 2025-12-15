@@ -8,7 +8,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, execute } from "@/lib/db"
+import { buildUpdateQuery } from "@/lib/query-builder"
 import { isSuperAdmin } from "@/lib/rbac"
 
 /**
@@ -33,42 +34,54 @@ export async function GET(
     const { id } = await params;
     const userId = parseInt(id)
 
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      include: {
-        company: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
-    })
+    // Fetch user with company info
+    const userData = await queryOne(`
+      SELECT
+        users.id,
+        users.email,
+        users.name,
+        users.role,
+        users.departmentId,
+        users.isActive,
+        users.companyId,
+        users.createdAt,
+        users.updatedAt,
+        companies.id AS company_id,
+        companies.name AS company_name,
+        departments.name AS department_name
+      FROM users
+      LEFT JOIN companies ON users.companyId = companies.id
+      LEFT JOIN departments ON users.departmentId = departments.id
+      WHERE users.id = ?
+    `, [userId])
 
-    if (!user) {
+    if (!userData) {
       return NextResponse.json(
         { success: false, error: "User not found" },
         { status: 404 }
       )
     }
 
-    // Remove password from response
-    const userData = {
-      id: user.id,
-      email: user.email,
-      name: user.name,
-      role: user.role,
-      department: user.department,
-      isActive: user.isActive,
-      companyId: user.companyId,
-      company: user.company,
-      createdAt: user.createdAt,
-      updatedAt: user.updatedAt,
+    // Remove password from response and structure nested objects
+    const user = {
+      id: userData.id,
+      email: userData.email,
+      name: userData.name,
+      role: userData.role,
+      department: userData.department_name,
+      isActive: Boolean(userData.isActive),
+      companyId: userData.companyId,
+      company: userData.company_id ? {
+        id: userData.company_id,
+        name: userData.company_name,
+      } : null,
+      createdAt: userData.createdAt,
+      updatedAt: userData.updatedAt,
     }
 
     return NextResponse.json({
       success: true,
-      data: userData,
+      data: user,
     })
   } catch (error) {
     console.error("Error fetching user:", error)
@@ -102,73 +115,124 @@ export async function PUT(
     const userId = parseInt(id)
     const body = await req.json()
 
+    // Check if user exists
+    const existingUser = await queryOne(
+      'SELECT * FROM users WHERE id = ?',
+      [userId]
+    )
+
+    if (!existingUser) {
+      return NextResponse.json(
+        { success: false, error: "User not found" },
+        { status: 404 }
+      )
+    }
+
     // Validate allowed fields
-    const allowedFields = ["role", "department", "isActive", "companyId"]
     const updateData: any = {}
 
-    for (const field of allowedFields) {
-      if (body[field] !== undefined) {
-        updateData[field] = body[field]
+    if (body.role !== undefined) {
+      const validRoles = ["SuperAdmin", "Admin", "Manager", "User"]
+      if (!validRoles.includes(body.role)) {
+        return NextResponse.json(
+          { success: false, error: "Invalid role" },
+          { status: 400 }
+        )
+      }
+      updateData.role = body.role
+    }
+
+    if (body.department !== undefined) {
+      // Lookup department ID by name
+      const validDepartments = [
+        "Marketing",
+        "Conveyancing",
+        "Litigation",
+        "Accounts",
+        "HR",
+      ]
+
+      if (body.department && !validDepartments.includes(body.department)) {
+        return NextResponse.json(
+          { success: false, error: "Invalid department" },
+          { status: 400 }
+        )
+      }
+
+      if (body.department) {
+        const departmentRecord = await queryOne(
+          'SELECT id FROM departments WHERE name = ? AND companyId = ?',
+          [body.department, body.companyId || existingUser.companyId]
+        )
+
+        if (!departmentRecord) {
+          return NextResponse.json(
+            { success: false, error: "Department not found for this company" },
+            { status: 400 }
+          )
+        }
+
+        updateData.departmentId = departmentRecord.id
+      } else {
+        updateData.departmentId = null
       }
     }
 
-    // Validate role
-    const validRoles = ["SuperAdmin", "Admin", "Manager", "User"]
-    if (updateData.role && !validRoles.includes(updateData.role)) {
-      return NextResponse.json(
-        { success: false, error: "Invalid role" },
-        { status: 400 }
-      )
+    if (body.isActive !== undefined) {
+      updateData.isActive = body.isActive
     }
 
-    // Validate department
-    const validDepartments = [
-      "Marketing",
-      "POT/POC",
-      "Convey",
-      "Litigation",
-      "CO TAT",
-      "Accounts",
-      "HR",
-    ]
-    if (updateData.department && !validDepartments.includes(updateData.department)) {
-      return NextResponse.json(
-        { success: false, error: "Invalid department" },
-        { status: 400 }
-      )
+    if (body.companyId !== undefined) {
+      updateData.companyId = body.companyId
     }
 
     // Update user
-    const updatedUser = await prisma.user.update({
-      where: { id: userId },
-      data: updateData,
-      include: {
-        company: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
-    })
+    if (Object.keys(updateData).length > 0) {
+      const { sql, params: queryParams } = buildUpdateQuery('users', updateData, { id: userId })
+      await execute(sql, queryParams)
+    }
+
+    // Fetch updated user with company info
+    const updatedUserData = await queryOne(`
+      SELECT
+        users.id,
+        users.email,
+        users.name,
+        users.role,
+        users.departmentId,
+        users.isActive,
+        users.companyId,
+        users.createdAt,
+        users.updatedAt,
+        companies.id AS company_id,
+        companies.name AS company_name,
+        departments.name AS department_name
+      FROM users
+      LEFT JOIN companies ON users.companyId = companies.id
+      LEFT JOIN departments ON users.departmentId = departments.id
+      WHERE users.id = ?
+    `, [userId])
 
     // Remove password from response
-    const userData = {
-      id: updatedUser.id,
-      email: updatedUser.email,
-      name: updatedUser.name,
-      role: updatedUser.role,
-      department: updatedUser.department,
-      isActive: updatedUser.isActive,
-      companyId: updatedUser.companyId,
-      company: updatedUser.company,
-      createdAt: updatedUser.createdAt,
-      updatedAt: updatedUser.updatedAt,
+    const user = {
+      id: updatedUserData.id,
+      email: updatedUserData.email,
+      name: updatedUserData.name,
+      role: updatedUserData.role,
+      department: updatedUserData.department_name,
+      isActive: Boolean(updatedUserData.isActive),
+      companyId: updatedUserData.companyId,
+      company: updatedUserData.company_id ? {
+        id: updatedUserData.company_id,
+        name: updatedUserData.company_name,
+      } : null,
+      createdAt: updatedUserData.createdAt,
+      updatedAt: updatedUserData.updatedAt,
     }
 
     return NextResponse.json({
       success: true,
-      data: userData,
+      data: user,
       message: "User updated successfully",
     })
   } catch (error) {

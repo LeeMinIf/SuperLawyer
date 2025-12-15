@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { prisma } from "@/lib/prisma"
+import { query, queryOne } from "@/lib/db"
 import {
   FolderOpen,
   Users,
@@ -14,7 +14,6 @@ import {
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { redirect } from "next/navigation"
-import { isFrontDesk } from "@/lib/rbac"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -29,119 +28,141 @@ export default async function DashboardPage() {
     return <div>Error: No company associated with user</div>
   }
 
-  // Redirect Front Desk users to their dashboard
-  if (isFrontDesk(session)) {
-    redirect("/dashboard/front-desk")
-  }
-
   const companyId = Number(session.user.companyId)
-
   const userRole = session.user.role
   const userDepartment = session.user.department
+  const userName = session.user.name
 
-  // Build WHERE clause based on role
-  const getFileWhereClause = () => {
-    const baseWhere: any = {
-      client: {
-        companyId: companyId
-      }
-    }
+  // Build WHERE clause for SQL based on role
+  const buildFileWhereSQL = () => {
+    const conditions = ['clients.companyId = ?']
+    const params = [companyId]
 
     // Manager: Filter by department
     if (userRole === 'Manager' && userDepartment) {
-      baseWhere.department = userDepartment
+      conditions.push('files.department = ?')
+      params.push(userDepartment)
     }
 
-    // Agent: Filter by files assigned to them (PIC)
-    if (userRole === 'Agent' && session.user.name) {
-      baseWhere.pic = session.user.name
+    // PIC: Filter by files assigned to them
+    if (userRole === 'PIC' && userName) {
+      conditions.push('files.pic = ?')
+      params.push(userName)
     }
 
-    // User (Front Desk): Should be redirected to intake form
-    // No need to query files for User role
-
-    return baseWhere
+    return {
+      where: conditions.join(' AND '),
+      params
+    }
   }
 
-  const fileWhereClause = getFileWhereClause()
+  const { where: fileWhereClause, params: fileParams } = buildFileWhereSQL()
 
-  // Fetch real data from database
+  // Fetch dashboard statistics from database
   const [
-    totalFiles,
-    totalClients,
-    activeFiles,
-    completedFiles,
-    totalRevenue,
-    outstandingPayments,
+    totalFilesResult,
+    totalClientsResult,
+    activeFilesResult,
+    completedFilesResult,
+    revenueResult,
+    outstandingResult,
     recentFiles,
     filesByType
   ] = await Promise.all([
     // Total files count
-    prisma.file.count({
-      where: fileWhereClause
-    }),
+    queryOne<{ count: number }>(`
+      SELECT COUNT(*) as count
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE ${fileWhereClause}
+    `, fileParams),
 
     // Total clients count
-    prisma.client.count({
-      where: { companyId: companyId }
-    }),
+    queryOne<{ count: number }>(`
+      SELECT COUNT(*) as count
+      FROM clients
+      WHERE clients.companyId = ?
+    `, [companyId]),
 
-    // Active files (not completed or cancelled)
-    prisma.file.count({
-      where: {
-        ...fileWhereClause,
-        fileStatus: { notIn: ['Completed', 'Cancelled'] }
-      }
-    }),
+    // Active files count
+    queryOne<{ count: number }>(`
+      SELECT COUNT(*) as count
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE ${fileWhereClause}
+        AND files.fileStatus IN ('Active', 'In Progress', 'Pending')
+    `, fileParams),
 
-    // Completed files
-    prisma.file.count({
-      where: {
-        ...fileWhereClause,
-        fileStatus: 'Completed'
-      }
-    }),
+    // Completed files count
+    queryOne<{ count: number }>(`
+      SELECT COUNT(*) as count
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE ${fileWhereClause}
+        AND files.fileStatus = 'Completed'
+    `, fileParams),
 
-    // Total revenue (sum of paid amounts)
-    prisma.financial.aggregate({
-      _sum: { paidToDate: true },
-      where: {
-        file: fileWhereClause
-      }
-    }),
+    // Total revenue (sum of paidToDate)
+    queryOne<{ total: number | null }>(`
+      SELECT SUM(financials.paidToDate) as total
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN financials ON files.financialId = financials.id
+      WHERE ${fileWhereClause}
+    `, fileParams),
 
-    // Outstanding payments (sum of balance unpaid)
-    prisma.financial.aggregate({
-      _sum: { balanceUnpaid: true },
-      where: {
-        file: fileWhereClause
-      }
-    }),
+    // Outstanding payments (sum of balanceUnpaid)
+    queryOne<{ total: number | null }>(`
+      SELECT SUM(financials.balanceUnpaid) as total
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN financials ON files.financialId = financials.id
+      WHERE ${fileWhereClause}
+    `, fileParams),
 
-    // Recent files (last 5)
-    prisma.file.findMany({
-      where: fileWhereClause,
-      include: { client: true },
-      orderBy: { createdAt: 'desc' },
-      take: 5
-    }),
+    // Recent files (latest 5)
+    query<any>(`
+      SELECT
+        files.id,
+        files.refNumber,
+        files.fileType,
+        files.fileStatus,
+        files.createdAt,
+        clients.id as clientId,
+        clients.name as clientName
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE ${fileWhereClause}
+      ORDER BY files.createdAt DESC
+      LIMIT 5
+    `, fileParams),
 
     // Files grouped by type
-    prisma.file.groupBy({
-      by: ['fileType'],
-      where: fileWhereClause,
-      _count: { id: true }
-    })
+    query<any>(`
+      SELECT
+        files.fileType,
+        COUNT(*) as count
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE ${fileWhereClause}
+      GROUP BY files.fileType
+      ORDER BY count DESC
+    `, fileParams)
   ])
 
-  const revenue = totalRevenue._sum.paidToDate || 0
-  const outstanding = outstandingPayments._sum.balanceUnpaid || 0
+  // Extract values with defaults
+  const totalFiles = totalFilesResult?.count || 0
+  const totalClients = totalClientsResult?.count || 0
+  const activeFiles = activeFilesResult?.count || 0
+  const completedFiles = completedFilesResult?.count || 0
+  const revenue = revenueResult?.total || 0
+  const outstanding = outstandingResult?.total || 0
 
   // Get dashboard title based on role
   const getDashboardTitle = () => {
     if (userRole === 'Admin') return 'Admin Dashboard - Company Overview'
     if (userRole === 'Manager') return `Manager Dashboard - ${userDepartment}`
-    if (userRole === 'Agent') return 'My Dashboard - Assigned Files'
+    if (userRole === 'PIC') return 'My Dashboard - Assigned Files'
     if (userRole === 'User') return 'My Dashboard'
     return 'Dashboard'
   }
@@ -149,7 +170,7 @@ export default async function DashboardPage() {
   const getDashboardSubtitle = () => {
     if (userRole === 'Admin') return 'Manage all departments and view company-wide metrics'
     if (userRole === 'Manager') return `Department-specific metrics and file management`
-    if (userRole === 'Agent') return 'View and manage your assigned files and tasks'
+    if (userRole === 'PIC') return 'View and manage your assigned files and tasks'
     if (userRole === 'User') return 'View your assigned files and tasks'
     return `Welcome back, ${session?.user?.name}`
   }
@@ -275,9 +296,9 @@ export default async function DashboardPage() {
                     </div>
                     <div className="flex items-center space-x-3">
                       <div className="text-sm text-muted-foreground">
-                        {((type._count.id / totalFiles) * 100).toFixed(1)}%
+                        {((type.count / totalFiles) * 100).toFixed(1)}%
                       </div>
-                      <div className="text-sm font-bold text-foreground">{type._count.id}</div>
+                      <div className="text-sm font-bold text-foreground">{type.count}</div>
                     </div>
                   </div>
                 ))}
@@ -307,7 +328,7 @@ export default async function DashboardPage() {
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
                         <p className="text-sm font-medium text-foreground truncate">{file.refNumber}</p>
-                        <p className="text-xs text-muted-foreground truncate">{file.client.name}</p>
+                        <p className="text-xs text-muted-foreground truncate">{file.clientName}</p>
                       </div>
                       <div className="flex items-center space-x-2">
                         <span className="text-xs bg-muted px-2 py-1 rounded text-foreground">

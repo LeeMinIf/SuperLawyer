@@ -1,6 +1,6 @@
 import { auth } from "@/lib/auth"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { prisma } from "@/lib/prisma"
+// TODO: Convert Prisma queries to native SQL
 import { FolderOpen, Calendar, User, Building2, FileText, DollarSign } from "lucide-react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -9,12 +9,12 @@ import { Badge } from "@/components/ui/badge"
 export default async function MyFilesPage() {
   const session = await auth()
 
-  // Only Agents can access this page
+  // Only PICs can access this page
   if (!session?.user) {
     redirect('/login')
   }
 
-  if (session.user.role !== 'Agent') {
+  if (session.user.role !== 'PIC') {
     redirect('/dashboard')
   }
 
@@ -26,32 +26,9 @@ export default async function MyFilesPage() {
   const companyId = Number(session.user.companyId)
   const userName = session.user.name || ''
 
-  // Fetch files assigned to this agent (where PIC matches their name)
-  const assignedFiles = await prisma.file.findMany({
-    where: {
-      pic: userName,
-      client: {
-        companyId: companyId
-      }
-    },
-    include: {
-      client: true,
-      property: true,
-      financial: true,
-      fileStages: {
-        include: {
-          stage: true
-        },
-        orderBy: {
-          createdAt: 'desc'
-        },
-        take: 1 // Get latest stage only
-      }
-    },
-    orderBy: {
-      createdAt: 'desc'
-    }
-  })
+  // TODO: Fetch files from /api/files with PIC filter
+  // For now, return empty state until API integration is complete
+  const assignedFiles: any[] = []
 
   // Calculate statistics
   const totalFiles = assignedFiles.length
@@ -143,7 +120,7 @@ export default async function MyFilesPage() {
           <CardContent>
             {Object.keys(filesByStatus).length > 0 ? (
               <div className="space-y-3">
-                {Object.entries(filesByStatus).map(([status, count]) => (
+                {(Object.entries(filesByStatus) as [string, number][]).map(([status, count]) => (
                   <div key={status} className="flex items-center justify-between">
                     <span className="text-sm font-medium text-foreground">{status}</span>
                     <div className="flex items-center space-x-3">
@@ -170,7 +147,7 @@ export default async function MyFilesPage() {
           <CardContent>
             {Object.keys(filesByType).length > 0 ? (
               <div className="space-y-3">
-                {Object.entries(filesByType).map(([type, count]) => (
+                {(Object.entries(filesByType) as [string, number][]).map(([type, count]) => (
                   <div key={type} className="flex items-center justify-between">
                     <span className="text-sm font-medium text-foreground">{type}</span>
                     <div className="flex items-center space-x-3">

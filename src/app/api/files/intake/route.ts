@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, insert, beginTransaction } from "@/lib/db"
 import { canCreateFile } from "@/lib/rbac"
 
 export async function POST(req: NextRequest) {
@@ -58,14 +58,15 @@ export async function POST(req: NextRequest) {
     } = body
 
     // Get current user's company ID and department
-    const user = await prisma.user.findUnique({
-      where: { email: session.user.email! },
-      select: {
-        companyId: true,
-        department: { select: { name: true } },
-        role: true
-      },
-    })
+    const user = await queryOne(`
+      SELECT
+        users.companyId,
+        users.role,
+        departments.name as departmentName
+      FROM users
+      LEFT JOIN departments ON users.departmentId = departments.id
+      WHERE users.email = ?
+    `, [session.user.email!])
 
     if (!user) {
       return NextResponse.json({ error: "User not found" }, { status: 404 })
@@ -91,128 +92,116 @@ export async function POST(req: NextRequest) {
     const month = String(new Date().getMonth() + 1).padStart(2, "0")
 
     // Count existing files this month
-    const fileCount = await prisma.file.count({
-      where: {
-        refNumber: {
-          contains: `/${fileType}/`,
-        },
-        year: year,
-      },
-    })
+    const fileCountResult = await queryOne(
+      'SELECT COUNT(*) as count FROM files WHERE refNumber LIKE ? AND year = ?',
+      [`%/${fileType}/%`, year]
+    )
+    const fileCount = fileCountResult?.count || 0
 
     const nextNumber = String(fileCount + 1).padStart(2, "0")
     const refNumber = `AHS/${fileType}/${nextNumber}/${month}-${String(year).slice(2)}/AUTO`
 
     // Create transaction to handle all related records
-    const result = await prisma.$transaction(async (tx) => {
+    const tx = await beginTransaction()
+    let fileId: number
+
+    try {
       // 1. Create or find client (purchaser for SPA, client for others)
       let client = null
       if (clientNric) {
-        client = await tx.client.findFirst({
-          where: {
-            nric: clientNric,
-            companyId: user.companyId,
-          },
-        })
+        client = await tx.queryOne(
+          'SELECT * FROM clients WHERE nric = ? AND companyId = ?',
+          [clientNric, user.companyId]
+        )
       }
 
       if (!client) {
-        client = await tx.client.create({
-          data: {
-            name: clientName,
-            nric: clientNric || null,
-            phone: clientPhone || null,
-            address: clientAddress || null,
-            companyId: user.companyId,
-          },
-        })
+        const clientId = await tx.insert(
+          'INSERT INTO clients (name, nric, phone, address, companyId) VALUES (?, ?, ?, ?, ?)',
+          [clientName, clientNric || null, clientPhone || null, clientAddress || null, user.companyId]
+        )
+        client = { id: clientId }
       }
 
       // 2. Create vendor client if SPA and vendor info provided
       let vendorClient = null
       if (fileType === "SPA" && vendorName) {
         if (vendorNric) {
-          vendorClient = await tx.client.findFirst({
-            where: {
-              nric: vendorNric,
-              companyId: user.companyId,
-            },
-          })
+          vendorClient = await tx.queryOne(
+            'SELECT * FROM clients WHERE nric = ? AND companyId = ?',
+            [vendorNric, user.companyId]
+          )
         }
 
         if (!vendorClient) {
-          vendorClient = await tx.client.create({
-            data: {
-              name: vendorName,
-              nric: vendorNric || null,
-              phone: vendorPhone || null,
-              companyId: user.companyId,
-            },
-          })
+          const vendorClientId = await tx.insert(
+            'INSERT INTO clients (name, nric, phone, companyId) VALUES (?, ?, ?, ?)',
+            [vendorName, vendorNric || null, vendorPhone || null, user.companyId]
+          )
+          vendorClient = { id: vendorClientId }
         }
       }
 
       // 3. Create property record if property info provided
       let property = null
       if (propertyAddress || propertyType) {
-        property = await tx.property.create({
-          data: {
-            propertyAddress: propertyAddress || null,
-            propertyType: propertyType || null,
-            purchasePrice: purchasePrice ? parseFloat(purchasePrice) : null,
-            loanAmount: loanAmount ? parseFloat(loanAmount) : null,
-          },
-        })
+        const propertyId = await tx.insert(
+          'INSERT INTO properties (propertyAddress, propertyType, purchasePrice, loanAmount) VALUES (?, ?, ?, ?)',
+          [propertyAddress || null, propertyType || null, purchasePrice ? parseFloat(purchasePrice) : null, loanAmount ? parseFloat(loanAmount) : null]
+        )
+        property = { id: propertyId }
       }
 
       // 4. Create financial record
-      const financial = await tx.financial.create({
-        data: {
-          remarks: remarks || null,
-        },
-      })
+      const financialId = await tx.insert(
+        'INSERT INTO financials (remarks) VALUES (?)',
+        [remarks || null]
+      )
+      const financial = { id: financialId }
 
       // 5. Create file record
-      const file = await tx.file.create({
-        data: {
-          refNumber,
-          fileType,
-          dof: new Date(),
-          handoverDate: new Date(),
-          fileStatus: "NEW",
-          fileFrom: fileFrom || null,
-          internalIntroducer: internalIntroducer || null,
-          typeOfCase: typeOfCase || null,
-          pairingFile: pairingFile || null,
-          year: year,
-          department: user.department?.name || null,
-          sourceSheet: "FRONT_DESK_FORM",
+      fileId = await tx.insert(`
+        INSERT INTO files (
+          refNumber, fileType, dof, handoverDate, fileStatus, fileFrom,
+          internalIntroducer, typeOfCase, pairingFile, year, department,
+          sourceSheet, actingFor, bank, bankBranch, agentBanker, agencyBank,
+          clientId, propertyId, financialId
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        refNumber,
+        fileType,
+        new Date(),
+        new Date(),
+        "NEW",
+        fileFrom || null,
+        internalIntroducer || null,
+        typeOfCase || null,
+        pairingFile || null,
+        year,
+        user.departmentName || null,
+        "FRONT_DESK_FORM",
+        actingFor || null,
+        fileType === "LOAN" ? agencyBank : null,
+        fileType === "LOAN" ? bankBranch : null,
+        agentBanker || null,
+        agencyBank || null,
+        client.id,
+        property?.id || null,
+        financial.id
+      ])
 
-          // SPA specific
-          actingFor: actingFor || null,
-
-          // LOAN specific
-          bank: fileType === "LOAN" ? agencyBank : null,
-          bankBranch: fileType === "LOAN" ? bankBranch : null,
-          agentBanker: agentBanker || null,
-          agencyBank: agencyBank || null,
-
-          // Relations
-          clientId: client.id,
-          propertyId: property?.id || null,
-          financialId: financial.id,
-        },
-      })
-
-      return { file, client, property, financial }
-    })
+      await tx.commit()
+    } catch (error) {
+      await tx.rollback()
+      throw error
+    }
 
     return NextResponse.json({
       success: true,
       message: "File created successfully",
       data: {
         refNumber,
-        fileId: result.file.id,
+        fileId,
       },
     })
   } catch (error) {

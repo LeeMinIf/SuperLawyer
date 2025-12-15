@@ -3,7 +3,10 @@
     "allow": [
       "Bash(npm run db:seed:*)",
       "Bash(npx shadcn@latest add radio-group:*)",
-      "Bash(npx shadcn@latest add:*)"
+      "Bash(npx shadcn@latest add:*)",
+      "Bash(npm run build:*)",
+      "Bash(done)",
+      "Bash(mysql:*)"
     ],
     "deny": [],
     "ask": []

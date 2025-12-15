@@ -43,10 +43,10 @@ export async function POST(req: NextRequest) {
     const files = await exportFilesToCSV(options, companyId, userId)
 
     // Format data for CSV
-    const csvData = files.map(file => {
+    const csvData = files.map((file: any) => {
       const row: any = {}
 
-      options.fields.forEach(field => {
+      options.fields.forEach((field: string) => {
         switch (field) {
           case "refNumber":
             row[field] = file.refNumber

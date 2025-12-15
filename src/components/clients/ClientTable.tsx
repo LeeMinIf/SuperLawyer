@@ -31,9 +31,10 @@ interface ClientData {
 interface ClientTableProps {
   clients: ClientData[]
   onDelete?: (id: number) => void
+  userRole?: string
 }
 
-export function ClientTable({ clients, onDelete }: ClientTableProps) {
+export function ClientTable({ clients, onDelete, userRole }: ClientTableProps) {
   if (clients.length === 0) {
     return (
       <div className="text-center py-12">
@@ -51,7 +52,6 @@ export function ClientTable({ clients, onDelete }: ClientTableProps) {
             <th className="text-left p-4 font-semibold">NRIC</th>
             <th className="text-left p-4 font-semibold">Phone</th>
             <th className="text-left p-4 font-semibold">Email</th>
-            <th className="text-left p-4 font-semibold">Files</th>
             <th className="text-right p-4 font-semibold">Actions</th>
           </tr>
         </thead>
@@ -75,15 +75,6 @@ export function ClientTable({ clients, onDelete }: ClientTableProps) {
               <td className="p-4 text-sm text-muted-foreground">
                 {client.email || "N/A"}
               </td>
-              <td className="p-4 text-sm">
-                {client._count?.files !== undefined ? (
-                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-100 text-blue-800">
-                    {client._count.files} {client._count.files === 1 ? "file" : "files"}
-                  </span>
-                ) : (
-                  "N/A"
-                )}
-              </td>
               <td className="p-4 text-right">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
@@ -101,23 +92,27 @@ export function ClientTable({ clients, onDelete }: ClientTableProps) {
                         View Details
                       </Link>
                     </DropdownMenuItem>
-                    <DropdownMenuItem asChild>
-                      <Link
-                        href={`/dashboard/clients/${client.id}/edit`}
-                        className="flex items-center cursor-pointer"
-                      >
-                        <Edit className="mr-2 h-4 w-4" />
-                        Edit
-                      </Link>
-                    </DropdownMenuItem>
-                    {onDelete && (
-                      <DropdownMenuItem
-                        onClick={() => onDelete(client.id)}
-                        className="text-red-600 cursor-pointer"
-                      >
-                        <Trash2 className="mr-2 h-4 w-4" />
-                        Delete
-                      </DropdownMenuItem>
+                    {userRole !== 'User' && (
+                      <>
+                        <DropdownMenuItem asChild>
+                          <Link
+                            href={`/dashboard/clients/${client.id}/edit`}
+                            className="flex items-center cursor-pointer"
+                          >
+                            <Edit className="mr-2 h-4 w-4" />
+                            Edit
+                          </Link>
+                        </DropdownMenuItem>
+                        {onDelete && (
+                          <DropdownMenuItem
+                            onClick={() => onDelete(client.id)}
+                            className="text-red-600 cursor-pointer"
+                          >
+                            <Trash2 className="mr-2 h-4 w-4" />
+                            Delete
+                          </DropdownMenuItem>
+                        )}
+                      </>
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>
