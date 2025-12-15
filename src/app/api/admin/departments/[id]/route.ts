@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { query, queryOne, execute } from '@/lib/db';
 
 // GET - Fetch single department
 export async function GET(
@@ -18,34 +18,37 @@ export async function GET(
     }
 
     const { id } = await params;
-    const department = await prisma.department.findFirst({
-      where: {
-        id: parseInt(id),
-        companyId: parseInt(session.user.companyId),
-      },
-      include: {
-        _count: {
-          select: {
-            users: true,
-          },
-        },
-        users: {
-          select: {
-            id: true,
-            name: true,
-            email: true,
-            role: true,
-          },
-        },
-      },
-    });
 
-    if (!department) {
+    // Get department with user count and user list
+    const departmentData = await queryOne(`
+      SELECT
+        d.*,
+        COUNT(u.id) AS userCount
+      FROM departments d
+      LEFT JOIN users u ON d.id = u.departmentId AND u.isActive = TRUE
+      WHERE d.id = ? AND d.companyId = ?
+      GROUP BY d.id
+    `, [parseInt(id), parseInt(session.user.companyId)]);
+
+    if (!departmentData) {
       return NextResponse.json(
         { success: false, error: 'Department not found' },
         { status: 404 }
       );
     }
+
+    // Get users for this department
+    const users = await query(`
+      SELECT id, name, email, role
+      FROM users
+      WHERE departmentId = ? AND isActive = TRUE
+    `, [parseInt(id)]);
+
+    const department = {
+      ...departmentData,
+      _count: { users: departmentData.userCount },
+      users: users
+    };
 
     return NextResponse.json({
       success: true,
@@ -85,28 +88,67 @@ export async function PATCH(
     const body = await req.json();
     const { name, description, headOfDepartment, color } = body;
 
-    const updateData: any = {};
-
-    if (name) updateData.name = name;
-    if (description !== undefined) updateData.description = description || null;
-    if (headOfDepartment !== undefined)
-      updateData.headOfDepartment = headOfDepartment || null;
-    if (color) updateData.color = color;
-
     const { id } = await params;
-    const department = await prisma.department.update({
-      where: {
-        id: parseInt(id),
-      },
-      data: updateData,
-      include: {
-        _count: {
-          select: {
-            users: true,
-          },
-        },
-      },
-    });
+
+    // Verify department exists and belongs to company
+    const existing = await queryOne(`
+      SELECT id FROM departments
+      WHERE id = ? AND companyId = ?
+    `, [parseInt(id), parseInt(session.user.companyId)]);
+
+    if (!existing) {
+      return NextResponse.json(
+        { success: false, error: 'Department not found' },
+        { status: 404 }
+      );
+    }
+
+    // Build update query dynamically
+    const updates: string[] = [];
+    const queryParams: any[] = [];
+
+    if (name) {
+      updates.push('name = ?');
+      queryParams.push(name);
+    }
+    if (description !== undefined) {
+      updates.push('description = ?');
+      queryParams.push(description || null);
+    }
+    if (headOfDepartment !== undefined) {
+      updates.push('headOfDepartment = ?');
+      queryParams.push(headOfDepartment || null);
+    }
+    if (color) {
+      updates.push('color = ?');
+      queryParams.push(color);
+    }
+
+    if (updates.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'No fields to update' },
+        { status: 400 }
+      );
+    }
+
+    queryParams.push(parseInt(id));
+
+    await execute(`
+      UPDATE departments
+      SET ${updates.join(', ')}
+      WHERE id = ?
+    `, queryParams);
+
+    // Fetch updated department with user count
+    const department = await queryOne(`
+      SELECT
+        d.*,
+        COUNT(u.id) AS userCount
+      FROM departments d
+      LEFT JOIN users u ON d.id = u.departmentId AND u.isActive = TRUE
+      WHERE d.id = ?
+      GROUP BY d.id
+    `, [parseInt(id)]);
 
     return NextResponse.json({
       success: true,
@@ -145,20 +187,17 @@ export async function DELETE(
     }
 
     const { id } = await params;
-    // Check if department has users
-    const department = await prisma.department.findFirst({
-      where: {
-        id: parseInt(id),
-        companyId: parseInt(session.user.companyId),
-      },
-      include: {
-        _count: {
-          select: {
-            users: true,
-          },
-        },
-      },
-    });
+
+    // Check if department exists and belongs to company
+    const department = await queryOne(`
+      SELECT
+        d.*,
+        COUNT(u.id) AS userCount
+      FROM departments d
+      LEFT JOIN users u ON d.id = u.departmentId AND u.isActive = TRUE
+      WHERE d.id = ? AND d.companyId = ?
+      GROUP BY d.id
+    `, [parseInt(id), parseInt(session.user.companyId)]);
 
     if (!department) {
       return NextResponse.json(
@@ -167,7 +206,7 @@ export async function DELETE(
       );
     }
 
-    if (department._count.users > 0) {
+    if (department.userCount > 0) {
       return NextResponse.json(
         {
           success: false,
@@ -177,11 +216,11 @@ export async function DELETE(
       );
     }
 
-    await prisma.department.delete({
-      where: {
-        id: parseInt(id),
-      },
-    });
+    // Delete department
+    await execute(`
+      DELETE FROM departments
+      WHERE id = ?
+    `, [parseInt(id)]);
 
     return NextResponse.json({
       success: true,

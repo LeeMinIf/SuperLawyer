@@ -28,12 +28,13 @@ Claude should use this file as its **primary knowledge base** when helping with 
 - Phase 6-8: ⏳ Pending (Excel Import, Testing, Deployment)
 
 **Already Implemented**:
-- ✅ Database schema with Prisma (9 tables)
+- ✅ Database schema with MySQL (16 tables)
+- ✅ Native MySQL connection with mysql2 driver
 - ✅ NextAuth.js authentication
 - ✅ Basic UI components (shadcn/ui)
 - ✅ Dashboard layout with Sidebar/Navbar
 - ✅ Login page
-- ✅ Prisma Client connected to database
+- ✅ SQL query builder utilities
 
 **Next Priorities**:
 1. Build core API routes (Files, Clients, Properties, Financials)
@@ -84,16 +85,26 @@ All departments share overlapping data such as:
 - stages
 - financials
 
-Hence, a **unified database schema with 9 core tables** is used:
-1. **Company** - Multi-tenant company data
-2. **Subscription** - Feature flags and module licensing
-3. **User** - Staff/users with RBAC
-4. **Client** - Law firm clients
-5. **Property** - Property details
-6. **Financial** - Financial records (quotations, payments)
-7. **File** - Central file/case tracking
-8. **StageMaster** - Stage definitions
-9. **FileStage** - File progress tracking
+Hence, a **unified database schema with 16 tables** is used:
+
+**Core Business Tables:**
+1. **companies** - Multi-tenant company data
+2. **subscriptions** - Feature flags and module licensing
+3. **departments** - Department management
+4. **users** - Staff/users with RBAC
+5. **clients** - Law firm clients
+6. **properties** - Property details
+7. **financials** - Financial records (quotations, payments)
+8. **files** - Central file/case tracking
+9. **stage_masters** - Stage definitions
+10. **file_stages** - File progress tracking
+
+**Additional Tables:**
+11. **file_metadata** - Custom file metadata
+12. **file_type** - Document tracking
+13. **import_logs** - Import history
+14. **export_logs** - Export history
+15. **activity_logs** - Audit trail
 
 ### 👥 Department Roles & Responsibilities
 
@@ -167,164 +178,123 @@ Claude can use this file as persistent knowledge for:
 ---
 
 # ===================================================================
-# 3. DATABASE SCHEMA SUMMARY (PRISMA)
+# 3. DATABASE SCHEMA SUMMARY (NATIVE MYSQL)
 # ===================================================================
 
-Below is the **official and final schema** using Prisma ORM.
+Below is the **official and final schema** using native MySQL 8.0+.
+
+**Schema Location**: `database/schema.sql`
+**Seed Data**: `database/seed.sql`
+
+**Setup Commands:**
+```bash
+# Create database
+mysql -u root -p -e "CREATE DATABASE super_lawyer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# Run schema
+mysql -u root -p super_lawyer < database/schema.sql
+
+# Seed data
+mysql -u root -p super_lawyer < database/seed.sql
+```
 
 ## 3.1 Multi-Tenant Tables
 
-### TABLE: Company
-```prisma
-id              Int       @id @default(autoincrement())
-name            String
-subscriptionId  Int       @unique
-subscription    Subscription @relation
-users           User[]
-clients         Client[]
-createdAt       DateTime  @default(now())
+### TABLE: companies
+```sql
+CREATE TABLE companies (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  subscriptionId INT UNIQUE NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (subscriptionId) REFERENCES subscriptions(id) ON DELETE CASCADE
+);
 ```
 
-### TABLE: Subscription
-```prisma
-id                 Int      @id @default(autoincrement())
-moduleMarketing    Boolean  @default(false)
-modulePOT          Boolean  @default(false)
-moduleLitigation   Boolean  @default(false)
-moduleAccounts     Boolean  @default(false)
-moduleHR           Boolean  @default(false)
-moduleCOTAT        Boolean  @default(false)
-maxUsers           Int      @default(5)
-maxFiles           Int      @default(1000)
-isActive           Boolean  @default(true)
+### TABLE: subscriptions
+```sql
+CREATE TABLE subscriptions (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  moduleMarketing BOOLEAN DEFAULT FALSE,
+  modulePOT BOOLEAN DEFAULT FALSE,
+  moduleConvey BOOLEAN DEFAULT FALSE,
+  moduleLitigation BOOLEAN DEFAULT FALSE,
+  moduleAccounts BOOLEAN DEFAULT FALSE,
+  moduleHR BOOLEAN DEFAULT FALSE,
+  moduleCOTAT BOOLEAN DEFAULT FALSE,
+  maxUsers INT DEFAULT 5,
+  maxFiles INT DEFAULT 1000,
+  isActive BOOLEAN DEFAULT TRUE,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
 ```
 
-### TABLE: User
-```prisma
-id          Int      @id @default(autoincrement())
-email       String   @unique
-password    String   // bcrypt hashed
-name        String
-role        String   // Admin, Manager, User
-department  String   // Marketing, POT/POC, Litigation, etc
-companyId   Int
-company     Company  @relation
+### TABLE: departments
+```sql
+CREATE TABLE departments (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  description TEXT,
+  headOfDepartment VARCHAR(255),
+  color VARCHAR(50),
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_company_department (companyId, name),
+  INDEX idx_companyId (companyId)
+);
+```
+
+### TABLE: users
+```sql
+CREATE TABLE users (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password VARCHAR(255) NOT NULL COMMENT 'bcrypt hashed',
+  name VARCHAR(255) NOT NULL,
+  role VARCHAR(50) NOT NULL COMMENT 'SuperAdmin, Admin, Manager, User',
+  departmentId INT,
+  isActive BOOLEAN DEFAULT TRUE,
+  lastActivity DATETIME,
+  companyId INT COMMENT 'Nullable for SuperAdmin',
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  FOREIGN KEY (departmentId) REFERENCES departments(id) ON DELETE SET NULL,
+  INDEX idx_companyId (companyId),
+  INDEX idx_email (email),
+  INDEX idx_role (role),
+  INDEX idx_departmentId (departmentId)
+);
 ```
 
 ## 3.2 Core Business Tables
 
-### TABLE: Client
-```prisma
-id              Int      @id @default(autoincrement())
-name            String
-nric            String?
-phone           String?
-address         String?
-email           String?  // Client email address
-businessLicense String?  // Business license for litigation business clients
-companyId       Int
-company         Company  @relation
-files           File[]
-```
+**For complete schema details**, see [database/schema.sql](database/schema.sql)
 
-### TABLE: Property
-```prisma
-id              Int      @id @default(autoincrement())
-propertyAddress String?
-propertyType    String?
-developerName   String?
-unitNo          String?
-purchasePrice   Decimal?
-loanAmount      Decimal?
-projectName     String?
-title           String?
-markupPrice     Decimal? // Markup/selling price for SPA
-consent         String?  // Consent status for POT/POC
-titleType       String?  // Title type for TAT manager
-files           File[]
-```
+**Key Tables:**
+- `clients` - Client information
+- `properties` - Property details
+- `financials` - Financial records
+- `files` - Central file/case tracking (hub table)
+- `stage_masters` - Stage definitions
+- `file_stages` - Progress tracking
+- `file_metadata` - Custom metadata
+- `file_type` - Document tracking
+- `import_logs`, `export_logs`, `activity_logs` - Audit trails
 
-### TABLE: Financial
-```prisma
-id               Int      @id @default(autoincrement())
-totalQuotation   Decimal?
-legalFees        Decimal?
-subsidiaryFees   Decimal?
-disbursement     Decimal?
-sst              Decimal?
-stampDuty        Decimal?
-paidToDate       Decimal?
-balanceUnpaid    Decimal?
-statusPayment    String?
-remarks          String?
-file             File?
-```
+**Important Field Notes:**
+- All tables use `INT AUTO_INCREMENT` for primary keys
+- `DATETIME` for timestamps with `DEFAULT CURRENT_TIMESTAMP`
+- `VARCHAR(255)` for standard text fields, `TEXT` for long content
+- `DECIMAL(15, 2)` for monetary values
+- Foreign keys with `ON DELETE CASCADE` or `ON DELETE SET NULL`
+- Proper indexes on `companyId`, `email`, `refNumber`, etc.
 
-### TABLE: File (Hub Table)
-```prisma
-id                  Int       @id @default(autoincrement())
-refNumber           String    @unique
-pic                 String?   // Person in charge
-fileType            String    // SPA, LOAN, POT, POC, Litigation, Developer
-dof                 DateTime? // Date of file
-handoverDate        DateTime?
-fileStatus          String?
-fileFrom            String?   // Lead source
-internalIntroducer  String?
-typeOfCase          String?
-pairingFile         String?
-year                Int?
-sourceSheet         String?   // For import tracking
-department          String?   // Marketing, POT, etc
-
-// Additional fields from old database
-actingFor           String?   // P/V/P&V (Purchaser/Vendor/Both) for SPA files
-bank                String?   // Bank name for LOAN files
-bankBranch          String?   // CAWANGAN BANK
-agentBanker         String?   // Agent or banker name
-agencyBank          String?   // Agency or bank name
-loanSolicitor       String?   // Loan solicitor name
-purchaserSolicitor  String?   // Purchaser solicitor name
-vendorSolicitor     String?   // Vendor solicitor name
-
-// Date tracking fields for TAT management
-dateReceivedLI      DateTime? // Date received Letter of Instruction
-dateClosedFile      DateTime? // Date file was closed
-spaDate             DateTime? // Sale & Purchase Agreement date
-completionDate      DateTime? // Actual completion date
-estimatedCompDate   DateTime? // Estimated completion date
-
-clientId            Int
-client              Client    @relation
-propertyId          Int?
-property            Property? @relation
-financialId         Int?      @unique
-financial           Financial? @relation
-fileStages          FileStage[]
-```
-
-### TABLE: StageMaster
-```prisma
-id               Int    @id @default(autoincrement())
-stageCode        String @unique
-stageName        String
-stageDescription String?
-category         String // SE, OFS, LOD, POT, TAT, Litigation
-sequenceOrder    Int
-fileStages       FileStage[]
-```
-
-### TABLE: FileStage
-```prisma
-id       Int       @id @default(autoincrement())
-fileId   Int
-file     File      @relation
-stageId  Int
-stage    StageMaster @relation
-date     DateTime?
-remarks  String?
-status   String?   // Pending, Completed, Overdue
-```
+**See full SQL definitions in**: `database/schema.sql`
 
 ===================================================================
 4. ERD MODEL (MULTI-TENANT)
@@ -599,15 +569,17 @@ super-lawyer/
 │   │   ├── forms/            # Form components
 │   │   └── tables/           # Table components
 │   ├── lib/                   # Utilities
-│   │   ├── prisma.ts         # Prisma client
+│   │   ├── db.ts             # MySQL connection pool
+│   │   ├── query-builder.ts  # SQL query builder
+│   │   ├── db-helpers.ts     # Database helpers
 │   │   ├── auth.ts           # NextAuth config
 │   │   └── utils.ts          # Helper functions
 │   └── types/                 # TypeScript types
-├── prisma/
-│   ├── schema.prisma          # Database schema
-│   └── seed.ts                # Seed data
+├── database/
+│   ├── schema.sql            # MySQL database schema
+│   └── seed.sql              # Seed data (SQL)
 ├── public/                    # Static assets
-└── docs/                      # Documentation (13 files)
+└── docs/                      # Documentation (16+ files)
 ```
 7.2 Main modules (pages)
 /dashboard
@@ -713,23 +685,34 @@ export async function requireAuth(req: Request) {
 ```
 
 #### 3. Database Query Patterns
-- **CREATE** reusable Prisma query helpers in `src/lib/db-helpers.ts`
+- **CREATE** reusable SQL query helpers in `src/lib/db-helpers.ts`
 - **SHARE** common filters (company isolation, department filtering)
 - **REUSE** pagination logic
+- **USE** query builder utilities from `src/lib/query-builder.ts`
 
 **Pattern to follow**:
 ```typescript
 // src/lib/db-helpers.ts
-export function withCompanyFilter(companyId: number) {
-  return { where: { companyId } }
+export function withCompanyFilter(companyId: number, tableAlias: string = '') {
+  const prefix = tableAlias ? `${tableAlias}.` : ''
+  return `${prefix}companyId = ${companyId}`
 }
 
 export function withPagination(page: number, limit: number) {
   return {
-    skip: (page - 1) * limit,
-    take: limit,
+    limit,
+    offset: (page - 1) * limit,
   }
 }
+
+// src/lib/query-builder.ts
+import { buildSelectQuery, buildInsertQuery } from '@/lib/query-builder'
+
+const { sql, params } = buildSelectQuery('files', {
+  where: { companyId: 1, fileType: 'SPA' },
+  orderBy: { createdAt: 'desc' },
+  pagination: { skip: 0, take: 20 }
+})
 ```
 
 #### 4. Form Pattern Reusability
@@ -755,17 +738,22 @@ Every API route should follow this pattern:
 ```typescript
 // Standard API route structure (REUSE THIS PATTERN)
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
-import { successResponse, errorResponse } from "@/lib/api-utils"
+import { query, queryOne, insert, execute } from "@/lib/db"
+import { buildSelectQuery } from "@/lib/query-builder"
+import { successResponse, errorResponse, requireAuth } from "@/lib/api-utils"
 
 export async function GET(req: NextRequest) {
   try {
-    const session = await requireAuth(req)
-    const data = await prisma.model.findMany(
-      withCompanyFilter(session.user.companyId)
-    )
+    const session = await requireAuth()
+    const companyId = parseInt(session.user.companyId as string)
+
+    // Use query builder
+    const { sql, params } = buildSelectQuery('table_name', {
+      where: { companyId },
+      orderBy: { createdAt: 'desc' }
+    })
+
+    const data = await query(sql, params)
     return successResponse(data)
   } catch (error) {
     return errorResponse(error.message)
@@ -1010,14 +998,17 @@ When building features, always consider:
 
 ## Backend
 - **Next.js API Routes** (serverless functions)
-- **Prisma ORM** for database access
+- **Native MySQL with mysql2** driver for database access
+- **SQL Query Builder** utilities (`src/lib/query-builder.ts`)
 - **NextAuth.js v5** for authentication
 - **bcryptjs** for password hashing
 
 ## Database
 - **MySQL 8.0+** on AWS RDS
-- Prisma schema with 9 tables
+- Native SQL schema with 16 tables (`database/schema.sql`)
 - Multi-tenant with Company isolation
+- Connection pooling with mysql2
+- No ORM overhead - direct SQL queries
 
 ## Infrastructure (AWS)
 - **AWS Amplify**: Hosts Next.js app (frontend + backend)
@@ -1046,7 +1037,7 @@ All system documentation is located in the `docs/` folder:
 1. **00-README.md** - Documentation index
 2. **01-Tech-Stack.md** - Complete technology stack
 3. **02-Build-Flow.md** - 8-phase build guide (~17 days)
-4. **03-Database-Schema.md** - Full Prisma schema
+4. **03-Database-Schema.md** - Full MySQL schema
 5. **04-API-Routes.md** - All API endpoints with RBAC
 6. **05-Frontend-Structure.md** - UI components and pages
 7. **06-Authentication.md** - NextAuth.js setup
@@ -1103,6 +1094,181 @@ The system is sold as **modules** (NOT separate copies):
 ✅ Instant module activation/deactivation
 ✅ Usage analytics per company
 ✅ Scalable to unlimited customers
+
+===================================================================
+13. NATIVE MYSQL IMPLEMENTATION (NO PRISMA)
+===================================================================
+
+## Database Access Pattern
+
+This system uses **native MySQL with mysql2 driver** instead of Prisma ORM.
+
+### Core Files
+1. **`src/lib/db.ts`** - MySQL connection pool and query functions
+2. **`src/lib/query-builder.ts`** - SQL query builder utilities
+3. **`src/lib/db-helpers.ts`** - Reusable query patterns and transformers
+4. **`database/schema.sql`** - Complete database schema
+5. **`database/seed.sql`** - Sample seed data
+
+### Basic Usage
+
+```typescript
+import { query, queryOne, insert, execute } from '@/lib/db'
+
+// SELECT multiple rows
+const users = await query('SELECT * FROM users WHERE companyId = ?', [companyId])
+
+// SELECT single row
+const user = await queryOne('SELECT * FROM users WHERE id = ?', [userId])
+
+// INSERT (returns auto-generated ID)
+const newId = await insert(
+  'INSERT INTO clients (name, email, companyId) VALUES (?, ?, ?)',
+  [name, email, companyId]
+)
+
+// UPDATE/DELETE (returns affected rows count)
+await execute('UPDATE files SET fileStatus = ? WHERE id = ?', [status, fileId])
+```
+
+### Query Builder Usage
+
+```typescript
+import { buildSelectQuery, buildInsertQuery, buildUpdateQuery } from '@/lib/query-builder'
+
+// SELECT with WHERE, ORDER BY, LIMIT/OFFSET
+const { sql, params } = buildSelectQuery('files', {
+  where: {
+    companyId: 1,
+    fileType: { in: ['SPA', 'LOAN'] },
+    year: { gte: 2024 }
+  },
+  orderBy: { createdAt: 'desc' },
+  pagination: { skip: 0, take: 20 }
+})
+const files = await query(sql, params)
+
+// INSERT
+const { sql, params } = buildInsertQuery('clients', {
+  name: 'John Doe',
+  email: 'john@example.com',
+  companyId: 1
+})
+const clientId = await insert(sql, params)
+
+// UPDATE
+const { sql, params } = buildUpdateQuery(
+  'files',
+  { fileStatus: 'Completed', completedDate: new Date() },
+  { id: fileId, companyId: 1 }
+)
+await execute(sql, params)
+```
+
+### Transaction Support
+
+```typescript
+import { beginTransaction } from '@/lib/db'
+
+const tx = await beginTransaction()
+
+try {
+  // Insert client
+  const clientId = await tx.insert(
+    'INSERT INTO clients (name, companyId) VALUES (?, ?)',
+    ['John Doe', 1]
+  )
+
+  // Insert file linked to client
+  const fileId = await tx.insert(
+    'INSERT INTO files (refNumber, clientId) VALUES (?, ?)',
+    ['SPA-2024-001', clientId]
+  )
+
+  // Commit transaction
+  await tx.commit()
+} catch (error) {
+  // Rollback on error
+  await tx.rollback()
+  throw error
+}
+```
+
+### Helper Functions
+
+```typescript
+import {
+  combineFileFilters,
+  fileIncludesSQL,
+  fileJoinsSQL,
+  transformFileRows
+} from '@/lib/db-helpers'
+
+// Build complex queries with RBAC
+const { sql: whereClause, params } = combineFileFilters(
+  companyId,
+  department,
+  filters,
+  isSuperAdmin
+)
+
+// Execute with JOINs for relations
+const files = await query(`
+  SELECT ${fileIncludesSQL()}
+  FROM files
+  ${fileJoinsSQL()}
+  ${whereClause}
+  ORDER BY files.createdAt DESC
+`, params)
+
+// Transform flat SQL rows into nested objects (Prisma-like)
+const transformedFiles = transformFileRows(files)
+```
+
+### Database Setup Commands
+
+```bash
+# Create database
+mysql -u root -p -e "CREATE DATABASE super_lawyer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
+
+# Run schema
+mysql -u root -p super_lawyer < database/schema.sql
+
+# Seed data
+mysql -u root -p super_lawyer < database/seed.sql
+
+# Or use npm scripts
+npm run db:setup
+npm run db:seed
+npm run db:reset  # Drop, create, setup, and seed
+```
+
+### Benefits Over Prisma
+
+✅ **Better Performance** - No ORM overhead, direct SQL execution
+✅ **Smaller Bundle Size** - ~10MB saved (no Prisma Client generation)
+✅ **Full SQL Control** - Use any MySQL feature (CTEs, window functions, etc.)
+✅ **Easier Debugging** - See actual SQL queries in logs
+✅ **Standard SQL** - Portable, familiar to all developers
+✅ **No Build Step** - No `prisma generate` needed
+
+### Security Notes
+
+- ✅ **Always use parameterized queries** (prevents SQL injection)
+- ✅ Query builder handles escaping automatically
+- ✅ Never concatenate user input into SQL strings
+- ✅ Use transactions for multi-step operations
+
+**Good (Safe):**
+```typescript
+const user = await queryOne('SELECT * FROM users WHERE email = ?', [email])
+```
+
+**Bad (SQL Injection Vulnerable):**
+```typescript
+// NEVER DO THIS!
+const user = await queryOne(`SELECT * FROM users WHERE email = '${email}'`)
+```
 
 ===================================================================
 END OF FILE

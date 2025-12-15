@@ -13,6 +13,7 @@ export const clientSchema = z.object({
   name: z.string().min(1, "Client name is required"),
   nric: z.string().optional(),
   phone: z.string().optional(),
+  email: z.string().email("Invalid email format").optional().or(z.literal("")),
   address: z.string().optional(),
   companyId: z.number().positive("Company ID is required"),
 })
@@ -71,7 +72,7 @@ export const fileSchema = z.object({
   typeOfCase: z.string().optional(),
   pairingFile: z.string().optional(),
   year: z.number().int().min(2000).max(2100).optional(),
-  department: z.enum(["Marketing", "POT/POC", "Litigation", "Accounts", "HR", "CO TAT"]).optional(),
+  department: z.enum(["Marketing", "Conveyancing", "Litigation", "Accounts", "HR"]).optional(),
   clientId: z.number().positive("Client is required"),
   propertyId: z.number().positive().optional(),
   financialId: z.number().positive().optional(),
@@ -101,7 +102,7 @@ export const stageMasterSchema = z.object({
   stageCode: z.string().min(1, "Stage code is required"),
   stageName: z.string().min(1, "Stage name is required"),
   stageDescription: z.string().optional(),
-  category: z.enum(["SE", "OFS", "LOD", "POT", "TAT", "Litigation"]),
+  category: z.enum(["CONVEYANCING", "POT_POC", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND", "LITIGATION"]),
   sequenceOrder: z.number().int().positive(),
 })
 
@@ -115,8 +116,8 @@ export const userSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
   name: z.string().min(1, "Name is required"),
-  role: z.enum(["Admin", "Manager", "User"]),
-  department: z.enum(["Marketing", "POT/POC", "Litigation", "Accounts", "HR", "CO TAT"]),
+  role: z.enum(["SuperAdmin", "Admin", "Manager", "PIC", "User"]),
+  department: z.enum(["Marketing", "Conveyancing", "Litigation", "Accounts", "HR"]),
   companyId: z.number().positive("Company ID is required"),
 })
 
@@ -158,7 +159,7 @@ export const paginationSchema = z.object({
 export const fileFiltersSchema = z.object({
   fileType: z.enum(["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"]).optional(),
   fileStatus: z.string().optional(),
-  department: z.enum(["Marketing", "POT/POC", "Litigation", "Accounts", "HR", "CO TAT"]).optional(),
+  department: z.enum(["Marketing", "Conveyancing", "Litigation", "Accounts", "HR"]).optional(),
   search: z.string().optional(),
   dateFrom: z.string().or(z.date()).optional(),
   dateTo: z.string().or(z.date()).optional(),

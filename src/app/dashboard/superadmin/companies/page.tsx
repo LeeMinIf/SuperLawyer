@@ -7,7 +7,7 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { isSuperAdmin } from "@/lib/rbac"
-import { prisma } from "@/lib/prisma"
+import { query } from "@/lib/db"
 import CompanyManagementClient from "./CompanyManagementClient"
 
 export default async function SuperAdminCompaniesPage() {
@@ -18,43 +18,48 @@ export default async function SuperAdminCompaniesPage() {
     redirect("/dashboard")
   }
 
-  // Fetch all companies with subscription and counts
-  const companies = await prisma.company.findMany({
-    include: {
-      subscription: true,
-      _count: {
-        select: {
-          users: true,
-          clients: true,
-        },
-      },
-    },
-    orderBy: {
-      createdAt: "desc",
-    },
-  })
+  // Fetch all companies with their subscriptions and counts
+  const companies = await query(`
+    SELECT
+      c.id,
+      c.name,
+      c.subscriptionId,
+      c.createdAt,
+      c.updatedAt,
+      s.moduleMarketing,
+      s.moduleConvey,
+      s.moduleLitigation,
+      s.moduleAccounts,
+      s.moduleHR,
+      s.maxUsers,
+      s.maxFiles,
+      s.isActive as subscriptionActive,
+      (SELECT COUNT(*) FROM users WHERE companyId = c.id) as userCount,
+      (SELECT COUNT(*) FROM clients WHERE companyId = c.id) as clientCount
+    FROM companies c
+    INNER JOIN subscriptions s ON c.subscriptionId = s.id
+    ORDER BY c.name
+  `)
 
   // Transform data for client component
-  const companiesData = companies.map((company) => ({
+  const companiesData = companies.map((company: any) => ({
     id: company.id,
     name: company.name,
     subscriptionId: company.subscriptionId,
-    userCount: company._count.users,
-    clientCount: company._count.clients,
+    userCount: company.userCount || 0,
+    clientCount: company.clientCount || 0,
     subscription: {
-      moduleMarketing: company.subscription.moduleMarketing,
-      modulePOT: company.subscription.modulePOT,
-      moduleConvey: company.subscription.moduleConvey,
-      moduleLitigation: company.subscription.moduleLitigation,
-      moduleAccounts: company.subscription.moduleAccounts,
-      moduleHR: company.subscription.moduleHR,
-      moduleCOTAT: company.subscription.moduleCOTAT,
-      maxUsers: company.subscription.maxUsers,
-      maxFiles: company.subscription.maxFiles,
-      isActive: company.subscription.isActive,
+      moduleMarketing: company.moduleMarketing,
+      moduleConvey: company.moduleConvey,
+      moduleLitigation: company.moduleLitigation,
+      moduleAccounts: company.moduleAccounts,
+      moduleHR: company.moduleHR,
+      maxUsers: company.maxUsers,
+      maxFiles: company.maxFiles,
+      isActive: company.subscriptionActive,
     },
-    createdAt: company.createdAt.toISOString(),
-    updatedAt: company.updatedAt.toISOString(),
+    createdAt: new Date(company.createdAt).toISOString(),
+    updatedAt: new Date(company.updatedAt).toISOString(),
   }))
 
   return <CompanyManagementClient companies={companiesData} />

@@ -33,12 +33,10 @@ import { useToast } from "@/hooks/use-toast"
 
 interface Subscription {
   moduleMarketing: boolean
-  modulePOT: boolean
   moduleConvey: boolean
   moduleLitigation: boolean
   moduleAccounts: boolean
   moduleHR: boolean
-  moduleCOTAT: boolean
   maxUsers: number
   maxFiles: number
   isActive: boolean
@@ -71,12 +69,10 @@ export default function CompanyManagementClient({ companies: initialCompanies }:
   const [newCompany, setNewCompany] = useState({
     name: "",
     moduleMarketing: false,
-    modulePOT: false,
     moduleConvey: false,
     moduleLitigation: false,
     moduleAccounts: false,
     moduleHR: false,
-    moduleCOTAT: false,
     maxUsers: 5,
     maxFiles: 1000,
     isActive: true,
@@ -168,12 +164,10 @@ export default function CompanyManagementClient({ companies: initialCompanies }:
         setNewCompany({
           name: "",
           moduleMarketing: false,
-          modulePOT: false,
           moduleConvey: false,
           moduleLitigation: false,
           moduleAccounts: false,
           moduleHR: false,
-          moduleCOTAT: false,
           maxUsers: 5,
           maxFiles: 1000,
           isActive: true,
@@ -290,12 +284,10 @@ export default function CompanyManagementClient({ companies: initialCompanies }:
               {companies.map((company) => {
                 const activeModules = [
                   company.subscription.moduleMarketing && "Marketing",
-                  company.subscription.modulePOT && "POT",
-                  company.subscription.moduleConvey && "Convey",
+                  company.subscription.moduleConvey && "Conveyancing",
                   company.subscription.moduleLitigation && "Litigation",
                   company.subscription.moduleAccounts && "Accounts",
                   company.subscription.moduleHR && "HR",
-                  company.subscription.moduleCOTAT && "CO TAT",
                 ].filter((m): m is string => typeof m === "string")
 
                 return (
@@ -389,24 +381,7 @@ export default function CompanyManagementClient({ companies: initialCompanies }:
                   </div>
 
                   <div className="flex items-center justify-between">
-                    <Label htmlFor="modulePOT">POT/POC</Label>
-                    <Switch
-                      id="modulePOT"
-                      checked={editingCompany.subscription.modulePOT}
-                      onCheckedChange={(checked) =>
-                        setEditingCompany({
-                          ...editingCompany,
-                          subscription: {
-                            ...editingCompany.subscription,
-                            modulePOT: checked,
-                          },
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="moduleConvey">Convey</Label>
+                    <Label htmlFor="moduleConvey">Conveyancing</Label>
                     <Switch
                       id="moduleConvey"
                       checked={editingCompany.subscription.moduleConvey}
@@ -467,23 +442,6 @@ export default function CompanyManagementClient({ companies: initialCompanies }:
                           subscription: {
                             ...editingCompany.subscription,
                             moduleHR: checked,
-                          },
-                        })
-                      }
-                    />
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <Label htmlFor="moduleCOTAT">CO TAT</Label>
-                    <Switch
-                      id="moduleCOTAT"
-                      checked={editingCompany.subscription.moduleCOTAT}
-                      onCheckedChange={(checked) =>
-                        setEditingCompany({
-                          ...editingCompany,
-                          subscription: {
-                            ...editingCompany.subscription,
-                            moduleCOTAT: checked,
                           },
                         })
                       }
@@ -602,18 +560,7 @@ export default function CompanyManagementClient({ companies: initialCompanies }:
                 </div>
 
                 <div className="flex items-center justify-between">
-                  <Label htmlFor="newModulePOT">POT/POC</Label>
-                  <Switch
-                    id="newModulePOT"
-                    checked={newCompany.modulePOT}
-                    onCheckedChange={(checked) =>
-                      setNewCompany({ ...newCompany, modulePOT: checked })
-                    }
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="newModuleConvey">Convey</Label>
+                  <Label htmlFor="newModuleConvey">Conveyancing</Label>
                   <Switch
                     id="newModuleConvey"
                     checked={newCompany.moduleConvey}
@@ -652,17 +599,6 @@ export default function CompanyManagementClient({ companies: initialCompanies }:
                     checked={newCompany.moduleHR}
                     onCheckedChange={(checked) =>
                       setNewCompany({ ...newCompany, moduleHR: checked })
-                    }
-                  />
-                </div>
-
-                <div className="flex items-center justify-between">
-                  <Label htmlFor="newModuleCOTAT">CO TAT</Label>
-                  <Switch
-                    id="newModuleCOTAT"
-                    checked={newCompany.moduleCOTAT}
-                    onCheckedChange={(checked) =>
-                      setNewCompany({ ...newCompany, moduleCOTAT: checked })
                     }
                   />
                 </div>
@@ -716,12 +652,10 @@ export default function CompanyManagementClient({ companies: initialCompanies }:
                 setNewCompany({
                   name: "",
                   moduleMarketing: false,
-                  modulePOT: false,
                   moduleConvey: false,
                   moduleLitigation: false,
                   moduleAccounts: false,
                   moduleHR: false,
-                  moduleCOTAT: false,
                   maxUsers: 5,
                   maxFiles: 1000,
                   isActive: true,

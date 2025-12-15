@@ -9,7 +9,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, execute } from "@/lib/db"
+import { buildUpdateQuery } from "@/lib/query-builder"
 import { isSuperAdmin } from "@/lib/rbac"
 
 /**
@@ -34,20 +35,26 @@ export async function GET(
     const { id } = await params;
     const companyId = parseInt(id)
 
-    const company = await prisma.company.findUnique({
-      where: { id: companyId },
-      include: {
-        subscription: true,
-        _count: {
-          select: {
-            users: true,
-            clients: true,
-          },
-        },
-      },
-    })
+    // Fetch company with subscription and counts
+    const companyData = await queryOne(`
+      SELECT
+        companies.*,
+        subscriptions.moduleMarketing AS sub_moduleMarketing,
+        subscriptions.moduleConvey AS sub_moduleConvey,
+        subscriptions.moduleLitigation AS sub_moduleLitigation,
+        subscriptions.moduleAccounts AS sub_moduleAccounts,
+        subscriptions.moduleHR AS sub_moduleHR,
+        subscriptions.maxUsers AS sub_maxUsers,
+        subscriptions.maxFiles AS sub_maxFiles,
+        subscriptions.isActive AS sub_isActive,
+        (SELECT COUNT(*) FROM users WHERE users.companyId = companies.id) AS userCount,
+        (SELECT COUNT(*) FROM clients WHERE clients.companyId = companies.id) AS clientCount
+      FROM companies
+      INNER JOIN subscriptions ON companies.subscriptionId = subscriptions.id
+      WHERE companies.id = ?
+    `, [companyId])
 
-    if (!company) {
+    if (!companyData) {
       return NextResponse.json(
         { success: false, error: "Company not found" },
         { status: 404 }
@@ -55,31 +62,29 @@ export async function GET(
     }
 
     // Transform response
-    const companyData = {
-      id: company.id,
-      name: company.name,
-      subscriptionId: company.subscriptionId,
-      userCount: company._count.users,
-      clientCount: company._count.clients,
+    const company = {
+      id: companyData.id,
+      name: companyData.name,
+      subscriptionId: companyData.subscriptionId,
+      userCount: companyData.userCount,
+      clientCount: companyData.clientCount,
       subscription: {
-        moduleMarketing: company.subscription.moduleMarketing,
-        modulePOT: company.subscription.modulePOT,
-        moduleConvey: company.subscription.moduleConvey,
-        moduleLitigation: company.subscription.moduleLitigation,
-        moduleAccounts: company.subscription.moduleAccounts,
-        moduleHR: company.subscription.moduleHR,
-        moduleCOTAT: company.subscription.moduleCOTAT,
-        maxUsers: company.subscription.maxUsers,
-        maxFiles: company.subscription.maxFiles,
-        isActive: company.subscription.isActive,
+        moduleMarketing: Boolean(companyData.sub_moduleMarketing),
+        moduleConvey: Boolean(companyData.sub_moduleConvey),
+        moduleLitigation: Boolean(companyData.sub_moduleLitigation),
+        moduleAccounts: Boolean(companyData.sub_moduleAccounts),
+        moduleHR: Boolean(companyData.sub_moduleHR),
+        maxUsers: companyData.sub_maxUsers,
+        maxFiles: companyData.sub_maxFiles,
+        isActive: Boolean(companyData.sub_isActive),
       },
-      createdAt: company.createdAt,
-      updatedAt: company.updatedAt,
+      createdAt: companyData.createdAt,
+      updatedAt: companyData.updatedAt,
     }
 
     return NextResponse.json({
       success: true,
-      data: companyData,
+      data: company,
     })
   } catch (error) {
     console.error("Error fetching company:", error)
@@ -114,10 +119,11 @@ export async function PUT(
     const body = await req.json()
 
     // Check if company exists
-    const existingCompany = await prisma.company.findUnique({
-      where: { id: companyId },
-      include: { subscription: true },
-    })
+    const existingCompany = await queryOne(`
+      SELECT companies.*, companies.subscriptionId
+      FROM companies
+      WHERE companies.id = ?
+    `, [companyId])
 
     if (!existingCompany) {
       return NextResponse.json(
@@ -129,12 +135,10 @@ export async function PUT(
     const {
       name,
       moduleMarketing,
-      modulePOT,
       moduleConvey,
       moduleLitigation,
       moduleAccounts,
       moduleHR,
-      moduleCOTAT,
       maxUsers,
       maxFiles,
       isActive,
@@ -143,12 +147,10 @@ export async function PUT(
     // Update company name if provided
     if (name && name !== existingCompany.name) {
       // Check if new name already exists
-      const nameExists = await prisma.company.findFirst({
-        where: {
-          name,
-          id: { not: companyId },
-        },
-      })
+      const nameExists = await queryOne(
+        'SELECT id FROM companies WHERE name = ? AND id != ?',
+        [name, companyId]
+      )
 
       if (nameExists) {
         return NextResponse.json(
@@ -157,68 +159,71 @@ export async function PUT(
         )
       }
 
-      await prisma.company.update({
-        where: { id: companyId },
-        data: { name },
-      })
+      await execute(
+        'UPDATE companies SET name = ? WHERE id = ?',
+        [name, companyId]
+      )
     }
 
     // Update subscription settings
     const subscriptionUpdateData: any = {}
 
     if (moduleMarketing !== undefined) subscriptionUpdateData.moduleMarketing = moduleMarketing
-    if (modulePOT !== undefined) subscriptionUpdateData.modulePOT = modulePOT
     if (moduleConvey !== undefined) subscriptionUpdateData.moduleConvey = moduleConvey
     if (moduleLitigation !== undefined) subscriptionUpdateData.moduleLitigation = moduleLitigation
     if (moduleAccounts !== undefined) subscriptionUpdateData.moduleAccounts = moduleAccounts
     if (moduleHR !== undefined) subscriptionUpdateData.moduleHR = moduleHR
-    if (moduleCOTAT !== undefined) subscriptionUpdateData.moduleCOTAT = moduleCOTAT
     if (maxUsers !== undefined) subscriptionUpdateData.maxUsers = maxUsers
     if (maxFiles !== undefined) subscriptionUpdateData.maxFiles = maxFiles
     if (isActive !== undefined) subscriptionUpdateData.isActive = isActive
 
     if (Object.keys(subscriptionUpdateData).length > 0) {
-      await prisma.subscription.update({
-        where: { id: existingCompany.subscriptionId },
-        data: subscriptionUpdateData,
-      })
+      const { sql, params: queryParams } = buildUpdateQuery(
+        'subscriptions',
+        subscriptionUpdateData,
+        { id: existingCompany.subscriptionId }
+      )
+      await execute(sql, queryParams)
     }
 
     // Fetch updated company
-    const updatedCompany = await prisma.company.findUnique({
-      where: { id: companyId },
-      include: {
-        subscription: true,
-        _count: {
-          select: {
-            users: true,
-            clients: true,
-          },
-        },
-      },
-    })
+    const updatedCompanyData = await queryOne(`
+      SELECT
+        companies.*,
+        subscriptions.moduleMarketing AS sub_moduleMarketing,
+        subscriptions.moduleConvey AS sub_moduleConvey,
+        subscriptions.moduleLitigation AS sub_moduleLitigation,
+        subscriptions.moduleAccounts AS sub_moduleAccounts,
+        subscriptions.moduleHR AS sub_moduleHR,
+        subscriptions.maxUsers AS sub_maxUsers,
+        subscriptions.maxFiles AS sub_maxFiles,
+        subscriptions.isActive AS sub_isActive,
+        (SELECT COUNT(*) FROM users WHERE users.companyId = companies.id) AS userCount,
+        (SELECT COUNT(*) FROM clients WHERE clients.companyId = companies.id) AS clientCount
+      FROM companies
+      INNER JOIN subscriptions ON companies.subscriptionId = subscriptions.id
+      WHERE companies.id = ?
+    `, [companyId])
 
     // Transform response
     const companyResponse = {
-      id: updatedCompany!.id,
-      name: updatedCompany!.name,
-      subscriptionId: updatedCompany!.subscriptionId,
-      userCount: updatedCompany!._count.users,
-      clientCount: updatedCompany!._count.clients,
+      id: updatedCompanyData.id,
+      name: updatedCompanyData.name,
+      subscriptionId: updatedCompanyData.subscriptionId,
+      userCount: updatedCompanyData.userCount,
+      clientCount: updatedCompanyData.clientCount,
       subscription: {
-        moduleMarketing: updatedCompany!.subscription.moduleMarketing,
-        modulePOT: updatedCompany!.subscription.modulePOT,
-        moduleConvey: updatedCompany!.subscription.moduleConvey,
-        moduleLitigation: updatedCompany!.subscription.moduleLitigation,
-        moduleAccounts: updatedCompany!.subscription.moduleAccounts,
-        moduleHR: updatedCompany!.subscription.moduleHR,
-        moduleCOTAT: updatedCompany!.subscription.moduleCOTAT,
-        maxUsers: updatedCompany!.subscription.maxUsers,
-        maxFiles: updatedCompany!.subscription.maxFiles,
-        isActive: updatedCompany!.subscription.isActive,
+        moduleMarketing: Boolean(updatedCompanyData.sub_moduleMarketing),
+        moduleConvey: Boolean(updatedCompanyData.sub_moduleConvey),
+        moduleLitigation: Boolean(updatedCompanyData.sub_moduleLitigation),
+        moduleAccounts: Boolean(updatedCompanyData.sub_moduleAccounts),
+        moduleHR: Boolean(updatedCompanyData.sub_moduleHR),
+        maxUsers: updatedCompanyData.sub_maxUsers,
+        maxFiles: updatedCompanyData.sub_maxFiles,
+        isActive: Boolean(updatedCompanyData.sub_isActive),
       },
-      createdAt: updatedCompany!.createdAt,
-      updatedAt: updatedCompany!.updatedAt,
+      createdAt: updatedCompanyData.createdAt,
+      updatedAt: updatedCompanyData.updatedAt,
     }
 
     return NextResponse.json({
@@ -258,17 +263,14 @@ export async function DELETE(
     const companyId = parseInt(id)
 
     // Check if company exists
-    const existingCompany = await prisma.company.findUnique({
-      where: { id: companyId },
-      include: {
-        _count: {
-          select: {
-            users: true,
-            clients: true,
-          },
-        },
-      },
-    })
+    const existingCompany = await queryOne(`
+      SELECT
+        companies.*,
+        (SELECT COUNT(*) FROM users WHERE users.companyId = companies.id) AS userCount,
+        (SELECT COUNT(*) FROM clients WHERE clients.companyId = companies.id) AS clientCount
+      FROM companies
+      WHERE companies.id = ?
+    `, [companyId])
 
     if (!existingCompany) {
       return NextResponse.json(
@@ -278,25 +280,27 @@ export async function DELETE(
     }
 
     // Warn if company has users or clients
-    if (existingCompany._count.users > 0 || existingCompany._count.clients > 0) {
+    if (existingCompany.userCount > 0 || existingCompany.clientCount > 0) {
       return NextResponse.json(
         {
           success: false,
-          error: `Cannot delete company with existing users (${existingCompany._count.users}) or clients (${existingCompany._count.clients}). Please delete or reassign them first.`,
+          error: `Cannot delete company with existing users (${existingCompany.userCount}) or clients (${existingCompany.clientCount}). Please delete or reassign them first.`,
         },
         { status: 400 }
       )
     }
 
-    // Delete subscription first (if not cascaded)
-    await prisma.subscription.delete({
-      where: { id: existingCompany.subscriptionId },
-    })
+    // Delete subscription first
+    await execute(
+      'DELETE FROM subscriptions WHERE id = ?',
+      [existingCompany.subscriptionId]
+    )
 
-    // Delete company
-    await prisma.company.delete({
-      where: { id: companyId },
-    })
+    // Delete company (CASCADE will handle related records)
+    await execute(
+      'DELETE FROM companies WHERE id = ?',
+      [companyId]
+    )
 
     return NextResponse.json({
       success: true,

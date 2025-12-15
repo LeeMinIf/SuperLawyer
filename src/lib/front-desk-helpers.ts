@@ -3,8 +3,9 @@
  * Specialized utilities for Front Desk operations
  */
 
-import { prisma } from "@/lib/prisma"
 import { Session } from "next-auth"
+import { query, queryOne, insert, execute, beginTransaction } from "@/lib/db"
+import { buildInsertQuery } from "@/lib/query-builder"
 
 // ============================================
 // STATS CALCULATION
@@ -13,382 +14,525 @@ import { Session } from "next-auth"
 export async function getFrontDeskStats(session: Session) {
   const companyId = Number(session.user.companyId)
 
-  const today = new Date()
-  today.setHours(0, 0, 0, 0)
-
-  const thisWeekStart = new Date()
-  thisWeekStart.setDate(today.getDate() - 7)
-
+  // Get all stats in parallel
   const [
-    totalFiles,
-    todayFiles,
-    pendingReviews,
-    completedThisWeek,
-    exportedToday,
-    importedThisWeek
+    totalFilesResult,
+    todayFilesResult,
+    pendingReviewsResult,
+    completedThisWeekResult,
+    exportedTodayResult,
+    importedThisWeekResult
   ] = await Promise.all([
-    // Total files in company
-    prisma.file.count({
-      where: { client: { companyId } }
-    }),
+    // Total files count
+    queryOne(`
+      SELECT COUNT(*) as count
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE clients.companyId = ?
+    `, [companyId]),
 
     // Files created today
-    prisma.file.count({
-      where: {
-        client: { companyId },
-        createdAt: { gte: today }
-      }
-    }),
+    queryOne(`
+      SELECT COUNT(*) as count
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE clients.companyId = ?
+        AND DATE(files.createdAt) = CURDATE()
+    `, [companyId]),
 
-    // Files with status "Pending Review"
-    prisma.file.count({
-      where: {
-        client: { companyId },
-        fileStatus: "Pending Review"
-      }
-    }),
+    // Files pending review (fileStatus = 'Pending Review')
+    queryOne(`
+      SELECT COUNT(*) as count
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE clients.companyId = ?
+        AND files.fileStatus = 'Pending Review'
+    `, [companyId]),
 
-    // Files completed this week
-    prisma.file.count({
-      where: {
-        client: { companyId },
-        fileStatus: "Completed",
-        updatedAt: { gte: thisWeekStart }
-      }
-    }),
+    // Files completed this week (fileStatus = 'Completed')
+    queryOne(`
+      SELECT COUNT(*) as count
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE clients.companyId = ?
+        AND files.fileStatus = 'Completed'
+        AND YEARWEEK(files.updatedAt, 1) = YEARWEEK(CURDATE(), 1)
+    `, [companyId]),
 
-    // Export logs today
-    prisma.exportLog.count({
-      where: {
-        userId: Number(session.user.id),
-        createdAt: { gte: today }
-      }
-    }),
+    // Export logs created today (join with users to filter by company)
+    queryOne(`
+      SELECT COUNT(*) as count
+      FROM export_logs el
+      INNER JOIN users u ON el.userId = u.id
+      WHERE u.companyId = ?
+        AND DATE(el.createdAt) = CURDATE()
+    `, [companyId]),
 
-    // Import logs this week
-    prisma.importLog.count({
-      where: {
-        userId: Number(session.user.id),
-        createdAt: { gte: thisWeekStart }
-      }
-    })
+    // Import logs created this week (join with users to filter by company)
+    queryOne(`
+      SELECT COUNT(*) as count
+      FROM import_logs il
+      INNER JOIN users u ON il.userId = u.id
+      WHERE u.companyId = ?
+        AND YEARWEEK(il.createdAt, 1) = YEARWEEK(CURDATE(), 1)
+    `, [companyId])
   ])
 
   return {
-    totalFiles,
-    todayFiles,
-    pendingReviews,
-    completedThisWeek,
-    exportedToday,
-    importedThisWeek
+    totalFiles: totalFilesResult?.count || 0,
+    todayFiles: todayFilesResult?.count || 0,
+    pendingReviews: pendingReviewsResult?.count || 0,
+    completedThisWeek: completedThisWeekResult?.count || 0,
+    exportedToday: exportedTodayResult?.count || 0,
+    importedThisWeek: importedThisWeekResult?.count || 0
   }
 }
 
 // ============================================
-// CSV VALIDATION
+// CSV IMPORT/EXPORT
 // ============================================
 
-export interface CSVRow {
+export type ValidationError = {
   row: number
-  refNumber: string
-  clientName: string
-  fileType: string
-  dof?: string
-  fileStatus?: string
-  department?: string
-  typeOfCase?: string
-  propertyAddress?: string
-  propertyType?: string
+  field: string
+  message: string
+}
+
+export type CSVRow = {
   [key: string]: any
 }
 
-export interface ValidationResult {
-  valid: boolean
-  errors: string[]
-  data: CSVRow
-}
-
-export async function validateCSVRow(
+/**
+ * Validate a single CSV row
+ */
+export async function validateImportRow(
   row: CSVRow,
+  rowIndex: number,
   companyId: number
-): Promise<ValidationResult> {
+): Promise<{ valid: boolean; errors: string[] }> {
   const errors: string[] = []
 
-  // 1. Check required fields
-  if (!row.refNumber || row.refNumber.trim() === '') {
+  // Required fields validation
+  if (!row.refNumber || row.refNumber.trim() === "") {
     errors.push("Reference number is required")
   }
 
-  if (!row.clientName || row.clientName.trim() === '') {
+  if (!row.clientName || row.clientName.trim() === "") {
     errors.push("Client name is required")
   }
 
-  if (!row.fileType || row.fileType.trim() === '') {
+  if (!row.fileType || row.fileType.trim() === "") {
     errors.push("File type is required")
   }
 
-  // 2. Validate file type
-  const validFileTypes = ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"]
-  if (row.fileType && !validFileTypes.includes(row.fileType.toUpperCase())) {
-    errors.push(`Invalid file type. Must be one of: ${validFileTypes.join(", ")}`)
+  // Validate file type
+  const validFileTypes = ["SPA", "LOAN", "POT", "POC", "Litigation", "Developer", "TAT"]
+  if (row.fileType && !validFileTypes.includes(row.fileType)) {
+    errors.push(`Invalid file type: ${row.fileType}`)
   }
 
-  // 3. Check if ref number already exists
-  if (row.refNumber && row.refNumber.trim() !== '') {
-    const existingFile = await prisma.file.findUnique({
-      where: { refNumber: row.refNumber.trim() }
-    })
+  // Check if refNumber already exists
+  if (row.refNumber) {
+    const existingFile = await queryOne(`
+      SELECT files.id
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE files.refNumber = ? AND clients.companyId = ?
+    `, [row.refNumber, companyId])
 
     if (existingFile) {
-      errors.push("Reference number already exists")
+      errors.push(`Reference number ${row.refNumber} already exists`)
     }
   }
 
   return {
     valid: errors.length === 0,
-    errors,
-    data: row
+    errors
   }
 }
 
+/**
+ * Validate entire CSV file
+ */
 export async function validateCSVFile(
-  csvData: CSVRow[],
+  rows: CSVRow[],
   companyId: number
-): Promise<ValidationResult[]> {
-  const results: ValidationResult[] = []
+): Promise<Array<{ valid: boolean; row: CSVRow; errors: string[] }>> {
+  const results = []
 
-  for (const row of csvData) {
-    const validation = await validateCSVRow(row, companyId)
-    results.push(validation)
+  for (let i = 0; i < rows.length; i++) {
+    const validation = await validateImportRow(rows[i], i, companyId)
+    results.push({
+      valid: validation.valid,
+      row: rows[i],
+      errors: validation.errors
+    })
   }
 
   return results
 }
 
-// ============================================
-// CSV IMPORT
-// ============================================
+/**
+ * Import a single file from CSV row
+ */
+async function importFileFromCSV(
+  row: CSVRow,
+  companyId: number,
+  userId: number,
+  tx: any
+): Promise<number> {
+  // 1. Find or create client
+  let clientId: number
 
+  const existingClient = await tx.queryOne(`
+    SELECT id FROM clients WHERE name = ? AND companyId = ?
+  `, [row.clientName, companyId])
+
+  if (existingClient) {
+    clientId = existingClient.id
+  } else {
+    // Create new client
+    clientId = await tx.insert(`
+      INSERT INTO clients (name, nric, phone, email, companyId)
+      VALUES (?, ?, ?, ?, ?)
+    `, [
+      row.clientName,
+      row.clientNRIC || null,
+      row.clientPhone || null,
+      row.clientEmail || null,
+      companyId
+    ])
+  }
+
+  // 2. Create property if property data exists
+  let propertyId: number | null = null
+
+  if (row.propertyAddress) {
+    propertyId = await tx.insert(`
+      INSERT INTO properties (
+        propertyAddress, propertyType, unitNo, titleType,
+        purchasePrice, loanAmount, companyId
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `, [
+      row.propertyAddress,
+      row.propertyType || null,
+      row.unitNo || null,
+      row.titleType || null,
+      row.purchasePrice || null,
+      row.loanAmount || null,
+      companyId
+    ])
+  }
+
+  // 3. Create file
+  const fileId = await tx.insert(`
+    INSERT INTO files (
+      refNumber, fileType, fileStatus, department, year,
+      clientId, propertyId, pic, dof, createdBy
+    )
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+  `, [
+    row.refNumber,
+    row.fileType,
+    row.fileStatus || 'Active',
+    row.department || null,
+    row.year || new Date().getFullYear(),
+    clientId,
+    propertyId,
+    row.pic || null,
+    row.dof ? new Date(row.dof) : new Date(),
+    userId
+  ])
+
+  // 4. Create financial record if financial data exists
+  if (row.totalQuotation || row.legalFees || row.disbursement) {
+    await tx.insert(`
+      INSERT INTO financials (
+        fileId, totalQuotation, legalFees, disbursement,
+        sst, stampDuty, balanceUnpaid, paidToDate, statusPayment
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [
+      fileId,
+      row.totalQuotation || null,
+      row.legalFees || null,
+      row.disbursement || null,
+      row.sst || null,
+      row.stampDuty || null,
+      row.balanceUnpaid || null,
+      row.paidToDate || null,
+      row.statusPayment || 'Pending'
+    ])
+  }
+
+  return fileId
+}
+
+/**
+ * Import valid CSV rows
+ */
 export async function importValidRows(
-  validRows: CSVRow[],
+  rows: CSVRow[],
   companyId: number,
   userId: number
-) {
-  const results = {
-    success: 0,
-    failed: 0,
-    errors: [] as string[]
-  }
+): Promise<{ success: number; failed: number; errors: string[] }> {
+  const tx = await beginTransaction()
+  const errors: string[] = []
+  let successCount = 0
+  let failedCount = 0
 
-  for (const row of validRows) {
-    try {
-      // 1. Find or create client
-      let client = await prisma.client.findFirst({
-        where: {
-          name: row.clientName.trim(),
-          companyId
-        }
-      })
-
-      if (!client) {
-        client = await prisma.client.create({
-          data: {
-            name: row.clientName.trim(),
-            companyId
-          }
-        })
+  try {
+    for (let i = 0; i < rows.length; i++) {
+      try {
+        await importFileFromCSV(rows[i], companyId, userId, tx)
+        successCount++
+      } catch (error: any) {
+        failedCount++
+        errors.push(`Row ${i + 1}: ${error.message}`)
       }
-
-      // 2. Create property if property data exists
-      let propertyId: number | undefined = undefined
-      if (row.propertyAddress || row.propertyType) {
-        const property = await prisma.property.create({
-          data: {
-            propertyAddress: row.propertyAddress?.trim() || null,
-            propertyType: row.propertyType?.trim() || null,
-          }
-        })
-        propertyId = property.id
-      }
-
-      // 3. Create file
-      await prisma.file.create({
-        data: {
-          refNumber: row.refNumber.trim(),
-          fileType: row.fileType.toUpperCase(),
-          clientId: client.id,
-          propertyId,
-          department: row.department?.trim() || "Front Desk",
-          fileStatus: row.fileStatus?.trim() || "Pending Review",
-          typeOfCase: row.typeOfCase?.trim() || null,
-          dof: row.dof ? new Date(row.dof) : null,
-          year: new Date().getFullYear(),
-        }
-      })
-
-      results.success++
-    } catch (error: any) {
-      results.failed++
-      results.errors.push(`Row ${row.row}: ${error.message}`)
     }
-  }
 
-  // Log import activity
-  await prisma.importLog.create({
-    data: {
+    // Log the import
+    await tx.insert(`
+      INSERT INTO import_logs (
+        companyId, userId, fileName, totalRows, successRows, failedRows, importType
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `, [
+      companyId,
       userId,
-      totalRows: validRows.length,
-      successRows: results.success,
-      failedRows: results.failed,
-      errors: results.errors.length > 0 ? JSON.stringify(results.errors) : null
-    }
-  })
+      'CSV Import',
+      rows.length,
+      successCount,
+      failedCount,
+      'CSV'
+    ])
 
-  return results
+    await tx.commit()
+
+    return {
+      success: successCount,
+      failed: failedCount,
+      errors
+    }
+  } catch (error: any) {
+    await tx.rollback()
+    throw new Error(`Import failed: ${error.message}`)
+  }
 }
 
 // ============================================
-// METADATA UPDATE (SAFE FIELDS ONLY)
+// FILE METADATA
 // ============================================
 
-export async function updateFileMetadata(
-  fileId: number,
-  metadata: {
-    title?: string
-    description?: string
-    tags?: string[]
-    notes?: string
-  },
-  session: Session
-) {
-  // Security check: Verify user has access to this file's company
-  const file = await prisma.file.findUnique({
-    where: { id: fileId },
-    include: { client: true }
-  })
+export async function getFileMetadata(fileId: number) {
+  const metadata = await queryOne(`
+    SELECT * FROM file_metadata WHERE fileId = ?
+  `, [fileId])
+
+  return metadata
+}
+
+export async function updateFileMetadata(fileId: number, data: any, session: Session) {
+  const companyId = Number(session.user.companyId)
+
+  // Verify file belongs to user's company
+  const file = await queryOne(`
+    SELECT files.id
+    FROM files
+    INNER JOIN clients ON files.clientId = clients.id
+    WHERE files.id = ? AND clients.companyId = ?
+  `, [fileId, companyId])
 
   if (!file) {
-    throw new Error("File not found")
+    throw new Error("File not found or access denied")
   }
 
-  if (file.client.companyId !== Number(session.user.companyId)) {
-    throw new Error("Access denied")
-  }
+  // Check if metadata exists
+  const existingMetadata = await queryOne(`
+    SELECT id FROM file_metadata WHERE fileId = ?
+  `, [fileId])
 
-  // Convert tags array to JSON string
-  const tagsJson = metadata.tags ? JSON.stringify(metadata.tags) : null
+  if (existingMetadata) {
+    // Update existing metadata
+    const updates: string[] = []
+    const queryParams: any[] = []
 
-  // Update only metadata fields
-  return await prisma.fileMetadata.upsert({
-    where: { fileId },
-    update: {
-      title: metadata.title || null,
-      description: metadata.description || null,
-      tags: tagsJson,
-      notes: metadata.notes || null,
-      lastEditedBy: Number(session.user.id),
-      lastEditedAt: new Date(),
-      editCount: { increment: 1 }
-    },
-    create: {
-      fileId,
-      title: metadata.title || null,
-      description: metadata.description || null,
-      tags: tagsJson,
-      notes: metadata.notes || null,
-      lastEditedBy: Number(session.user.id),
-      lastEditedAt: new Date(),
-      editCount: 1
+    if (data.notes !== undefined) {
+      updates.push("notes = ?")
+      queryParams.push(data.notes)
     }
-  })
+
+    if (data.tags !== undefined) {
+      updates.push("tags = ?")
+      queryParams.push(JSON.stringify(data.tags))
+    }
+
+    if (data.customFields !== undefined) {
+      updates.push("customFields = ?")
+      queryParams.push(JSON.stringify(data.customFields))
+    }
+
+    queryParams.push(fileId)
+
+    await execute(`
+      UPDATE file_metadata
+      SET ${updates.join(", ")}
+      WHERE fileId = ?
+    `, queryParams)
+  } else {
+    // Create new metadata
+    await insert(`
+      INSERT INTO file_metadata (fileId, notes, tags, customFields)
+      VALUES (?, ?, ?, ?)
+    `, [
+      fileId,
+      data.notes || null,
+      data.tags ? JSON.stringify(data.tags) : null,
+      data.customFields ? JSON.stringify(data.customFields) : null
+    ])
+  }
+
+  return await getFileMetadata(fileId)
 }
 
 // ============================================
-// EXPORT CSV
+// EXPORT
 // ============================================
 
-export interface ExportOptions {
+export type ExportOptions = {
   fileIds?: number[]
-  filters?: {
-    fileType?: string
-    fileStatus?: string
-    dateFrom?: Date
-    dateTo?: Date
-  }
+  filters?: any
   fields: string[]
 }
-
-export async function exportFilesToCSV(
-  options: ExportOptions,
-  companyId: number,
-  userId: number
-) {
-  // Build query
-  const where: any = {
-    client: { companyId }
-  }
-
-  if (options.fileIds && options.fileIds.length > 0) {
-    where.id = { in: options.fileIds }
-  }
-
-  if (options.filters) {
-    if (options.filters.fileType) {
-      where.fileType = options.filters.fileType
-    }
-    if (options.filters.fileStatus) {
-      where.fileStatus = options.filters.fileStatus
-    }
-    if (options.filters.dateFrom || options.filters.dateTo) {
-      where.createdAt = {}
-      if (options.filters.dateFrom) {
-        where.createdAt.gte = options.filters.dateFrom
-      }
-      if (options.filters.dateTo) {
-        where.createdAt.lte = options.filters.dateTo
-      }
-    }
-  }
-
-  // Fetch files with safe fields only
-  const files = await prisma.file.findMany({
-    where,
-    include: {
-      client: true,
-      property: true,
-      metadata: true,
-    },
-    orderBy: { createdAt: "desc" }
-  })
-
-  // Log export activity
-  await prisma.exportLog.create({
-    data: {
-      userId,
-      totalRows: files.length,
-      exportType: "CSV",
-      filters: options.filters ? JSON.stringify(options.filters) : null
-    }
-  })
-
-  return files
-}
-
-// ============================================
-// SAFE FIELDS FOR FRONT DESK EXPORT
-// ============================================
 
 export const FRONT_DESK_SAFE_FIELDS = [
   "refNumber",
   "clientName",
   "fileType",
   "fileStatus",
-  "department",
   "dof",
+  "pic",
+  "department",
+  "year",
+  "typeOfCase",
   "propertyAddress",
   "propertyType",
   "notes",
-  "tags",
-  "typeOfCase",
-  "year",
+  "tags"
 ]
+
+export async function exportFilesToCSV(
+  options: ExportOptions,
+  companyId: number,
+  userId: number
+) {
+  // Build WHERE clause
+  const whereClauses: string[] = ["clients.companyId = ?"]
+  const queryParams: any[] = [companyId]
+
+  // Filter by specific file IDs
+  if (options.fileIds && options.fileIds.length > 0) {
+    whereClauses.push(`files.id IN (${options.fileIds.map(() => '?').join(',')})`)
+    queryParams.push(...options.fileIds)
+  }
+
+  // Apply additional filters
+  if (options.filters) {
+    if (options.filters.fileType) {
+      whereClauses.push("files.fileType = ?")
+      queryParams.push(options.filters.fileType)
+    }
+
+    if (options.filters.fileStatus) {
+      whereClauses.push("files.fileStatus = ?")
+      queryParams.push(options.filters.fileStatus)
+    }
+
+    if (options.filters.department) {
+      whereClauses.push("files.department = ?")
+      queryParams.push(options.filters.department)
+    }
+
+    if (options.filters.year) {
+      whereClauses.push("files.year = ?")
+      queryParams.push(options.filters.year)
+    }
+
+    if (options.filters.pic) {
+      whereClauses.push("files.pic = ?")
+      queryParams.push(options.filters.pic)
+    }
+  }
+
+  // Fetch files with related data
+  const files = await query(`
+    SELECT
+      files.*,
+      clients.id AS client_id,
+      clients.name AS client_name,
+      clients.nric AS client_nric,
+      clients.phone AS client_phone,
+      clients.email AS client_email,
+      properties.id AS property_id,
+      properties.propertyAddress AS property_propertyAddress,
+      properties.propertyType AS property_propertyType,
+      properties.unitNo AS property_unitNo,
+      file_metadata.notes AS metadata_notes,
+      file_metadata.tags AS metadata_tags
+    FROM files
+    INNER JOIN clients ON files.clientId = clients.id
+    LEFT JOIN properties ON files.propertyId = properties.id
+    LEFT JOIN file_metadata ON files.id = file_metadata.fileId
+    WHERE ${whereClauses.join(" AND ")}
+    ORDER BY files.createdAt DESC
+  `, queryParams)
+
+  // Transform to include nested objects
+  const transformedFiles = files.map((row: any) => ({
+    id: row.id,
+    refNumber: row.refNumber,
+    fileType: row.fileType,
+    fileStatus: row.fileStatus,
+    department: row.department,
+    year: row.year,
+    typeOfCase: row.typeOfCase,
+    pic: row.pic,
+    dof: row.dof,
+    client: {
+      id: row.client_id,
+      name: row.client_name,
+      nric: row.client_nric,
+      phone: row.client_phone,
+      email: row.client_email
+    },
+    property: row.property_id ? {
+      id: row.property_id,
+      propertyAddress: row.property_propertyAddress,
+      propertyType: row.property_propertyType,
+      unitNo: row.property_unitNo
+    } : null,
+    metadata: row.metadata_notes || row.metadata_tags ? {
+      notes: row.metadata_notes,
+      tags: row.metadata_tags ? JSON.parse(row.metadata_tags) : null
+    } : null
+  }))
+
+  // Log the export
+  await insert(`
+    INSERT INTO export_logs (
+      companyId, userId, fileName, totalRows, exportType, filters
+    )
+    VALUES (?, ?, ?, ?, ?, ?)
+  `, [
+    companyId,
+    userId,
+    `Files-Export-${new Date().toISOString().split('T')[0]}.csv`,
+    transformedFiles.length,
+    'CSV',
+    JSON.stringify(options.filters || {})
+  ])
+
+  return transformedFiles
+}

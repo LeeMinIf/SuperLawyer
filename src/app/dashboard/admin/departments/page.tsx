@@ -588,7 +588,7 @@ export default function DepartmentsPage() {
               onClick={handleDeleteDepartment}
               disabled={
                 submitting ||
-                (selectedDepartment && selectedDepartment._count.users > 0)
+                !!(selectedDepartment && selectedDepartment._count.users > 0)
               }
             >
               {submitting ? 'Deleting...' : 'Delete Department'}

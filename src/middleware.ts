@@ -24,11 +24,12 @@ export async function middleware(request: NextRequest) {
     const role = token.role as string
 
     // Route protection based on role
-    if (pathname.startsWith('/dashboard/admin') && role !== 'Admin') {
+    // SuperAdmin can access all routes (including admin panel)
+    if (pathname.startsWith('/dashboard/admin') && !['Admin', 'SuperAdmin'].includes(role)) {
       return NextResponse.redirect(new URL('/dashboard/unauthorized', request.url))
     }
 
-    if (pathname.startsWith('/dashboard/manager') && !['Admin', 'Manager'].includes(role)) {
+    if (pathname.startsWith('/dashboard/manager') && !['Admin', 'SuperAdmin', 'Manager'].includes(role)) {
       return NextResponse.redirect(new URL('/dashboard/unauthorized', request.url))
     }
 

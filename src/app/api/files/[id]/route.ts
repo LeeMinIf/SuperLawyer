@@ -9,14 +9,15 @@
  */
 
 import { NextRequest, NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, execute } from "@/lib/db"
+import { buildSelectQuery, buildUpdateQuery } from "@/lib/query-builder"
 import {
   successResponse,
   errorResponse,
   requireAuth,
   handleApiError,
 } from "@/lib/api-utils"
-import { fileIncludes } from "@/lib/db-helpers"
+import { fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
 import { fileSchema } from "@/lib/validations"
 
 /**
@@ -42,15 +43,22 @@ export async function GET(
     }
 
     // Fetch file with company isolation
-    const file = await prisma.file.findFirst({
-      where: {
-        id: fileId,
-        client: {
-          companyId, // Ensure file belongs to user's company
-        },
-      },
-      include: fileIncludes,
-    })
+    const sql = `
+      SELECT ${fileIncludesSQL()}
+      FROM files
+      ${fileJoinsSQL()}
+      WHERE files.id = ?
+        AND clients.companyId = ?
+      LIMIT 1
+    `
+
+    const rows = await query(sql, [fileId, companyId])
+
+    if (rows.length === 0) {
+      return errorResponse("File not found", 404)
+    }
+
+    const [file] = transformFileRows(rows)
 
     if (!file) {
       return errorResponse("File not found", 404)
@@ -62,10 +70,10 @@ export async function GET(
       return errorResponse("Access denied - Department restriction", 403)
     }
 
-    // POT/POC users can only see POT/POC files
+    // Conveyancing users can see all property files (SPA, LOAN, POT, POC, Developer)
     if (
-      department === "POT/POC" &&
-      !["POT", "POC"].includes(file.fileType)
+      department === "Conveyancing" &&
+      !["SPA", "LOAN", "POT", "POC", "Developer"].includes(file.fileType)
     ) {
       return errorResponse("Access denied - Department restriction", 403)
     }
@@ -104,14 +112,12 @@ export async function PUT(
     const validatedData = fileSchema.partial().parse(body)
 
     // Check if file exists and belongs to user's company
-    const existingFile = await prisma.file.findFirst({
-      where: {
-        id: fileId,
-        client: {
-          companyId,
-        },
-      },
-    })
+    const existingFile = await queryOne(`
+      SELECT files.*
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE files.id = ? AND clients.companyId = ?
+    `, [fileId, companyId])
 
     if (!existingFile) {
       return errorResponse("File not found", 404)
@@ -119,12 +125,10 @@ export async function PUT(
 
     // If updating clientId, verify new client belongs to same company
     if (validatedData.clientId) {
-      const newClient = await prisma.client.findFirst({
-        where: {
-          id: validatedData.clientId,
-          companyId,
-        },
-      })
+      const newClient = await queryOne(
+        'SELECT * FROM clients WHERE id = ? AND companyId = ?',
+        [validatedData.clientId, companyId]
+      )
 
       if (!newClient) {
         return errorResponse("Client not found or access denied", 404)
@@ -133,16 +137,17 @@ export async function PUT(
 
     // Check for duplicate reference number (if updating refNumber)
     if (validatedData.refNumber && validatedData.refNumber !== existingFile.refNumber) {
-      const duplicate = await prisma.file.findUnique({
-        where: { refNumber: validatedData.refNumber },
-      })
+      const duplicate = await queryOne(
+        'SELECT id FROM files WHERE refNumber = ?',
+        [validatedData.refNumber]
+      )
 
       if (duplicate) {
         return errorResponse("Reference number already exists", 409)
       }
     }
 
-    // Prepare update data
+    // Prepare update data (remove nested relations as they're just IDs)
     const updateData: any = { ...validatedData }
 
     // Convert date strings to Date objects
@@ -154,36 +159,19 @@ export async function PUT(
       updateData.handoverDate = new Date(validatedData.handoverDate)
     }
 
-    // Update property connection if provided
-    if (validatedData.propertyId) {
-      updateData.property = {
-        connect: { id: validatedData.propertyId },
-      }
-      delete updateData.propertyId
-    }
-
-    // Update financial connection if provided
-    if (validatedData.financialId) {
-      updateData.financial = {
-        connect: { id: validatedData.financialId },
-      }
-      delete updateData.financialId
-    }
-
-    // Update client connection if provided
-    if (validatedData.clientId) {
-      updateData.client = {
-        connect: { id: validatedData.clientId },
-      }
-      delete updateData.clientId
-    }
-
     // Update file in database
-    const updatedFile = await prisma.file.update({
-      where: { id: fileId },
-      data: updateData,
-      include: fileIncludes,
-    })
+    const { sql, params: queryParams } = buildUpdateQuery('files', updateData, { id: fileId })
+    await execute(sql, queryParams)
+
+    // Fetch updated file with relations
+    const updatedRows = await query(`
+      SELECT ${fileIncludesSQL()}
+      FROM files
+      ${fileJoinsSQL()}
+      WHERE files.id = ?
+    `, [fileId])
+
+    const [updatedFile] = transformFileRows(updatedRows)
 
     return successResponse(updatedFile, "File updated successfully")
   } catch (error: any) {
@@ -222,14 +210,12 @@ export async function DELETE(
     }
 
     // Check if file exists and belongs to user's company
-    const existingFile = await prisma.file.findFirst({
-      where: {
-        id: fileId,
-        client: {
-          companyId,
-        },
-      },
-    })
+    const existingFile = await queryOne(`
+      SELECT files.*
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE files.id = ? AND clients.companyId = ?
+    `, [fileId, companyId])
 
     if (!existingFile) {
       return errorResponse("File not found", 404)
@@ -238,19 +224,21 @@ export async function DELETE(
     // Hard delete for Admins, soft delete for others
     if (role === "Admin") {
       // Hard delete: Remove from database
-      await prisma.file.delete({
-        where: { id: fileId },
-      })
+      await execute('DELETE FROM files WHERE id = ?', [fileId])
 
       return successResponse(null, "File permanently deleted")
     } else {
       // Soft delete: Update status to Cancelled
-      const softDeletedFile = await prisma.file.update({
-        where: { id: fileId },
-        data: {
-          fileStatus: "Cancelled",
-        },
-      })
+      await execute(
+        'UPDATE files SET fileStatus = ? WHERE id = ?',
+        ["Cancelled", fileId]
+      )
+
+      // Fetch updated file
+      const softDeletedFile = await queryOne(
+        'SELECT * FROM files WHERE id = ?',
+        [fileId]
+      )
 
       return successResponse(softDeletedFile, "File cancelled successfully")
     }

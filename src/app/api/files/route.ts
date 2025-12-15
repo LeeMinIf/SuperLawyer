@@ -1,5 +1,5 @@
 /**
- * Files API Route
+ * Files API Route (Native MySQL - NO PRISMA)
  * Handles CRUD operations for files with RBAC and multi-tenant isolation
  *
  * Endpoints:
@@ -8,7 +8,8 @@
  */
 
 import { NextRequest, NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, insert } from "@/lib/db"
+import { buildSelectQuery, buildCountQuery, buildInsertQuery } from "@/lib/query-builder"
 import {
   successResponse,
   errorResponse,
@@ -17,12 +18,6 @@ import {
   parseFilters,
   handleApiError,
 } from "@/lib/api-utils"
-import {
-  combineFileFilters,
-  withPagination,
-  getPaginationMeta,
-  fileIncludes,
-} from "@/lib/db-helpers"
 import { fileSchema } from "@/lib/validations"
 
 /**
@@ -44,39 +39,270 @@ export async function GET(req: NextRequest) {
 
     // Get user details from session
     const userRole = session.user.role
-    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
+    const companyIdStr = session.user.companyId as string | undefined
+    const companyId = companyIdStr && !isNaN(parseInt(companyIdStr)) ? parseInt(companyIdStr) : null
     const department = session.user.department as string
+
+    console.log('[Files API] User details:', {
+      userRole,
+      companyIdStr,
+      companyId,
+      department
+    })
 
     // Parse pagination and filters from URL
     const { searchParams } = new URL(req.url)
     const { page, limit } = parsePagination(searchParams)
     const filters = parseFilters(searchParams)
+    const picOnly = searchParams.get('picOnly') === 'true'
 
-    // Combine filters with company isolation and department-based access
-    // SuperAdmin can see all files, others are restricted to their company
-    const where = combineFileFilters(companyId, department, filters, userRole === 'SuperAdmin')
+    console.log('[Files API] Pagination:', { page, limit, filters, picOnly })
+
+    // Build WHERE conditions
+    const whereConditions: any = {}
+
+    // Multi-tenant isolation (SuperAdmin can see all)
+    if (userRole !== 'SuperAdmin' && companyId) {
+      // Regular users: filter by company through clients table
+      // We'll handle this in the JOIN
+    }
+
+    // Department-based filtering (RBAC)
+    if (userRole !== 'SuperAdmin' && department) {
+      if (department === 'Litigation') {
+        // Litigation users only see Litigation files
+        whereConditions.fileType = 'Litigation'
+      } else if (department === 'Conveyancing') {
+        // Conveyancing users see all property files
+        whereConditions.fileType = { in: ['SPA', 'LOAN', 'POT', 'POC', 'Developer'] }
+      }
+      // Front Desk users (User role) can see all file types - no filter
+      // Marketing, Accounts, HR can also see all file types - no filter
+    }
+
+    // Apply user filters
+    if (filters.fileType) {
+      whereConditions.fileType = filters.fileType
+    }
+    if (filters.fileStatus) {
+      whereConditions['files.fileStatus'] = filters.fileStatus
+    }
+    if (filters.department) {
+      whereConditions['files.department'] = filters.department
+    }
+
+    // Build base SELECT query
+    const baseSelect = `
+      SELECT
+        files.*,
+        clients.id as client_id,
+        clients.name as client_name,
+        clients.email as client_email,
+        clients.phone as client_phone,
+        properties.id as property_id,
+        properties.propertyAddress as property_address,
+        properties.propertyType as property_type,
+        financials.id as financial_id,
+        financials.totalQuotation as financial_totalQuotation,
+        financials.balanceUnpaid as financial_balanceUnpaid
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN properties ON files.propertyId = properties.id
+      LEFT JOIN financials ON files.financialId = financials.id
+    `
+
+    // Build WHERE clause
+    const whereParts: string[] = []
+    const params: any[] = []
+
+    // Company isolation for non-SuperAdmin
+    if (userRole !== 'SuperAdmin' && companyId) {
+      whereParts.push('clients.companyId = ?')
+      params.push(companyId)
+    }
+
+    // File type filter
+    if (whereConditions.fileType) {
+      if (typeof whereConditions.fileType === 'object' && whereConditions.fileType.in) {
+        whereParts.push(`files.fileType IN (${whereConditions.fileType.in.map(() => '?').join(',')})`)
+        params.push(...whereConditions.fileType.in)
+      } else {
+        whereParts.push('files.fileType = ?')
+        params.push(whereConditions.fileType)
+      }
+    }
+
+    // File status filter
+    if (filters.fileStatus) {
+      whereParts.push('files.fileStatus = ?')
+      params.push(filters.fileStatus)
+    }
+
+    // Department filter
+    if (filters.department) {
+      whereParts.push('files.department = ?')
+      params.push(filters.department)
+    }
+
+    // Search filter (refNumber, PIC, client name)
+    if (filters.search) {
+      whereParts.push('(files.refNumber LIKE ? OR files.pic LIKE ? OR clients.name LIKE ?)')
+      const searchTerm = `%${filters.search}%`
+      params.push(searchTerm, searchTerm, searchTerm)
+    }
+
+    // PIC filter - For PIC role users, only show files assigned to them
+    if (picOnly && userRole === 'PIC' && session.user.name) {
+      whereParts.push('files.pic = ?')
+      params.push(session.user.name)
+    }
+
+    const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : ''
+
+    // Ensure params is an array and filter out undefined values
+    const queryParams = Array.isArray(params) ? params.filter(p => p !== undefined) : []
+    const offset = (page - 1) * limit
+
+    // Prepare pagination params
+    const paginationParams = [...queryParams, limit, offset]
+
+    // Debug logging
+    console.log('[Files API] Query details:', {
+      queryParams,
+      limit,
+      offset,
+      whereClause,
+      paramsLength: queryParams.length,
+      paginationParamsLength: paginationParams.length
+    })
+
+    // Build final SQL queries with proper spacing
+    const selectSQL = `
+      ${baseSelect}
+      ${whereClause}
+      ORDER BY files.createdAt DESC
+      LIMIT ? OFFSET ?
+    `.trim()
+
+    const countSQL = `
+      SELECT COUNT(*) as count
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      ${whereClause}
+    `.trim()
 
     // Execute queries in parallel for better performance
-    const [files, total] = await Promise.all([
+    const [files, countResult] = await Promise.all([
       // Fetch files with pagination
-      prisma.file.findMany({
-        where,
-        ...withPagination(page, limit),
-        include: fileIncludes,
-        orderBy: {
-          createdAt: "desc",
-        },
+      query(selectSQL, paginationParams).catch(err => {
+        console.error('[Files API] Query error:', err)
+        console.error('[Files API] SQL:', selectSQL)
+        console.error('[Files API] Params:', paginationParams)
+        throw err
       }),
+
       // Count total matching files
-      prisma.file.count({ where }),
+      queryOne(countSQL, queryParams).catch(err => {
+        console.error('[Files API] Count query error:', err)
+        console.error('[Files API] Count SQL:', countSQL)
+        console.error('[Files API] Count Params:', queryParams)
+        throw err
+      })
     ])
 
+    const total = countResult?.count || 0
+
+    // Fetch file stages for all files (if needed for PIC view)
+    let fileStagesMap: Record<number, any[]> = {}
+    if (picOnly && files.length > 0) {
+      const fileIds = files.map((f: any) => f.id)
+      const fileStages = await query(`
+        SELECT
+          fs.*,
+          sm.stageName,
+          sm.category
+        FROM file_stages fs
+        INNER JOIN stage_masters sm ON fs.stageId = sm.id
+        WHERE fs.fileId IN (${fileIds.map(() => '?').join(',')})
+        ORDER BY fs.createdAt DESC
+      `, fileIds)
+
+      // Group stages by fileId
+      fileStages.forEach((stage: any) => {
+        if (!fileStagesMap[stage.fileId]) {
+          fileStagesMap[stage.fileId] = []
+        }
+        fileStagesMap[stage.fileId].push(stage)
+      })
+    }
+
+    // Transform flat SQL results into nested objects (Prisma-like structure)
+    const transformedFiles = files.map((row: any) => ({
+      id: row.id,
+      refNumber: row.refNumber,
+      pic: row.pic,
+      fileType: row.fileType,
+      dof: row.dof,
+      handoverDate: row.handoverDate,
+      fileStatus: row.fileStatus,
+      fileFrom: row.fileFrom,
+      internalIntroducer: row.internalIntroducer,
+      typeOfCase: row.typeOfCase,
+      pairingFile: row.pairingFile,
+      year: row.year,
+      sourceSheet: row.sourceSheet,
+      department: row.department,
+      actingFor: row.actingFor,
+      bank: row.bank,
+      bankBranch: row.bankBranch,
+      agentBanker: row.agentBanker,
+      agencyBank: row.agencyBank,
+      loanSolicitor: row.loanSolicitor,
+      purchaserSolicitor: row.purchaserSolicitor,
+      vendorSolicitor: row.vendorSolicitor,
+      dateReceivedLI: row.dateReceivedLI,
+      dateClosedFile: row.dateClosedFile,
+      spaDate: row.spaDate,
+      completionDate: row.completionDate,
+      estimatedCompDate: row.estimatedCompDate,
+      currentStageId: row.currentStageId,
+      clientId: row.clientId,
+      propertyId: row.propertyId,
+      financialId: row.financialId,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      // Nested relations
+      client: row.client_id ? {
+        id: row.client_id,
+        name: row.client_name,
+        email: row.client_email,
+        phone: row.client_phone,
+      } : null,
+      property: row.property_id ? {
+        id: row.property_id,
+        propertyAddress: row.property_address,
+        propertyType: row.property_type,
+      } : null,
+      financial: row.financial_id ? {
+        id: row.financial_id,
+        totalQuotation: row.financial_totalQuotation,
+        balanceUnpaid: row.financial_balanceUnpaid,
+      } : null,
+      // File stages (if fetched)
+      fileStages: fileStagesMap[row.id] || [],
+    }))
+
     // Calculate pagination metadata
-    const pagination = getPaginationMeta(total, page, limit)
+    const pagination = {
+      total,
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+    }
 
     return NextResponse.json({
       success: true,
-      data: files,
+      data: transformedFiles,
       pagination,
     })
   } catch (error: any) {
@@ -108,21 +334,20 @@ export async function POST(req: NextRequest) {
     const validatedData = fileSchema.parse(body)
 
     // Check if client belongs to user's company (security check)
-    const client = await prisma.client.findFirst({
-      where: {
-        id: validatedData.clientId,
-        companyId,
-      },
-    })
+    const client = await queryOne<any>(
+      'SELECT * FROM clients WHERE id = ? AND companyId = ?',
+      [validatedData.clientId, companyId]
+    )
 
     if (!client) {
       return errorResponse("Client not found or access denied", 404)
     }
 
     // Check for duplicate reference number
-    const existingFile = await prisma.file.findUnique({
-      where: { refNumber: validatedData.refNumber },
-    })
+    const existingFile = await queryOne<any>(
+      'SELECT id FROM files WHERE refNumber = ?',
+      [validatedData.refNumber]
+    )
 
     if (existingFile) {
       return errorResponse("Reference number already exists", 409)
@@ -134,42 +359,64 @@ export async function POST(req: NextRequest) {
       pic: validatedData.pic,
       fileType: validatedData.fileType,
       dof: validatedData.dof ? new Date(validatedData.dof) : null,
-      handoverDate: validatedData.handoverDate
-        ? new Date(validatedData.handoverDate)
-        : null,
-      fileStatus: validatedData.fileStatus || "Active",
-      fileFrom: validatedData.fileFrom,
-      internalIntroducer: validatedData.internalIntroducer,
-      typeOfCase: validatedData.typeOfCase,
-      pairingFile: validatedData.pairingFile,
+      handoverDate: validatedData.handoverDate ? new Date(validatedData.handoverDate) : null,
+      fileStatus: validatedData.fileStatus || 'Active',
+      fileFrom: validatedData.fileFrom || null,
+      internalIntroducer: validatedData.internalIntroducer || null,
+      typeOfCase: validatedData.typeOfCase || null,
+      pairingFile: validatedData.pairingFile || null,
       year: validatedData.year || new Date().getFullYear(),
       department: validatedData.department || department,
-      client: {
-        connect: { id: validatedData.clientId },
-      },
+      clientId: validatedData.clientId,
+      propertyId: validatedData.propertyId || null,
+      financialId: validatedData.financialId || null,
+      createdAt: new Date(),
+      updatedAt: new Date(),
     }
 
-    // Connect property if provided
-    if (validatedData.propertyId) {
-      fileData.property = {
-        connect: { id: validatedData.propertyId },
-      }
-    }
-
-    // Connect financial if provided
-    if (validatedData.financialId) {
-      fileData.financial = {
-        connect: { id: validatedData.financialId },
-      }
-    }
+    // Build INSERT query
+    const { sql, params } = buildInsertQuery('files', fileData)
 
     // Create file in database
-    const file = await prisma.file.create({
-      data: fileData,
-      include: fileIncludes,
-    })
+    const fileId = await insert(sql, params)
 
-    return successResponse(file, "File created successfully")
+    // Fetch created file with relations
+    const file = await queryOne(`
+      SELECT
+        files.*,
+        clients.id as client_id,
+        clients.name as client_name,
+        clients.email as client_email,
+        properties.id as property_id,
+        properties.propertyAddress as property_address,
+        financials.id as financial_id,
+        financials.totalQuotation as financial_totalQuotation
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN properties ON files.propertyId = properties.id
+      LEFT JOIN financials ON files.financialId = financials.id
+      WHERE files.id = ?
+    `, [fileId])
+
+    // Transform to nested structure
+    const transformedFile = file ? {
+      ...file,
+      client: {
+        id: file.client_id,
+        name: file.client_name,
+        email: file.client_email,
+      },
+      property: file.property_id ? {
+        id: file.property_id,
+        propertyAddress: file.property_address,
+      } : null,
+      financial: file.financial_id ? {
+        id: file.financial_id,
+        totalQuotation: file.financial_totalQuotation,
+      } : null,
+    } : null
+
+    return successResponse(transformedFile, "File created successfully")
   } catch (error: any) {
     // Handle Zod validation errors
     if (error.name === "ZodError") {

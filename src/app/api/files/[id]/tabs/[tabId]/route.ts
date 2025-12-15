@@ -1,7 +1,8 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
+import { auth } from "@/lib/auth"
+
+import { queryOne, execute } from "@/lib/db"
+import { buildUpdateQuery } from "@/lib/query-builder"
 
 /**
  * PATCH /api/files/:id/tabs/:tabId
@@ -9,10 +10,10 @@ import { prisma } from "@/lib/prisma"
  */
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string; tabId: string } }
+  { params }: { params: Promise<{ id: string; tabId: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
     if (!session?.user) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -20,17 +21,18 @@ export async function PATCH(
       )
     }
 
-    const fileId = parseInt(params.id)
-    const tabId = parseInt(params.tabId)
+    const { id, tabId } = await params
+    const fileId = parseInt(id)
+    const tabIdNum = parseInt(tabId)
     const companyId = Number(session.user.companyId)
 
     // Verify file belongs to user's company
-    const file = await prisma.file.findFirst({
-      where: {
-        id: fileId,
-        client: { companyId },
-      },
-    })
+    const file = await queryOne(`
+      SELECT files.*
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE files.id = ? AND clients.companyId = ?
+    `, [fileId, companyId])
 
     if (!file) {
       return NextResponse.json(
@@ -40,12 +42,10 @@ export async function PATCH(
     }
 
     // Verify tab belongs to this file
-    const existingTab = await prisma.fileTab.findFirst({
-      where: {
-        id: tabId,
-        fileId,
-      },
-    })
+    const existingTab = await queryOne(
+      'SELECT * FROM file_type WHERE id = ? AND fileId = ?',
+      [tabIdNum, fileId]
+    )
 
     if (!existingTab) {
       return NextResponse.json(
@@ -80,10 +80,10 @@ export async function PATCH(
     if (body.displayOrder !== undefined) updateData.displayOrder = body.displayOrder
 
     // Update the tab
-    const updatedTab = await prisma.fileTab.update({
-      where: { id: tabId },
-      data: updateData,
-    })
+    const { sql, params: queryParams } = buildUpdateQuery('file_type', updateData, { id: tabIdNum })
+    await execute(sql, queryParams)
+
+    const updatedTab = await queryOne('SELECT * FROM file_type WHERE id = ?', [tabId])
 
     return NextResponse.json({
       success: true,
@@ -105,10 +105,10 @@ export async function PATCH(
  */
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string; tabId: string } }
+  { params }: { params: Promise<{ id: string; tabId: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
     if (!session?.user) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -116,8 +116,9 @@ export async function DELETE(
       )
     }
 
-    const fileId = parseInt(params.id)
-    const tabId = parseInt(params.tabId)
+    const { id, tabId } = await params
+    const fileId = parseInt(id)
+    const tabIdNum = parseInt(tabId)
     const companyId = Number(session.user.companyId)
 
     // Check permissions - only Admin and Manager can delete tabs
@@ -130,12 +131,12 @@ export async function DELETE(
     }
 
     // Verify file belongs to user's company
-    const file = await prisma.file.findFirst({
-      where: {
-        id: fileId,
-        client: { companyId },
-      },
-    })
+    const file = await queryOne(`
+      SELECT files.*
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE files.id = ? AND clients.companyId = ?
+    `, [fileId, companyId])
 
     if (!file) {
       return NextResponse.json(
@@ -145,12 +146,10 @@ export async function DELETE(
     }
 
     // Verify tab belongs to this file
-    const existingTab = await prisma.fileTab.findFirst({
-      where: {
-        id: tabId,
-        fileId,
-      },
-    })
+    const existingTab = await queryOne(
+      'SELECT * FROM file_type WHERE id = ? AND fileId = ?',
+      [tabIdNum, fileId]
+    )
 
     if (!existingTab) {
       return NextResponse.json(
@@ -160,9 +159,7 @@ export async function DELETE(
     }
 
     // Delete the tab
-    await prisma.fileTab.delete({
-      where: { id: tabId },
-    })
+    await execute('DELETE FROM file_type WHERE id = ?', [tabId])
 
     return NextResponse.json({
       success: true,

@@ -6,10 +6,10 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { isSuperAdmin } from "@/lib/rbac"
-import { prisma } from "@/lib/prisma"
+import { queryOne } from "@/lib/db"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Building2, Users, Settings, BarChart3 } from "lucide-react"
+import { Building2, Users, Settings, BarChart3, FileText } from "lucide-react"
 import Link from "next/link"
 
 export default async function SuperAdminDashboardPage() {
@@ -20,13 +20,53 @@ export default async function SuperAdminDashboardPage() {
     redirect("/dashboard")
   }
 
-  // Fetch system statistics
-  const [totalCompanies, totalUsers, activeCompanies, totalClients] = await Promise.all([
-    prisma.company.count(),
-    prisma.user.count(),
-    prisma.company.count({ where: { subscription: { isActive: true } } }),
-    prisma.client.count(),
+  // Fetch system-wide statistics
+  const [
+    totalCompaniesResult,
+    activeCompaniesResult,
+    totalUsersResult,
+    totalClientsResult,
+    totalFilesResult
+  ] = await Promise.all([
+    // Total companies
+    queryOne<{ count: number }>(`
+      SELECT COUNT(*) as count
+      FROM companies
+    `),
+
+    // Active companies (with active subscriptions)
+    queryOne<{ count: number }>(`
+      SELECT COUNT(*) as count
+      FROM companies c
+      INNER JOIN subscriptions s ON c.subscriptionId = s.id
+      WHERE s.isActive = TRUE
+    `),
+
+    // Total users (excluding SuperAdmin)
+    queryOne<{ count: number }>(`
+      SELECT COUNT(*) as count
+      FROM users
+      WHERE role != 'SuperAdmin'
+    `),
+
+    // Total clients across all companies
+    queryOne<{ count: number }>(`
+      SELECT COUNT(*) as count
+      FROM clients
+    `),
+
+    // Total files across all companies
+    queryOne<{ count: number }>(`
+      SELECT COUNT(*) as count
+      FROM files
+    `)
   ])
+
+  const totalCompanies = totalCompaniesResult?.count || 0
+  const activeCompanies = activeCompaniesResult?.count || 0
+  const totalUsers = totalUsersResult?.count || 0
+  const totalClients = totalClientsResult?.count || 0
+  const totalFiles = totalFilesResult?.count || 0
 
   return (
     <div className="space-y-6">
@@ -39,7 +79,7 @@ export default async function SuperAdminDashboardPage() {
       </div>
 
       {/* System Statistics */}
-      <div className="grid gap-4 md:grid-cols-4">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Companies</CardTitle>
@@ -75,6 +115,19 @@ export default async function SuperAdminDashboardPage() {
             <div className="text-2xl font-bold">{totalClients}</div>
             <p className="text-xs text-muted-foreground">
               System-wide
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+            <CardTitle className="text-sm font-medium">Total Files</CardTitle>
+            <FileText className="h-4 w-4 text-muted-foreground" />
+          </CardHeader>
+          <CardContent>
+            <div className="text-2xl font-bold">{totalFiles}</div>
+            <p className="text-xs text-muted-foreground">
+              All case files
             </p>
           </CardContent>
         </Card>
@@ -155,7 +208,7 @@ export default async function SuperAdminDashboardPage() {
             </CardContent>
           </Card>
 
-          {/* Client Management (Link to existing clients page) */}
+          {/* Client Management */}
           <Card className="hover:shadow-lg transition-shadow">
             <CardHeader>
               <div className="flex items-center gap-2">
@@ -170,6 +223,26 @@ export default async function SuperAdminDashboardPage() {
               <Link href="/dashboard/clients">
                 <Button className="w-full" variant="outline">
                   View Clients
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          {/* File Management */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-indigo-600" />
+                <CardTitle>File Management</CardTitle>
+              </div>
+              <CardDescription>
+                View and manage all files across all companies.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/dashboard/files">
+                <Button className="w-full" variant="outline">
+                  View Files
                 </Button>
               </Link>
             </CardContent>

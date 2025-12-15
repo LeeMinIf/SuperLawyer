@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { auth } from '@/lib/auth';
-import { prisma } from '@/lib/prisma';
+import { query } from '@/lib/db';
 
-// GET - Fetch all departments
+// GET - Fetch all departments (unique names only for management)
 export async function GET(req: NextRequest) {
   try {
     const session = await auth();
@@ -14,21 +14,25 @@ export async function GET(req: NextRequest) {
       );
     }
 
-    const departments = await prisma.department.findMany({
-      where: {
-        companyId: parseInt(session.user.companyId),
-      },
-      include: {
-        _count: {
-          select: {
-            users: true,
-          },
-        },
-      },
-      orderBy: {
-        name: 'asc',
-      },
-    });
+    const companyId = parseInt(session.user.companyId);
+
+    // Get unique department names with aggregated data for current company
+    const departments = await query(`
+      SELECT
+        d.name,
+        d.description,
+        d.headOfDepartment,
+        d.color,
+        COUNT(DISTINCT u.id) AS userCount,
+        MIN(d.id) AS id,
+        MAX(d.createdAt) AS createdAt,
+        MAX(d.updatedAt) AS updatedAt
+      FROM departments d
+      LEFT JOIN users u ON d.id = u.departmentId AND u.isActive = TRUE
+      WHERE d.companyId = ?
+      GROUP BY d.name, d.description, d.headOfDepartment, d.color
+      ORDER BY d.name ASC
+    `, [companyId]);
 
     return NextResponse.json({
       success: true,
@@ -74,14 +78,13 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if department already exists
-    const existingDepartment = await prisma.department.findFirst({
-      where: {
-        companyId: parseInt(session.user.companyId),
-        name: name,
-      },
-    });
+    const existingDepartment = await query(`
+      SELECT id FROM departments
+      WHERE companyId = ? AND name = ?
+      LIMIT 1
+    `, [parseInt(session.user.companyId), name]);
 
-    if (existingDepartment) {
+    if (existingDepartment.length > 0) {
       return NextResponse.json(
         { success: false, error: 'Department already exists' },
         { status: 400 }
@@ -89,26 +92,31 @@ export async function POST(req: NextRequest) {
     }
 
     // Create department
-    const department = await prisma.department.create({
-      data: {
-        name,
-        description: description || null,
-        headOfDepartment: headOfDepartment || null,
-        color: color || 'gray',
-        companyId: parseInt(session.user.companyId),
-      },
-      include: {
-        _count: {
-          select: {
-            users: true,
-          },
-        },
-      },
-    });
+    await query(`
+      INSERT INTO departments (name, description, headOfDepartment, color, companyId)
+      VALUES (?, ?, ?, ?, ?)
+    `, [
+      name,
+      description || null,
+      headOfDepartment || null,
+      color || 'gray',
+      parseInt(session.user.companyId)
+    ]);
+
+    // Fetch created department with user count
+    const department = await query(`
+      SELECT
+        d.*,
+        COUNT(u.id) AS userCount
+      FROM departments d
+      LEFT JOIN users u ON d.id = u.departmentId AND u.isActive = TRUE
+      WHERE d.companyId = ? AND d.name = ?
+      GROUP BY d.id
+    `, [parseInt(session.user.companyId), name]);
 
     return NextResponse.json({
       success: true,
-      data: department,
+      data: department[0],
       message: 'Department created successfully',
     });
   } catch (error) {

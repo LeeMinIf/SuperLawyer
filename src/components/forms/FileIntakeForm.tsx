@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+// TODO: Add tabs component
 import {
   FileText,
   User,
@@ -33,9 +33,7 @@ import { cn } from "@/lib/utils"
 // Form validation schema
 const fileIntakeSchema = z.object({
   // File Type & Basic Info
-  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POC", "POT", "DEVELOPER"], {
-    required_error: "Please select a file type",
-  }),
+  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POC", "POT", "DEVELOPER"]),
   fileFrom: z.string().min(1, "Required"),
   internalIntroducer: z.string().optional(),
   typeOfCase: z.string().min(1, "Required"),

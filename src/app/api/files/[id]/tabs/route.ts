@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
+import { auth } from "@/lib/auth"
+
+import { query, queryOne, insert } from "@/lib/db"
 
 /**
  * GET /api/files/:id/tabs
@@ -9,10 +9,10 @@ import { prisma } from "@/lib/prisma"
  */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
     if (!session?.user) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -20,16 +20,17 @@ export async function GET(
       )
     }
 
-    const fileId = parseInt(params.id)
+    const { id } = await params
+    const fileId = parseInt(id)
     const companyId = Number(session.user.companyId)
 
     // Verify file belongs to user's company
-    const file = await prisma.file.findFirst({
-      where: {
-        id: fileId,
-        client: { companyId },
-      },
-    })
+    const file = await queryOne(`
+      SELECT files.*
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE files.id = ? AND clients.companyId = ?
+    `, [fileId, companyId])
 
     if (!file) {
       return NextResponse.json(
@@ -39,10 +40,10 @@ export async function GET(
     }
 
     // Fetch all tabs for this file, ordered by displayOrder
-    const tabs = await prisma.fileTab.findMany({
-      where: { fileId },
-      orderBy: { displayOrder: "asc" },
-    })
+    const tabs = await query(
+      'SELECT * FROM file_type WHERE fileId = ? ORDER BY displayOrder ASC',
+      [fileId]
+    )
 
     return NextResponse.json({
       success: true,
@@ -63,10 +64,10 @@ export async function GET(
  */
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
     if (!session?.user) {
       return NextResponse.json(
         { success: false, error: "Unauthorized" },
@@ -74,16 +75,17 @@ export async function POST(
       )
     }
 
-    const fileId = parseInt(params.id)
+    const { id } = await params
+    const fileId = parseInt(id)
     const companyId = Number(session.user.companyId)
 
     // Verify file belongs to user's company
-    const file = await prisma.file.findFirst({
-      where: {
-        id: fileId,
-        client: { companyId },
-      },
-    })
+    const file = await queryOne(`
+      SELECT files.*
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE files.id = ? AND clients.companyId = ?
+    `, [fileId, companyId])
 
     if (!file) {
       return NextResponse.json(
@@ -103,35 +105,41 @@ export async function POST(
     }
 
     // Get the highest displayOrder to append new tab at the end
-    const lastTab = await prisma.fileTab.findFirst({
-      where: { fileId },
-      orderBy: { displayOrder: "desc" },
-    })
+    const lastTab = await queryOne(
+      'SELECT * FROM file_type WHERE fileId = ? ORDER BY displayOrder DESC LIMIT 1',
+      [fileId]
+    )
 
     const displayOrder = lastTab ? lastTab.displayOrder + 1 : 0
 
     // Create the tab
-    const tab = await prisma.fileTab.create({
-      data: {
-        fileId,
-        tabName: body.tabName,
-        tabType: body.tabType || null,
-        description: body.description || null,
-        fileName: body.fileName || null,
-        fileUrl: body.fileUrl || null,
-        fileSize: body.fileSize || null,
-        mimeType: body.mimeType || null,
-        status: body.status || "Pending",
-        isRequired: body.isRequired || false,
-        receivedDate: body.receivedDate ? new Date(body.receivedDate) : null,
-        verifiedDate: body.verifiedDate ? new Date(body.verifiedDate) : null,
-        verifiedBy: body.verifiedBy || null,
-        pageCount: body.pageCount || null,
-        notes: body.notes || null,
-        tags: body.tags ? JSON.stringify(body.tags) : null,
-        displayOrder,
-      },
-    })
+    const tabId = await insert(`
+      INSERT INTO file_type (
+        fileId, tabName, tabType, description, fileName, fileUrl, fileSize,
+        mimeType, status, isRequired, receivedDate, verifiedDate, verifiedBy,
+        pageCount, notes, tags, displayOrder
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `, [
+      fileId,
+      body.tabName,
+      body.tabType || null,
+      body.description || null,
+      body.fileName || null,
+      body.fileUrl || null,
+      body.fileSize || null,
+      body.mimeType || null,
+      body.status || "Pending",
+      body.isRequired || false,
+      body.receivedDate ? new Date(body.receivedDate) : null,
+      body.verifiedDate ? new Date(body.verifiedDate) : null,
+      body.verifiedBy || null,
+      body.pageCount || null,
+      body.notes || null,
+      body.tags ? JSON.stringify(body.tags) : null,
+      displayOrder
+    ])
+
+    const tab = await queryOne('SELECT * FROM file_type WHERE id = ?', [tabId])
 
     return NextResponse.json({
       success: true,

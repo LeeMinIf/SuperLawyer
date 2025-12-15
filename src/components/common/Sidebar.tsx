@@ -67,6 +67,13 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     frontDesk: false,
   });
 
+  // Auto-expand Front Desk for User role on initial load
+  useEffect(() => {
+    if (session?.user?.role === 'User') {
+      setExpandedSections(prev => ({ ...prev, frontDesk: true }));
+    }
+  }, [session?.user?.role]);
+
   const toggleSection = (section: string) => {
     setExpandedSections(prev => ({
       ...prev,
@@ -182,12 +189,13 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
             { href: '/dashboard/accounts/reports', label: 'Reports', icon: <BarChart3 size={20} /> },
           ];
 
-        case 'POT/POC':
+        case 'Conveyancing':
           return [
             ...baseMenu,
             { href: '/dashboard/property', label: 'Property', icon: <Building2 size={20} /> },
             { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
-            { href: '/dashboard/pot-poc/perfection', label: 'Title Perfection', icon: <FileCheck size={20} /> },
+            { href: '/dashboard/conveyancing/files', label: 'Property Files', icon: <FileText size={20} /> },
+            { href: '/dashboard/conveyancing/tat-compliance', label: 'TAT Compliance', icon: <AlertCircle size={20} /> },
           ];
 
         case 'Litigation':
@@ -196,14 +204,6 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
             { href: '/dashboard/stages', label: 'Case Stages', icon: <ListChecks size={20} />, badge: stats.stages },
             { href: '/dashboard/litigation/court-dates', label: 'Court Dates', icon: <Calendar size={20} /> },
             { href: '/dashboard/litigation/cases', label: 'Active Cases', icon: <Shield size={20} /> },
-          ];
-
-        case 'CO TAT':
-          return [
-            ...baseMenu,
-            { href: '/dashboard/stages', label: 'Stages', icon: <ListChecks size={20} />, badge: stats.stages },
-            { href: '/dashboard/co-tat/timeline', label: 'Timeline', icon: <Clock size={20} /> },
-            { href: '/dashboard/co-tat/compliance', label: 'TAT Compliance', icon: <AlertCircle size={20} /> },
           ];
 
         case 'HR':
@@ -243,17 +243,15 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
   const departmentItems: SidebarItem[] = (userRole === 'Admin' || userRole === 'Manager' || userRole === 'SuperAdmin')
     ? [
         { href: '/dashboard/departments/marketing', label: 'Marketing', icon: <Megaphone size={20} /> },
-        { href: '/dashboard/departments/pot-poc', label: 'POT/POC', icon: <Building2 size={20} /> },
+        { href: '/dashboard/departments/conveyancing', label: 'Conveyancing', icon: <Building2 size={20} /> },
         { href: '/dashboard/departments/litigation', label: 'Litigation', icon: <Shield size={20} /> },
         { href: '/dashboard/departments/accounts', label: 'Accounts', icon: <Calculator size={20} /> },
-        { href: '/dashboard/departments/co-tat', label: 'CO TAT', icon: <ListChecks size={20} /> },
         { href: '/dashboard/departments/hr', label: 'HR', icon: <Users2 size={20} /> },
       ]
     : [];
 
-  // SuperAdmin menu items
+  // SuperAdmin menu items (removed redundant dashboard link)
   const superAdminItems: SidebarItem[] = [
-    { href: '/dashboard/superadmin', label: 'SuperAdmin', icon: <Crown size={20} /> },
     { href: '/dashboard/superadmin/users', label: 'User Management', icon: <Shield size={20} /> },
     { href: '/dashboard/superadmin/companies', label: 'Company Management', icon: <Building2 size={20} /> },
   ];
@@ -440,12 +438,12 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                     <button
                       onClick={() => !isCollapsed && toggleSection('fileManagement')}
                       className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
-                        (pathname.startsWith('/dashboard/files') || pathname.startsWith('/dashboard/new-file') || pathname.startsWith('/dashboard/stages'))
+                        (pathname.startsWith('/dashboard/files') || pathname.startsWith('/dashboard/new-file') || pathname.startsWith('/dashboard/stages') || pathname.startsWith('/dashboard/my-files') || pathname.startsWith('/dashboard/update-stages'))
                           ? 'bg-gray-800 text-white font-medium'
                           : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                       } ${isCollapsed ? 'justify-center' : ''}`}
                     >
-                      <span className={(pathname.startsWith('/dashboard/files') || pathname.startsWith('/dashboard/new-file') || pathname.startsWith('/dashboard/stages')) ? 'text-blue-500' : ''}>
+                      <span className={(pathname.startsWith('/dashboard/files') || pathname.startsWith('/dashboard/new-file') || pathname.startsWith('/dashboard/stages') || pathname.startsWith('/dashboard/my-files') || pathname.startsWith('/dashboard/update-stages')) ? 'text-blue-500' : ''}>
                         <FolderOpen size={20} />
                       </span>
                       {!isCollapsed && (
@@ -463,52 +461,90 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
                     {!isCollapsed && expandedSections.fileManagement && (
                       <div className="ml-6 space-y-1 border-l border-gray-700/30 pl-3">
-                        <Link
-                          href="/dashboard/files"
-                          onClick={handleLinkClick}
-                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
-                            pathname === '/dashboard/files'
-                              ? 'bg-gray-800/50 text-white'
-                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
-                          }`}
-                        >
-                          <FolderOpen size={16} />
-                          <span>All Files</span>
-                          {stats.files > 0 && (
-                            <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
-                              {stats.files}
-                            </span>
-                          )}
-                        </Link>
-                        <Link
-                          href="/dashboard/new-file"
-                          onClick={handleLinkClick}
-                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
-                            pathname === '/dashboard/new-file'
-                              ? 'bg-gray-800/50 text-white'
-                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
-                          }`}
-                        >
-                          <FolderOpen size={16} />
-                          <span>New File</span>
-                        </Link>
-                        <Link
-                          href="/dashboard/stages"
-                          onClick={handleLinkClick}
-                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
-                            pathname === '/dashboard/stages'
-                              ? 'bg-gray-800/50 text-white'
-                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
-                          }`}
-                        >
-                          <ListChecks size={16} />
-                          <span>Stages</span>
-                          {stats.stages > 0 && (
-                            <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
-                              {stats.stages}
-                            </span>
-                          )}
-                        </Link>
+                        {/* PIC Role - Show My Files and Update Stages */}
+                        {userRole === 'PIC' ? (
+                          <>
+                            <Link
+                              href="/dashboard/my-files"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/my-files'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <FolderOpen size={16} />
+                              <span>My Files</span>
+                              {stats.files > 0 && (
+                                <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                                  {stats.files}
+                                </span>
+                              )}
+                            </Link>
+                            <Link
+                              href="/dashboard/update-stages"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/update-stages'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <ListChecks size={16} />
+                              <span>Update Stages</span>
+                            </Link>
+                          </>
+                        ) : (
+                          <>
+                            {/* Non-PIC Roles - Show All Files, New File, Stages */}
+                            <Link
+                              href="/dashboard/files"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/files'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <FolderOpen size={16} />
+                              <span>All Files</span>
+                              {stats.files > 0 && (
+                                <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                                  {stats.files}
+                                </span>
+                              )}
+                            </Link>
+                            <Link
+                              href="/dashboard/new-file"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/new-file'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <FolderOpen size={16} />
+                              <span>New File</span>
+                            </Link>
+                            <Link
+                              href="/dashboard/stages"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/stages'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <ListChecks size={16} />
+                              <span>Stages</span>
+                              {stats.stages > 0 && (
+                                <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                                  {stats.stages}
+                                </span>
+                              )}
+                            </Link>
+                          </>
+                        )}
                       </div>
                     )}
                   </>
