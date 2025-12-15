@@ -14,7 +14,7 @@ import {
   Hammer,
   Plus
 } from "lucide-react"
-import { prisma } from "@/lib/prisma"
+import { query } from "@/lib/db"
 
 export default async function FrontDeskDashboardPage() {
   const session = await auth()
@@ -46,20 +46,20 @@ export default async function FrontDeskDashboardPage() {
 
   const companyId = Number(session.user.companyId)
 
-  // Get file counts by type for this company
-  const filesByType = await prisma.files.groupBy({
-    by: ['fileType'],
-    where: {
-      clients: {
-        companyId: companyId
-      }
-    },
-    _count: { id: true }
-  })
+  // Get file counts by type for this company (using native MySQL)
+  const filesByType = await query(`
+    SELECT
+      f.fileType,
+      COUNT(f.id) as count
+    FROM files f
+    INNER JOIN clients c ON f.clientId = c.id
+    WHERE c.companyId = ?
+    GROUP BY f.fileType
+  `, [companyId])
 
   // Convert to a map for easy lookup
-  const fileCountMap = filesByType.reduce((acc, item) => {
-    acc[item.fileType] = item._count.id
+  const fileCountMap = filesByType.reduce((acc: Record<string, number>, item: any) => {
+    acc[item.fileType] = item.count
     return acc
   }, {} as Record<string, number>)
 
@@ -148,85 +148,120 @@ export default async function FrontDeskDashboardPage() {
   ]
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      {/* Header */}
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Front Desk Dashboard</h1>
-          <p className="text-muted-foreground mt-2">
-            Welcome back, {session.user.name} - Manage file entries by type
-          </p>
+    <div className="space-y-6">
+      {/* Page Header */}
+      <div>
+        <h1 className="text-3xl font-bold text-foreground">Front Desk Dashboard</h1>
+        <p className="text-muted-foreground">
+          Data entry for all file types
+        </p>
+      </div>
+
+      {/* Quick Actions */}
+      <Card className="border-blue-200 bg-gradient-to-br from-blue-50 to-blue-100 dark:from-blue-950 dark:to-blue-900">
+        <CardHeader>
+          <CardTitle className="text-blue-900 dark:text-blue-100">Quick Actions</CardTitle>
+          <CardDescription className="text-blue-700 dark:text-blue-300">
+            Common tasks for Front Desk staff
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-wrap gap-3">
+          <Link href="/dashboard/front-desk-intake">
+            <Button className="bg-blue-600 hover:bg-blue-700">
+              <Plus className="mr-2 h-4 w-4" />
+              New File Entry
+            </Button>
+          </Link>
+          <Link href="/dashboard/front-desk/import">
+            <Button variant="outline">
+              <FileText className="mr-2 h-4 w-4" />
+              Import CSV
+            </Button>
+          </Link>
+          <Link href="/dashboard/front-desk/export">
+            <Button variant="outline">
+              <FileText className="mr-2 h-4 w-4" />
+              Export CSV
+            </Button>
+          </Link>
+          <Link href="/dashboard/files">
+            <Button variant="outline">
+              <FolderOpen className="mr-2 h-4 w-4" />
+              View All Files
+            </Button>
+          </Link>
+        </CardContent>
+      </Card>
+
+      {/* File Type Cards */}
+      <div>
+        <h2 className="text-2xl font-semibold mb-4">File Types</h2>
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+          {fileTypes.map((fileType) => {
+            const Icon = fileType.icon
+            const count = fileCountMap[fileType.type] || 0
+
+            return (
+              <Link
+                key={fileType.type}
+                href={`/dashboard/front-desk-intake?type=${fileType.type}`}
+                className="group"
+              >
+                <Card className={`transition-all duration-200 hover:shadow-lg hover:scale-105 border-2 ${fileType.color} border-opacity-20`}>
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                      <div className={`p-3 rounded-lg ${fileType.color} text-white`}>
+                        <Icon className="h-6 w-6" />
+                      </div>
+                      <span className="text-2xl font-bold text-foreground">{count}</span>
+                    </div>
+                  </CardHeader>
+                  <CardContent>
+                    <h3 className="font-semibold text-lg text-foreground mb-1">{fileType.label}</h3>
+                    <p className="text-sm text-muted-foreground">{fileType.description}</p>
+                    <div className="mt-4">
+                      <Button
+                        className={`w-full ${fileType.color} ${fileType.hoverColor} text-white`}
+                        size="sm"
+                      >
+                        <Plus className="mr-2 h-4 w-4" />
+                        Create New
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              </Link>
+            )
+          })}
         </div>
-        <Link href="/dashboard/front-desk-intake">
-          <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg">
-            <Plus className="w-4 h-4 mr-2" />
-            New File Entry
-          </Button>
-        </Link>
       </div>
 
-      {/* File Type Cards Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-        {fileTypes.map((fileType) => {
-          const Icon = fileType.icon
-          const count = fileCountMap[fileType.type] || 0
-
-          return (
-            <Link
-              key={fileType.type}
-              href={`/dashboard/front-desk/files/${fileType.type}`}
-            >
-              <Card className={`cursor-pointer transition-all hover:shadow-xl hover:scale-105 border-2 ${fileType.hoverColor} hover:border-transparent group`}>
-                <CardHeader className="pb-3">
-                  <div className={`w-12 h-12 rounded-lg ${fileType.color} flex items-center justify-center mb-3 group-hover:scale-110 transition-transform`}>
-                    <Icon className="w-6 h-6 text-white" />
-                  </div>
-                  <CardTitle className="text-xl font-bold text-foreground">
-                    {fileType.label}
-                  </CardTitle>
-                  <CardDescription className="text-sm">
-                    {fileType.description}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="text-3xl font-bold text-foreground">{count}</p>
-                      <p className="text-xs text-muted-foreground">Total files</p>
-                    </div>
-                    <div className={`w-10 h-10 rounded-full ${fileType.color} bg-opacity-10 flex items-center justify-center`}>
-                      <span className={`text-sm font-bold ${fileType.color.replace('bg-', 'text-')}`}>
-                        →
-                      </span>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          )
-        })}
-      </div>
-
-      {/* Quick Stats */}
+      {/* Stats Summary */}
       <Card>
         <CardHeader>
-          <CardTitle>Quick Summary</CardTitle>
-          <CardDescription>Your file entry statistics</CardDescription>
+          <CardTitle>Summary</CardTitle>
+          <CardDescription>Total files by type</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-2">
-          <div className="flex justify-between items-center">
-            <span className="font-medium text-foreground">Total Files Entered:</span>
-            <span className="text-2xl font-bold text-foreground">
-              {Object.values(fileCountMap).reduce((sum, count) => sum + count, 0)}
-            </span>
-          </div>
-          <div className="flex justify-between items-center">
-            <span className="font-medium text-foreground">Most Common Type:</span>
-            <span className="text-lg font-semibold text-foreground">
-              {filesByType.length > 0
-                ? filesByType.sort((a, b) => b._count.id - a._count.id)[0].fileType
-                : "N/A"}
-            </span>
+        <CardContent>
+          <div className="space-y-2">
+            {fileTypes.map((fileType) => {
+              const count = fileCountMap[fileType.type] || 0
+              const total = Object.values(fileCountMap).reduce((sum: number, val: number) => sum + val, 0)
+              const percentage = total > 0 ? ((count / total) * 100).toFixed(1) : '0.0'
+
+              return (
+                <div key={fileType.type} className="flex items-center justify-between py-2 border-b last:border-0">
+                  <div className="flex items-center gap-3">
+                    <div className={`w-3 h-3 rounded-full ${fileType.color}`}></div>
+                    <span className="font-medium text-foreground">{fileType.label}</span>
+                  </div>
+                  <div className="flex items-center gap-4">
+                    <span className="text-sm text-muted-foreground">{percentage}%</span>
+                    <span className="font-semibold text-foreground min-w-[3rem] text-right">{count}</span>
+                  </div>
+                </div>
+              )
+            })}
           </div>
         </CardContent>
       </Card>

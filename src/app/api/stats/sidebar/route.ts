@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
+import { queryOne } from "@/lib/db"
 
 /**
  * GET /api/stats/sidebar
@@ -9,33 +9,44 @@ import { prisma } from "@/lib/prisma"
 export async function GET(req: NextRequest) {
   try {
     const session = await auth()
-    if (!session?.user?.companyId) {
+    if (!session?.user) {
       return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 })
     }
 
-    const companyId = Number(session.user.companyId)
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? Number(session.user.companyId) : null
 
     // Fetch counts in parallel
-    const [filesCount, clientsCount, stagesCount] = await Promise.all([
-      // Total files for this company
-      prisma.file.count({
-        where: {
-          client: {
-            companyId: companyId
-          }
-        }
-      }),
+    let filesCount = 0
+    let clientsCount = 0
+    let stagesCount = 0
 
-      // Total clients for this company
-      prisma.client.count({
-        where: { companyId: companyId }
-      }),
-
-      // Total stages for this company
-      prisma.stageMaster.count({
-        where: { companyId: companyId }
-      })
-    ])
+    if (userRole === 'SuperAdmin') {
+      // SuperAdmin can see all data
+      const [filesResult, clientsResult, stagesResult] = await Promise.all([
+        queryOne('SELECT COUNT(*) as count FROM files'),
+        queryOne('SELECT COUNT(*) as count FROM clients'),
+        queryOne('SELECT COUNT(*) as count FROM stage_masters')
+      ])
+      filesCount = filesResult?.count || 0
+      clientsCount = clientsResult?.count || 0
+      stagesCount = stagesResult?.count || 0
+    } else if (companyId !== null) {
+      // Regular users see only their company's data
+      const [filesResult, clientsResult, stagesResult] = await Promise.all([
+        queryOne(`
+          SELECT COUNT(*) as count
+          FROM files
+          INNER JOIN clients ON files.clientId = clients.id
+          WHERE clients.companyId = ?
+        `, [companyId]),
+        queryOne('SELECT COUNT(*) as count FROM clients WHERE companyId = ?', [companyId]),
+        queryOne('SELECT COUNT(*) as count FROM stage_masters WHERE companyId = ?', [companyId])
+      ])
+      filesCount = filesResult?.count || 0
+      clientsCount = clientsResult?.count || 0
+      stagesCount = stagesResult?.count || 0
+    }
 
     return NextResponse.json({
       success: true,

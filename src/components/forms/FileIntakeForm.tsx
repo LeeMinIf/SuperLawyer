@@ -1,7 +1,7 @@
 "use client"
 
 import { useState } from "react"
-import { useForm, useFieldArray } from "react-hook-form"
+import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
 import { Button } from "@/components/ui/button"
@@ -16,7 +16,7 @@ import {
 } from "@/components/ui/select"
 import { Textarea } from "@/components/ui/textarea"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
+// TODO: Add tabs component
 import {
   FileText,
   User,
@@ -26,46 +26,23 @@ import {
   CheckCircle2,
   ArrowRight,
   ArrowLeft,
-  Loader2,
-  Plus,
-  Trash2
+  Loader2
 } from "lucide-react"
 import { cn } from "@/lib/utils"
 
 // Form validation schema
 const fileIntakeSchema = z.object({
-  // File Basic Information (NEW FIELDS)
-  refNumber: z.string().min(1, "Reference number is required"), // Manual input by Front Desk
-  pic: z.string().min(1, "PIC is required"), // Person In Charge
-  dof: z.string().min(1, "Date of File is required"), // Date of File
-  handoverDate: z.string().optional(), // Handover Date
-  denningNumber: z.string().optional(), // Denning Number (optional)
-  quotationNumber: z.string().optional(), // Quotation Number (optional)
-  fileStatus: z.string().optional(), // File Status
-
-  // File Type & Source Info
-  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POT", "POC", "POT&POC", "DEVELOPER", "DOC/DRR", "AUCTION"], {
-    required_error: "Please select a file type",
-  }),
-  branchName: z.string().optional(), // Branch Name - for all file types
+  // File Type & Basic Info
+  fileType: z.enum(["LOAN", "SPA", "LITIGATION", "POC", "POT", "DEVELOPER"]),
   fileFrom: z.string().min(1, "Required"),
   internalIntroducer: z.string().optional(),
   typeOfCase: z.string().min(1, "Required"),
-  pairingFile: z.enum(["YES", "NO"]).optional(),
 
-  // Litigation-specific fields
-  typeOfMatter: z.string().optional(), // For LITIGATION: COSEC, PUSAKA, CIVIL, HIBAH, SYARIAH or custom
-  customTypeOfMatter: z.string().optional(), // Custom type of matter if user adds new one
-
-  // Client Information (MULTIPLE CLIENTS SUPPORT)
-  clients: z.array(
-    z.object({
-      name: z.string().min(1, "Client name is required"),
-      nric: z.string().optional(),
-      phone: z.string().optional(),
-      address: z.string().optional(),
-    })
-  ).min(1, "At least one client is required"),
+  // Client Information
+  clientName: z.string().min(1, "Client name is required"),
+  clientNric: z.string().optional(),
+  clientPhone: z.string().optional(),
+  clientAddress: z.string().optional(),
 
   // For SPA - Vendor Information
   vendorName: z.string().optional(),
@@ -76,8 +53,6 @@ const fileIntakeSchema = z.object({
   // Property Information
   propertyType: z.string().optional(),
   propertyAddress: z.string().optional(),
-  titleType: z.enum(["FREEHOLD", "LEASEHOLD", "STRATA"]).optional(), // NEW: Title Type
-  projectName: z.string().optional(), // NEW: Project Name (dynamic based on file type)
   purchasePrice: z.string().optional(),
   loanAmount: z.string().optional(),
 
@@ -89,6 +64,7 @@ const fileIntakeSchema = z.object({
 
   // Additional Information
   remarks: z.string().optional(),
+  pairingFile: z.enum(["YES", "NO"]).optional(),
 })
 
 type FileIntakeFormData = z.infer<typeof fileIntakeSchema>
@@ -105,8 +81,6 @@ export function FileIntakeForm() {
   const [currentStep, setCurrentStep] = useState(1)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [fileType, setFileType] = useState<string>("")
-  const [customMatters, setCustomMatters] = useState<string[]>([]) // Store custom type of matters
-  const [showCustomMatterInput, setShowCustomMatterInput] = useState(false)
 
   const {
     register,
@@ -114,48 +88,30 @@ export function FileIntakeForm() {
     formState: { errors },
     watch,
     setValue,
-    control,
   } = useForm<FileIntakeFormData>({
     resolver: zodResolver(fileIntakeSchema),
     defaultValues: {
       pairingFile: "NO",
-      clients: [{ name: "", nric: "", phone: "", address: "" }], // Start with 1 client
     },
   })
 
-  // For dynamic client fields
-  const { fields: clientFields, append: appendClient, remove: removeClient } = useFieldArray({
-    control,
-    name: "clients",
-  })
-
   const watchedFileType = watch("fileType")
-  const watchedTypeOfMatter = watch("typeOfMatter")
 
   const onSubmit = async (data: FileIntakeFormData) => {
     setIsSubmitting(true)
     try {
-      console.log("Submitting data:", data) // Debug log
-
       const response = await fetch("/api/files/intake", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       })
 
-      const result = await response.json()
-      console.log("Response:", result) // Debug log
-
-      if (!response.ok) {
-        throw new Error(result.error || "Failed to submit")
-      }
+      if (!response.ok) throw new Error("Failed to submit")
 
       alert("File created successfully!")
       window.location.reload()
     } catch (error) {
-      console.error("Submit error:", error) // Debug log
-      const errorMessage = error instanceof Error ? error.message : "Error creating file. Please try again."
-      alert(errorMessage)
+      alert("Error creating file. Please try again.")
     } finally {
       setIsSubmitting(false)
     }
@@ -176,70 +132,6 @@ export function FileIntakeForm() {
   const isSPA = watchedFileType === "SPA"
   const isLoan = watchedFileType === "LOAN"
   const isLitigation = watchedFileType === "LITIGATION"
-  const isPOTandPOC = watchedFileType === "POT&POC"
-  const isPOCOnly = watchedFileType === "POC"
-
-  // Company/Project Name options based on File Type
-  const getProjectOptions = () => {
-    switch (watchedFileType) {
-      case "LOAN":
-        return [
-          "Projek Kubang Kerian",
-          "Quality Homes",
-          "Perakku",
-          "SANCO",
-          "CONVEY",
-        ]
-      case "SPA":
-        return [
-          "Perakku",
-          "Quality Homes",
-          "SANCO",
-          "SANCO QH Perak",
-          "CONVEY",
-        ]
-      case "LITIGATION":
-        return ["Hanawasi"]
-      case "POT&POC":
-        return [
-          "Setapak Rivierra",
-          "Vista Dedanau",
-          "Adelia2",
-          "PPAM Dalur",
-          "Idaman Abadi",
-          "Taman Mutiara Impian",
-          "Jintan",
-          "Bandar Bukit Mahkota",
-          "Youth City",
-          "Alpinia",
-          "Nexus",
-          "Aura Residence",
-          "Seri Temenggung",
-          "Masreca 19",
-        ]
-      case "POC":
-        return [
-          "PPAM Ketumbar",
-          "Residensi Mutiara",
-          "Residensi Skyawani-V",
-          "Gamuda",
-          "Pudina",
-          "PPAM Kasturi",
-          "Casa Bayu",
-        ]
-      case "DEVELOPER":
-        return [
-          "Projek Taman Salak Idaman",
-          "PPAM Setapak",
-          "Mutiara Hill",
-          "Shorea Garden",
-          "Residensi Flora Hijauan",
-          "Business Loan",
-        ]
-      default:
-        return []
-    }
-  }
 
   return (
     <div className="w-full max-w-5xl mx-auto p-6 space-y-6">
@@ -253,7 +145,7 @@ export function FileIntakeForm() {
                   "w-12 h-12 rounded-full flex items-center justify-center border-2 transition-all",
                   currentStep >= step.id
                     ? "bg-blue-600 border-blue-600 text-white"
-                    : "bg-background dark:bg-gray-800 border-gray-300 dark:border-gray-600 text-gray-400 dark:text-gray-500"
+                    : "bg-white border-gray-300 text-gray-400"
                 )}
               >
                 <step.icon className="w-5 h-5" />
@@ -261,7 +153,7 @@ export function FileIntakeForm() {
               <span
                 className={cn(
                   "text-xs mt-2 font-medium",
-                  currentStep >= step.id ? "text-blue-600 dark:text-blue-400" : "text-gray-400 dark:text-gray-500"
+                  currentStep >= step.id ? "text-blue-600" : "text-gray-400"
                 )}
               >
                 {step.name}
@@ -271,7 +163,7 @@ export function FileIntakeForm() {
               <div
                 className={cn(
                   "h-1 flex-1 mx-2 transition-all",
-                  currentStep > step.id ? "bg-blue-600" : "bg-gray-200 dark:bg-gray-700"
+                  currentStep > step.id ? "bg-blue-600" : "bg-gray-200"
                 )}
               />
             )}
@@ -282,7 +174,7 @@ export function FileIntakeForm() {
       {/* Form Content */}
       <form onSubmit={handleSubmit(onSubmit)}>
         <Card className="shadow-lg">
-          <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50 dark:from-blue-950/30 dark:to-indigo-950/30">
+          <CardHeader className="bg-gradient-to-r from-blue-50 to-indigo-50">
             <CardTitle className="text-2xl">New File Intake</CardTitle>
             <CardDescription>
               Fill in the details to create a new file entry
@@ -292,7 +184,7 @@ export function FileIntakeForm() {
             {/* Step 1: File Type */}
             {currentStep === 1 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <h3 className="text-lg font-semibold text-foreground">
+                <h3 className="text-lg font-semibold text-gray-900">
                   File Type & Source
                 </h3>
 
@@ -315,12 +207,9 @@ export function FileIntakeForm() {
                         <SelectItem value="LOAN">LOAN - Loan Application</SelectItem>
                         <SelectItem value="SPA">SPA - Sale & Purchase Agreement</SelectItem>
                         <SelectItem value="LITIGATION">LITIGATION - Legal Case</SelectItem>
-                        <SelectItem value="POT">POT - Perfection of Transfer</SelectItem>
                         <SelectItem value="POC">POC - Perfection of Charge</SelectItem>
-                        <SelectItem value="POT&POC">POT & POC - Combined</SelectItem>
+                        <SelectItem value="POT">POT - Perfection of Transfer</SelectItem>
                         <SelectItem value="DEVELOPER">DEVELOPER - Developer Sale</SelectItem>
-                        <SelectItem value="DOC/DRR">DOC/DRR - Documentation & Registration</SelectItem>
-                        <SelectItem value="AUCTION">AUCTION - Auction Sale</SelectItem>
                       </SelectContent>
                     </Select>
                     {errors.fileType && (
@@ -328,155 +217,23 @@ export function FileIntakeForm() {
                     )}
                   </div>
 
-                  {/* Company/Project Name - Dynamic based on File Type */}
-                  {getProjectOptions().length > 0 && (
-                    <div className="space-y-2">
-                      <Label htmlFor="projectName" className="text-sm font-medium">
-                        Company/Project Name
-                      </Label>
-                      <Select onValueChange={(value) => setValue("projectName", value)}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select project name" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {getProjectOptions().map((project) => (
-                            <SelectItem key={project} value={project}>
-                              {project}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  )}
-
-                  {/* Type of Matter (LITIGATION only) */}
-                  {isLitigation && (
-                    <div className="space-y-2">
-                      <Label htmlFor="typeOfMatter" className="text-sm font-medium">
-                        Type of Matter <span className="text-red-500">*</span>
-                      </Label>
-                      <div className="flex gap-2">
-                        <Select
-                          onValueChange={(value) => {
-                            if (value === "ADD_CUSTOM") {
-                              setShowCustomMatterInput(true)
-                            } else {
-                              setValue("typeOfMatter", value)
-                              setShowCustomMatterInput(false)
-                            }
-                          }}
-                        >
-                          <SelectTrigger className="flex-1">
-                            <SelectValue placeholder="Select matter type" />
-                          </SelectTrigger>
-                          <SelectContent>
-                            <SelectItem value="COSEC">COSEC</SelectItem>
-                            <SelectItem value="PUSAKA">PUSAKA</SelectItem>
-                            <SelectItem value="CIVIL">CIVIL</SelectItem>
-                            <SelectItem value="HIBAH">HIBAH</SelectItem>
-                            <SelectItem value="SYARIAH">SYARIAH</SelectItem>
-                            {customMatters.map((matter) => (
-                              <SelectItem key={matter} value={matter}>
-                                {matter}
-                              </SelectItem>
-                            ))}
-                            <SelectItem value="ADD_CUSTOM" className="text-blue-600 font-medium">
-                              + Add Custom Type
-                            </SelectItem>
-                          </SelectContent>
-                        </Select>
-                      </div>
-
-                      {/* Custom Type of Matter Input */}
-                      {showCustomMatterInput && (
-                        <div className="flex gap-2 mt-2">
-                          <Input
-                            id="customTypeOfMatter"
-                            placeholder="Enter custom type of matter"
-                            {...register("customTypeOfMatter")}
-                            className="flex-1"
-                          />
-                          <Button
-                            type="button"
-                            size="sm"
-                            onClick={() => {
-                              const customValue = watch("customTypeOfMatter")
-                              if (customValue && customValue.trim()) {
-                                setCustomMatters([...customMatters, customValue.trim().toUpperCase()])
-                                setValue("typeOfMatter", customValue.trim().toUpperCase())
-                                setValue("customTypeOfMatter", "")
-                                setShowCustomMatterInput(false)
-                              }
-                            }}
-                            className="bg-green-600 hover:bg-green-700"
-                          >
-                            <Plus className="w-4 h-4 mr-1" />
-                            Add
-                          </Button>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => {
-                              setShowCustomMatterInput(false)
-                              setValue("customTypeOfMatter", "")
-                            }}
-                          >
-                            Cancel
-                          </Button>
-                        </div>
-                      )}
-
-                      {watchedTypeOfMatter && (
-                        <p className="text-sm text-green-600">
-                          Selected: <strong>{watchedTypeOfMatter}</strong>
-                        </p>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Branch Name - MOVED HERE (before Type of Case) */}
-                  <div className="space-y-2">
-                    <Label htmlFor="branchName" className="text-sm font-medium">
-                      Branch Name
-                    </Label>
-                    <Input
-                      id="branchName"
-                      placeholder="Type the branch name"
-                      {...register("branchName")}
-                    />
-                  </div>
-
                   {/* Type of Case */}
                   <div className="space-y-2">
                     <Label htmlFor="typeOfCase" className="text-sm font-medium">
                       Type of Case <span className="text-red-500">*</span>
                     </Label>
-
-                    {/* LITIGATION: Text Input */}
-                    {isLitigation ? (
-                      <Input
-                        id="typeOfCase"
-                        placeholder="Enter type of case"
-                        {...register("typeOfCase")}
-                        className={errors.typeOfCase ? "border-red-500" : ""}
-                      />
-                    ) : (
-                      /* Non-LITIGATION: Dropdown */
-                      <Select onValueChange={(value) => setValue("typeOfCase", value)}>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select case type" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="SUBSALE">Subsale</SelectItem>
-                          <SelectItem value="REFINANCING">Refinancing</SelectItem>
-                          <SelectItem value="AUCTION">Auction</SelectItem>
-                          <SelectItem value="DEVELOPER">Developer</SelectItem>
-                          <SelectItem value="BUSINESS LOAN">Business Loan</SelectItem>
-                        </SelectContent>
-                      </Select>
-                    )}
-
+                    <Select onValueChange={(value) => setValue("typeOfCase", value)}>
+                      <SelectTrigger>
+                        <SelectValue placeholder="Select case type" />
+                      </SelectTrigger>
+                      <SelectContent>
+                        <SelectItem value="SUBSALE">Subsale</SelectItem>
+                        <SelectItem value="REFINANCING">Refinancing</SelectItem>
+                        <SelectItem value="AUCTION">Auction</SelectItem>
+                        <SelectItem value="DEVELOPER">Developer</SelectItem>
+                        <SelectItem value="BUSINESS LOAN">Business Loan</SelectItem>
+                      </SelectContent>
+                    </Select>
                     {errors.typeOfCase && (
                       <p className="text-sm text-red-500">{errors.typeOfCase.message}</p>
                     )}
@@ -514,107 +271,6 @@ export function FileIntakeForm() {
                       placeholder="Staff who brought in this file"
                       {...register("internalIntroducer")}
                     />
-                  </div>
-
-                  {/* REF NUMBER - Manual input */}
-                  <div className="space-y-2">
-                    <Label htmlFor="refNumber" className="text-sm font-medium">
-                      Reference Number <span className="text-red-500">*</span>
-                    </Label>
-                    <Input
-                      id="refNumber"
-                      placeholder="e.g., AHS/SPA/01/12-24/IAM"
-                      {...register("refNumber")}
-                    />
-                    {errors.refNumber && (
-                      <p className="text-sm text-red-500">{errors.refNumber.message}</p>
-                    )}
-                  </div>
-
-                  {/* PIC - Person In Charge */}
-                  <div className="space-y-2">
-                    <Label htmlFor="pic" className="text-sm font-medium">
-                      PIC (Person In Charge) <span className="text-red-500">*</span>
-                    </Label>
-                    <Input
-                      id="pic"
-                      placeholder="e.g., LINA, ANIS, FAZ"
-                      {...register("pic")}
-                    />
-                    {errors.pic && (
-                      <p className="text-sm text-red-500">{errors.pic.message}</p>
-                    )}
-                  </div>
-
-                  {/* D.O.F - Date of File */}
-                  <div className="space-y-2">
-                    <Label htmlFor="dof" className="text-sm font-medium">
-                      Date of File (D.O.F) <span className="text-red-500">*</span>
-                    </Label>
-                    <Input
-                      id="dof"
-                      type="date"
-                      {...register("dof")}
-                    />
-                    {errors.dof && (
-                      <p className="text-sm text-red-500">{errors.dof.message}</p>
-                    )}
-                  </div>
-
-                  {/* Handover Date */}
-                  <div className="space-y-2">
-                    <Label htmlFor="handoverDate" className="text-sm font-medium">
-                      Handover Date
-                    </Label>
-                    <Input
-                      id="handoverDate"
-                      type="date"
-                      {...register("handoverDate")}
-                    />
-                  </div>
-
-                  {/* Denning Number */}
-                  <div className="space-y-2">
-                    <Label htmlFor="denningNumber" className="text-sm font-medium">
-                      Denning Number
-                    </Label>
-                    <Input
-                      id="denningNumber"
-                      placeholder="e.g., 1000-4645"
-                      {...register("denningNumber")}
-                    />
-                  </div>
-
-                  {/* Quotation Number */}
-                  <div className="space-y-2">
-                    <Label htmlFor="quotationNumber" className="text-sm font-medium">
-                      Quotation Number
-                    </Label>
-                    <Input
-                      id="quotationNumber"
-                      placeholder="e.g., Q07719/Q07720"
-                      {...register("quotationNumber")}
-                    />
-                  </div>
-
-                  {/* File Status */}
-                  <div className="space-y-2">
-                    <Label htmlFor="fileStatus" className="text-sm font-medium">
-                      File Status
-                    </Label>
-                    <Select onValueChange={(value) => setValue("fileStatus", value)}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select file status" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="NEW">NEW</SelectItem>
-                        <SelectItem value="PENDING">PENDING</SelectItem>
-                        <SelectItem value="ACTIVE">ACTIVE</SelectItem>
-                        <SelectItem value="ADVISE">ADVISE</SelectItem>
-                        <SelectItem value="CLOSE">CLOSE</SelectItem>
-                        <SelectItem value="CANCEL">CANCEL</SelectItem>
-                      </SelectContent>
-                    </Select>
                   </div>
 
                   {/* Pairing File (for SPA/LOAN) */}
@@ -663,99 +319,66 @@ export function FileIntakeForm() {
             {/* Step 2: Client Information */}
             {currentStep === 2 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <div className="flex items-center justify-between">
-                  <h3 className="text-lg font-semibold text-foreground">
-                    {isSPA ? "Purchaser Information" : "Client Information"}
-                  </h3>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => appendClient({ name: "", nric: "", phone: "", address: "" })}
-                    className="bg-blue-600 hover:bg-blue-700"
-                  >
-                    <Plus className="w-4 h-4 mr-1" />
-                    Add Client
-                  </Button>
-                </div>
+                <h3 className="text-lg font-semibold text-gray-900">
+                  {isSPA ? "Purchaser Information" : "Client Information"}
+                </h3>
 
-                {/* Multiple Clients */}
-                {clientFields.map((field, index) => (
-                  <div key={field.id} className="border border-border dark:border-gray-700 rounded-lg p-4 space-y-4 bg-white dark:bg-gray-800/30">
-                    <div className="flex items-center justify-between mb-2">
-                      <h4 className="font-medium text-foreground">
-                        Client #{index + 1}
-                      </h4>
-                      {clientFields.length > 1 && (
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => removeClient(index)}
-                        >
-                          <Trash2 className="w-4 h-4 mr-1" />
-                          Remove
-                        </Button>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div className="space-y-2">
-                        <Label htmlFor={`clients.${index}.name`} className="text-sm font-medium">
-                          {isSPA ? "Purchaser" : "Client"} Name <span className="text-red-500">*</span>
-                        </Label>
-                        <Input
-                          id={`clients.${index}.name`}
-                          placeholder="Full name"
-                          {...register(`clients.${index}.name` as const)}
-                          className={errors.clients?.[index]?.name ? "border-red-500" : ""}
-                        />
-                        {errors.clients?.[index]?.name && (
-                          <p className="text-sm text-red-500">{errors.clients[index]?.name?.message}</p>
-                        )}
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor={`clients.${index}.nric`} className="text-sm font-medium">
-                          NRIC / Company No
-                        </Label>
-                        <Input
-                          id={`clients.${index}.nric`}
-                          placeholder="e.g., 901010-05-1234"
-                          {...register(`clients.${index}.nric` as const)}
-                        />
-                      </div>
-
-                      <div className="space-y-2">
-                        <Label htmlFor={`clients.${index}.phone`} className="text-sm font-medium">
-                          Contact Number
-                        </Label>
-                        <Input
-                          id={`clients.${index}.phone`}
-                          placeholder="e.g., 60123456789"
-                          {...register(`clients.${index}.phone` as const)}
-                        />
-                      </div>
-
-                      <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor={`clients.${index}.address`} className="text-sm font-medium">
-                          Address
-                        </Label>
-                        <Textarea
-                          id={`clients.${index}.address`}
-                          placeholder="Full address"
-                          rows={2}
-                          {...register(`clients.${index}.address` as const)}
-                        />
-                      </div>
-                    </div>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-2">
+                    <Label htmlFor="clientName" className="text-sm font-medium">
+                      {isSPA ? "Purchaser" : "Client"} Name <span className="text-red-500">*</span>
+                    </Label>
+                    <Input
+                      id="clientName"
+                      placeholder="Full name"
+                      {...register("clientName")}
+                      className={errors.clientName ? "border-red-500" : ""}
+                    />
+                    {errors.clientName && (
+                      <p className="text-sm text-red-500">{errors.clientName.message}</p>
+                    )}
                   </div>
-                ))}
+
+                  <div className="space-y-2">
+                    <Label htmlFor="clientNric" className="text-sm font-medium">
+                      NRIC / Company No
+                    </Label>
+                    <Input
+                      id="clientNric"
+                      placeholder="e.g., 901010-05-1234"
+                      {...register("clientNric")}
+                    />
+                  </div>
+
+                  <div className="space-y-2">
+                    <Label htmlFor="clientPhone" className="text-sm font-medium">
+                      Contact Number
+                    </Label>
+                    <Input
+                      id="clientPhone"
+                      placeholder="e.g., 60123456789"
+                      {...register("clientPhone")}
+                    />
+                  </div>
+
+                  <div className="space-y-2 md:col-span-2">
+                    <Label htmlFor="clientAddress" className="text-sm font-medium">
+                      Address
+                    </Label>
+                    <Textarea
+                      id="clientAddress"
+                      placeholder="Full address"
+                      rows={2}
+                      {...register("clientAddress")}
+                    />
+                  </div>
+                </div>
 
                 {/* Vendor Information (SPA only) */}
                 {isSPA && (
                   <>
-                    <hr className="my-6 border-border dark:border-gray-700" />
-                    <h3 className="text-lg font-semibold text-foreground">
+                    <hr className="my-6" />
+                    <h3 className="text-lg font-semibold text-gray-900">
                       Vendor Information
                     </h3>
 
@@ -801,7 +424,7 @@ export function FileIntakeForm() {
             {/* Step 3: Property Information */}
             {currentStep === 3 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <h3 className="text-lg font-semibold text-foreground">
+                <h3 className="text-lg font-semibold text-gray-900">
                   Property Details
                 </h3>
 
@@ -817,30 +440,10 @@ export function FileIntakeForm() {
                       <SelectContent>
                         <SelectItem value="APARTMENT">Apartment</SelectItem>
                         <SelectItem value="TERRACE">Terrace House</SelectItem>
-                        <SelectItem value="DOUBLE STOREY TERRACE">Double Storey Terrace</SelectItem>
-                        <SelectItem value="SINGLE STOREY TERRACE">Single Storey Terrace</SelectItem>
                         <SelectItem value="SEMI-D">Semi-Detached</SelectItem>
-                        <SelectItem value="DOUBLE STOREY SEMI-D">Double Storey Semi-D</SelectItem>
                         <SelectItem value="BUNGALOW">Bungalow</SelectItem>
-                        <SelectItem value="FLAT">Flat / Pangsapuri</SelectItem>
+                        <SelectItem value="FLAT">Flat</SelectItem>
                         <SelectItem value="COMMERCIAL">Commercial</SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
-
-                  {/* Title Type - NEW FIELD */}
-                  <div className="space-y-2">
-                    <Label htmlFor="titleType" className="text-sm font-medium">
-                      Title Type
-                    </Label>
-                    <Select onValueChange={(value) => setValue("titleType", value as any)}>
-                      <SelectTrigger>
-                        <SelectValue placeholder="Select title type" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        <SelectItem value="FREEHOLD">Freehold</SelectItem>
-                        <SelectItem value="LEASEHOLD">Leasehold</SelectItem>
-                        <SelectItem value="STRATA">Strata Title</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -863,7 +466,7 @@ export function FileIntakeForm() {
             {/* Step 4: Financial Information */}
             {currentStep === 4 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <h3 className="text-lg font-semibold text-foreground">
+                <h3 className="text-lg font-semibold text-gray-900">
                   Financial & Agency Details
                 </h3>
 
@@ -960,236 +563,37 @@ export function FileIntakeForm() {
             {/* Step 5: Review */}
             {currentStep === 5 && (
               <div className="space-y-6 animate-in fade-in-50 duration-300">
-                <h3 className="text-lg font-semibold text-foreground flex items-center gap-2">
-                  <CheckCircle2 className="w-5 h-5 text-green-600 dark:text-green-400" />
+                <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
+                  <CheckCircle2 className="w-5 h-5 text-green-600" />
                   Review & Submit
                 </h3>
-                <p className="text-sm text-muted-foreground">
-                  Please review all information before submitting. Empty fields will be shown as "-"
+                <p className="text-sm text-gray-600">
+                  Please review all information before submitting
                 </p>
 
-                {/* File Type & Source Section */}
-                <div className="bg-blue-50 dark:bg-blue-950/20 rounded-lg p-6 space-y-4 border border-blue-200 dark:border-blue-900">
-                  <h4 className="font-semibold text-blue-900 dark:text-blue-200 flex items-center gap-2">
-                    <FileText className="w-4 h-4" />
-                    File Type & Source Information
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
+                <div className="bg-gray-50 rounded-lg p-6 space-y-4">
+                  <div className="grid grid-cols-2 gap-4 text-sm">
                     <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Reference Number:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("refNumber") || "-"}</p>
+                      <span className="font-medium text-gray-700">File Type:</span>
+                      <p className="text-gray-900">{watch("fileType") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">File Type:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("fileType") || "-"}</p>
+                      <span className="font-medium text-gray-700">Case Type:</span>
+                      <p className="text-gray-900">{watch("typeOfCase") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Branch Name:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("branchName") || "-"}</p>
+                      <span className="font-medium text-gray-700">Client Name:</span>
+                      <p className="text-gray-900">{watch("clientName") || "-"}</p>
                     </div>
                     <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Type of Case:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("typeOfCase") || "-"}</p>
+                      <span className="font-medium text-gray-700">Contact:</span>
+                      <p className="text-gray-900">{watch("clientPhone") || "-"}</p>
                     </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">PIC (Person In Charge):</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("pic") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Date of File (D.O.F):</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">
-                        {watch("dof") ? new Date(watch("dof") as string).toLocaleDateString("en-MY") : "-"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Handover Date:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">
-                        {watch("handoverDate") ? new Date(watch("handoverDate") as string).toLocaleDateString("en-MY") : "-"}
-                      </p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Denning Number:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("denningNumber") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Quotation Number:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("quotationNumber") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">File Status:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("fileStatus") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">File From:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("fileFrom") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Internal Introducer:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("internalIntroducer") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Pairing File:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("pairingFile") || "-"}</p>
-                    </div>
-                    {isSPA && (
-                      <div>
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Acting For:</span>
-                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("actingFor") || "-"}</p>
-                      </div>
-                    )}
-                    {/* Type of Matter for LITIGATION */}
-                    {isLitigation && (
-                      <div>
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Type of Matter:</span>
-                        <p className="text-blue-700 dark:text-blue-400 mt-1 font-semibold">
-                          {watch("typeOfMatter") || "-"}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                {/* Client Information Section - MULTIPLE CLIENTS */}
-                <div className="bg-green-50 dark:bg-green-950/20 rounded-lg p-6 space-y-4 border border-green-200 dark:border-green-900">
-                  <h4 className="font-semibold text-green-900 dark:text-green-200 flex items-center gap-2">
-                    <User className="w-4 h-4" />
-                    {isSPA ? "Purchaser" : "Client"} Information ({watch("clients")?.length || 0} Client{(watch("clients")?.length || 0) > 1 ? 's' : ''})
-                  </h4>
-
-                  {/* Loop through all clients */}
-                  {watch("clients")?.map((client, index) => (
-                    <div key={index} className="border-l-4 border-green-600 dark:border-green-400 pl-4 py-2">
-                      <p className="font-semibold text-green-800 dark:text-green-300 mb-2">Client #{index + 1}</p>
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                        <div>
-                          <span className="font-semibold text-gray-900 dark:text-gray-300">Name:</span>
-                          <p className="text-gray-800 dark:text-gray-100 mt-1">{client.name || "-"}</p>
-                        </div>
-                        <div>
-                          <span className="font-semibold text-gray-900 dark:text-gray-300">NRIC / Company No:</span>
-                          <p className="text-gray-800 dark:text-gray-100 mt-1">{client.nric || "-"}</p>
-                        </div>
-                        <div>
-                          <span className="font-semibold text-gray-900 dark:text-gray-300">Contact Number:</span>
-                          <p className="text-gray-800 dark:text-gray-100 mt-1">{client.phone || "-"}</p>
-                        </div>
-                        <div className="md:col-span-2">
-                          <span className="font-semibold text-gray-900 dark:text-gray-300">Address:</span>
-                          <p className="text-gray-800 dark:text-gray-100 mt-1">{client.address || "-"}</p>
-                        </div>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-
-                {/* Vendor Information (SPA only) */}
-                {isSPA && (
-                  <div className="bg-purple-50 dark:bg-purple-950/20 rounded-lg p-6 space-y-4 border border-purple-200 dark:border-purple-900">
-                    <h4 className="font-semibold text-purple-900 dark:text-purple-200 flex items-center gap-2">
-                      <User className="w-4 h-4" />
-                      Vendor Information
-                    </h4>
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                      <div>
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Vendor Name:</span>
-                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("vendorName") || "-"}</p>
-                      </div>
-                      <div>
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Vendor NRIC:</span>
-                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("vendorNric") || "-"}</p>
-                      </div>
-                      <div>
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Vendor Contact:</span>
-                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("vendorPhone") || "-"}</p>
-                      </div>
+                    <div className="col-span-2">
+                      <span className="font-medium text-gray-700">Property:</span>
+                      <p className="text-gray-900">{watch("propertyAddress") || "-"}</p>
                     </div>
                   </div>
-                )}
-
-                {/* Property Information Section */}
-                <div className="bg-orange-50 dark:bg-orange-950/20 rounded-lg p-6 space-y-4 border border-orange-200 dark:border-orange-900">
-                  <h4 className="font-semibold text-orange-900 dark:text-orange-200 flex items-center gap-2">
-                    <Home className="w-4 h-4" />
-                    Property Details
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                    {watch("projectName") && (
-                      <div className="md:col-span-2">
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Company/Project Name:</span>
-                        <p className="text-orange-700 dark:text-orange-400 mt-1 font-semibold">
-                          {watch("projectName")}
-                        </p>
-                      </div>
-                    )}
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Property Type:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("propertyType") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Title Type:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("titleType") || "-"}</p>
-                    </div>
-                    <div className="md:col-span-2">
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Property Address:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("propertyAddress") || "-"}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Financial & Agency Information Section */}
-                <div className="bg-yellow-50 dark:bg-yellow-950/20 rounded-lg p-6 space-y-4 border border-yellow-200 dark:border-yellow-900">
-                  <h4 className="font-semibold text-yellow-900 dark:text-yellow-200 flex items-center gap-2">
-                    <DollarSign className="w-4 h-4" />
-                    Financial & Agency Details
-                  </h4>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">
-                    {isSPA && (
-                      <div>
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Purchase Price (RM):</span>
-                        <p className="text-gray-800 dark:text-gray-100 mt-1">
-                          {watch("purchasePrice") ? `RM ${Number(watch("purchasePrice")).toLocaleString()}` : "-"}
-                        </p>
-                      </div>
-                    )}
-                    {isLoan && (
-                      <div>
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Loan Amount (RM):</span>
-                        <p className="text-gray-800 dark:text-gray-100 mt-1">
-                          {watch("loanAmount") ? `RM ${Number(watch("loanAmount")).toLocaleString()}` : "-"}
-                        </p>
-                      </div>
-                    )}
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">{isLoan ? "Bank" : "Agency"}:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("agencyBank") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">{isLoan ? "Banker Name" : "Agent Name"}:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("agentBanker") || "-"}</p>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">{isLoan ? "Banker Contact" : "Agent Contact"}:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("agentPhone") || "-"}</p>
-                    </div>
-                    {isLoan && (
-                      <div>
-                        <span className="font-semibold text-gray-900 dark:text-gray-300">Bank Branch:</span>
-                        <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("bankBranch") || "-"}</p>
-                      </div>
-                    )}
-                    <div className="md:col-span-2">
-                      <span className="font-semibold text-gray-900 dark:text-gray-300">Remarks / Notes:</span>
-                      <p className="text-gray-800 dark:text-gray-100 mt-1">{watch("remarks") || "-"}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Warning for empty required fields */}
-                <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-300 dark:border-amber-900 rounded-lg p-4">
-                  <p className="text-sm text-amber-800 dark:text-amber-200">
-                    <strong>Note:</strong> Please ensure all required fields (marked with *) are filled.
-                    Empty optional fields will be saved as blank.
-                  </p>
                 </div>
               </div>
             )}

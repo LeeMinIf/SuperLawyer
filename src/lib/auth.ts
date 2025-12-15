@@ -1,7 +1,7 @@
 // NextAuth.js v5 Configuration
 import NextAuth from "next-auth"
 import Credentials from "next-auth/providers/credentials"
-import { prisma } from "@/lib/prisma"
+import { queryOne } from "@/lib/db"
 import bcrypt from "bcryptjs"
 import { z } from "zod"
 
@@ -28,17 +28,25 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
 
         const { email, password } = validatedFields.data
 
-        // Find user in database
-        const user = await prisma.users.findUnique({
-          where: { email },
-          include: {
-            companies: {
-              include: {
-                subscriptions: true,
-              },
-            },
-          },
-        })
+        // Find user in database with company and subscription info
+        const user = await queryOne<any>(`
+          SELECT
+            u.id,
+            u.email,
+            u.name,
+            u.password,
+            u.role,
+            u.companyId,
+            u.departmentId,
+            d.name AS departmentName,
+            c.name AS companyName,
+            s.isActive AS subscriptionActive
+          FROM users u
+          LEFT JOIN departments d ON u.departmentId = d.id
+          LEFT JOIN companies c ON u.companyId = c.id
+          LEFT JOIN subscriptions s ON c.subscriptionId = s.id
+          WHERE u.email = ? AND u.isActive = TRUE
+        `, [email])
 
         if (!user) {
           return null
@@ -52,7 +60,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         }
 
         // Check if company subscription is active (skip for SuperAdmin - they have no company)
-        if (user.company && !user.company.subscription.isActive) {
+        if (user.companyId && user.subscriptionActive === false) {
           return null
         }
 
@@ -62,9 +70,9 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           email: user.email,
           name: user.name,
           role: user.role,
-          department: user.department,
+          department: user.departmentName || null,
           companyId: user.companyId?.toString() || null,
-          companyName: user.company?.name || "RUBIX",
+          companyName: user.companyName || "RUBIX",
         }
       },
     }),
@@ -72,11 +80,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
   callbacks: {
     async jwt({ token, user }) {
       if (user) {
-        token.id = user.id
-        token.role = user.role
-        token.department = user.department
-        token.companyId = user.companyId
-        token.companyName = user.companyName
+        token.id = user.id || ""
+        token.role = user.role || ""
+        token.department = user.department || ""
+        token.companyId = user.companyId || ""
+        token.companyName = user.companyName || ""
       }
       return token
     },

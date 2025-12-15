@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, insert } from "@/lib/db"
+import { buildSelectQuery, buildInsertQuery } from "@/lib/query-builder"
 
 /**
  * GET /api/stages
@@ -35,13 +36,15 @@ export async function GET(req: NextRequest) {
     }
 
     // Fetch stages
-    const stages = await prisma.stageMaster.findMany({
+    const { sql, params } = buildSelectQuery('stage_masters', {
       where,
-      orderBy: [
-        { fileType: "asc" },
-        { sequenceOrder: "asc" },
-      ],
+      orderBy: {
+        fileType: 'asc',
+        sequenceOrder: 'asc',
+      },
     })
+
+    const stages = await query(sql, params)
 
     return NextResponse.json({
       success: true,
@@ -89,14 +92,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if stage code already exists for this company
-    const existingStage = await prisma.stageMaster.findUnique({
-      where: {
-        companyId_stageCode: {
-          companyId: companyId,
-          stageCode,
-        },
-      },
-    })
+    const existingStage = await queryOne(
+      'SELECT * FROM stage_masters WHERE companyId = ? AND stageCode = ?',
+      [companyId, stageCode]
+    )
 
     if (existingStage) {
       return NextResponse.json(
@@ -106,17 +105,18 @@ export async function POST(req: NextRequest) {
     }
 
     // Create stage
-    const stage = await prisma.stageMaster.create({
-      data: {
-        companyId: companyId,
-        stageCode,
-        stageName,
-        stageDescription,
-        category,
-        fileType,
-        sequenceOrder,
-      },
+    const { sql, params } = buildInsertQuery('stage_masters', {
+      companyId: companyId,
+      stageCode,
+      stageName,
+      stageDescription: stageDescription || null,
+      category,
+      fileType: fileType || null,
+      sequenceOrder,
     })
+
+    const stageId = await insert(sql, params)
+    const stage = await queryOne('SELECT * FROM stage_masters WHERE id = ?', [stageId])
 
     return NextResponse.json({
       success: true,

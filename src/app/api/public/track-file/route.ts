@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { query } from "@/lib/db"
 
 /**
  * POST /api/public/track-file
@@ -23,85 +23,45 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Build search query
-    const where: any = {
-      refNumber: {
-        equals: refNumber.trim(),
-        mode: 'insensitive' as const
-      }
-    }
+    // Build SQL query with JOINs
+    let sql = `
+      SELECT
+        files.*,
+        clients.name as client_name,
+        clients.nric as client_nric,
+        clients.phone as client_phone,
+        properties.propertyAddress as property_address,
+        properties.propertyType as property_type,
+        properties.unitNo as property_unit_no,
+        financials.totalQuotation as financial_total_quotation,
+        financials.statusPayment as financial_status_payment
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN properties ON files.propertyId = properties.id
+      LEFT JOIN financials ON files.financialId = financials.id
+      WHERE files.refNumber = ?
+    `
+
+    const params: any[] = [refNumber.trim()]
 
     // Add client verification for security
-    if (clientName || nric) {
-      where.client = {
-        OR: []
-      }
-
-      if (clientName) {
-        where.client.OR.push({
-          name: {
-            contains: clientName.trim(),
-            mode: 'insensitive' as const
-          }
-        })
-      }
-
-      if (nric) {
-        where.client.OR.push({
-          nric: {
-            equals: nric.trim(),
-            mode: 'insensitive' as const
-          }
-        })
-      }
+    if (clientName && nric) {
+      sql += ' AND (clients.name LIKE ? OR clients.nric = ?)'
+      params.push(`%${clientName.trim()}%`, nric.trim())
+    } else if (clientName) {
+      sql += ' AND clients.name LIKE ?'
+      params.push(`%${clientName.trim()}%`)
+    } else if (nric) {
+      sql += ' AND clients.nric = ?'
+      params.push(nric.trim())
     }
 
-    // Search for file with all related data
-    const file = await prisma.file.findFirst({
-      where,
-      include: {
-        client: {
-          select: {
-            name: true,
-            nric: true,
-            phone: true,
-            // Don't expose full client details
-          }
-        },
-        property: {
-          select: {
-            propertyAddress: true,
-            propertyType: true,
-            unitNo: true,
-            // Don't expose financial property details
-          }
-        },
-        financial: {
-          select: {
-            totalQuotation: true,
-            statusPayment: true,
-            // Don't expose detailed financial info
-          }
-        },
-        fileStages: {
-          include: {
-            stage: {
-              select: {
-                stageCode: true,
-                stageName: true,
-                stageDescription: true,
-                sequenceOrder: true,
-              }
-            }
-          },
-          orderBy: {
-            createdAt: 'desc'
-          }
-        }
-      }
-    })
+    sql += ' LIMIT 1'
 
-    if (!file) {
+    // Search for file
+    const files = await query(sql, params)
+
+    if (files.length === 0) {
       return NextResponse.json(
         {
           success: false,
@@ -110,6 +70,22 @@ export async function POST(req: NextRequest) {
         { status: 404 }
       )
     }
+
+    const file = files[0]
+
+    // Fetch file stages
+    const fileStages = await query(`
+      SELECT
+        file_stages.*,
+        stage_masters.stageCode,
+        stage_masters.stageName,
+        stage_masters.stageDescription,
+        stage_masters.sequenceOrder
+      FROM file_stages
+      INNER JOIN stage_masters ON file_stages.stageId = stage_masters.id
+      WHERE file_stages.fileId = ?
+      ORDER BY file_stages.createdAt DESC
+    `, [file.id])
 
     // Return file data with stages
     return NextResponse.json({
@@ -120,31 +96,31 @@ export async function POST(req: NextRequest) {
         fileStatus: file.fileStatus,
         dof: file.dof,
         client: {
-          name: file.client.name,
+          name: file.client_name,
           // Only return partial NRIC for privacy (e.g., 900101-**-****)
-          nric: file.client.nric ? maskNric(file.client.nric) : null,
+          nric: file.client_nric ? maskNric(file.client_nric) : null,
         },
-        property: file.property ? {
-          address: file.property.propertyAddress,
-          type: file.property.propertyType,
-          unitNo: file.property.unitNo,
+        property: file.property_address ? {
+          address: file.property_address,
+          type: file.property_type,
+          unitNo: file.property_unit_no,
         } : null,
-        financial: file.financial ? {
-          totalQuotation: file.financial.totalQuotation,
-          statusPayment: file.financial.statusPayment,
+        financial: file.financial_total_quotation ? {
+          totalQuotation: file.financial_total_quotation,
+          statusPayment: file.financial_status_payment,
         } : null,
-        stages: file.fileStages.map(fs => ({
-          stageCode: fs.stage.stageCode,
-          stageName: fs.stage.stageName,
-          stageDescription: fs.stage.stageDescription,
-          sequenceOrder: fs.stage.sequenceOrder,
+        stages: fileStages.map((fs: any) => ({
+          stageCode: fs.stageCode,
+          stageName: fs.stageName,
+          stageDescription: fs.stageDescription,
+          sequenceOrder: fs.sequenceOrder,
           date: fs.date,
           status: fs.status,
           remarks: fs.remarks,
           completedAt: fs.createdAt,
         })),
         // Calculate progress percentage
-        progress: calculateProgress(file.fileStages, file.fileType),
+        progress: calculateProgress(fileStages, file.fileType),
       }
     })
   } catch (error: any) {

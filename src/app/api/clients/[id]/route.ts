@@ -9,14 +9,13 @@
  */
 
 import { NextRequest, NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, execute } from "@/lib/db"
 import {
   successResponse,
   errorResponse,
   requireAuth,
   handleApiError,
 } from "@/lib/api-utils"
-import { clientIncludes } from "@/lib/db-helpers"
 import { clientSchema } from "@/lib/validations"
 
 /**
@@ -25,41 +24,73 @@ import { clientSchema } from "@/lib/validations"
  */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Require authentication
     const session = await requireAuth()
     const companyId = parseInt(session.user.companyId as string)
 
-    const clientId = parseInt(params.id)
+    const { id } = await params;
+    const clientId = parseInt(id)
 
     if (isNaN(clientId)) {
       return errorResponse("Invalid client ID", 400)
     }
 
     // Fetch client with company isolation
-    const client = await prisma.client.findFirst({
-      where: {
-        id: clientId,
-        companyId, // Ensure client belongs to user's company
-      },
-      include: {
-        ...clientIncludes,
-        files: {
-          include: {
-            property: true,
-            financial: true,
-          },
-          orderBy: {
-            createdAt: "desc",
-          },
-        },
-      },
-    })
+    const clientData = await queryOne(`
+      SELECT
+        c.*,
+        comp.name AS company_name
+      FROM clients c
+      LEFT JOIN companies comp ON c.companyId = comp.id
+      WHERE c.id = ? AND c.companyId = ?
+    `, [clientId, companyId])
 
-    if (!client) {
+    if (!clientData) {
       return errorResponse("Client not found", 404)
+    }
+
+    // Fetch client's files with property and financial info
+    const filesData = await query(`
+      SELECT
+        f.*,
+        p.id AS property_id,
+        p.propertyAddress AS property_propertyAddress,
+        p.propertyType AS property_propertyType,
+        fin.id AS financial_id,
+        fin.totalQuotation AS financial_totalQuotation,
+        fin.statusPayment AS financial_statusPayment
+      FROM files f
+      LEFT JOIN properties p ON f.propertyId = p.id
+      LEFT JOIN financials fin ON f.financialId = fin.id
+      WHERE f.clientId = ?
+      ORDER BY f.createdAt DESC
+    `, [clientId])
+
+    // Transform files to include nested objects
+    const files = filesData.map((f: any) => ({
+      ...f,
+      property: f.property_id ? {
+        id: f.property_id,
+        propertyAddress: f.property_propertyAddress,
+        propertyType: f.property_propertyType
+      } : null,
+      financial: f.financial_id ? {
+        id: f.financial_id,
+        totalQuotation: f.financial_totalQuotation,
+        statusPayment: f.financial_statusPayment
+      } : null
+    }))
+
+    // Construct final client object
+    const client = {
+      ...clientData,
+      company: clientData.company_name ? {
+        name: clientData.company_name
+      } : null,
+      files
     }
 
     return successResponse(client)
@@ -74,14 +105,15 @@ export async function GET(
  */
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Require authentication
     const session = await requireAuth()
     const companyId = parseInt(session.user.companyId as string)
 
-    const clientId = parseInt(params.id)
+    const { id } = await params;
+    const clientId = parseInt(id)
 
     if (isNaN(clientId)) {
       return errorResponse("Invalid client ID", 400)
@@ -97,12 +129,10 @@ export async function PUT(
     const validatedData = clientSchema.partial().parse(body)
 
     // Check if client exists and belongs to user's company
-    const existingClient = await prisma.client.findFirst({
-      where: {
-        id: clientId,
-        companyId,
-      },
-    })
+    const existingClient = await queryOne(`
+      SELECT * FROM clients
+      WHERE id = ? AND companyId = ?
+    `, [clientId, companyId])
 
     if (!existingClient) {
       return errorResponse("Client not found", 404)
@@ -110,25 +140,66 @@ export async function PUT(
 
     // Check for duplicate NRIC (if updating NRIC)
     if (validatedData.nric && validatedData.nric !== existingClient.nric) {
-      const duplicate = await prisma.client.findFirst({
-        where: {
-          companyId,
-          nric: validatedData.nric,
-          id: { not: clientId }, // Exclude current client
-        },
-      })
+      const duplicate = await queryOne(`
+        SELECT id FROM clients
+        WHERE companyId = ? AND nric = ? AND id != ?
+      `, [companyId, validatedData.nric, clientId])
 
       if (duplicate) {
         return errorResponse("Client with this NRIC already exists", 409)
       }
     }
 
-    // Update client in database
-    const updatedClient = await prisma.client.update({
-      where: { id: clientId },
-      data: validatedData,
-      include: clientIncludes,
-    })
+    // Build update query dynamically
+    const updates: string[] = []
+    const updateParams: any[] = []
+
+    if (validatedData.name !== undefined) {
+      updates.push('name = ?')
+      updateParams.push(validatedData.name)
+    }
+    if (validatedData.nric !== undefined) {
+      updates.push('nric = ?')
+      updateParams.push(validatedData.nric || null)
+    }
+    if (validatedData.phone !== undefined) {
+      updates.push('phone = ?')
+      updateParams.push(validatedData.phone || null)
+    }
+    if (validatedData.email !== undefined) {
+      updates.push('email = ?')
+      updateParams.push(validatedData.email || null)
+    }
+    if (validatedData.address !== undefined) {
+      updates.push('address = ?')
+      updateParams.push(validatedData.address || null)
+    }
+
+    if (updates.length > 0) {
+      updateParams.push(clientId)
+      await execute(`
+        UPDATE clients
+        SET ${updates.join(', ')}
+        WHERE id = ?
+      `, updateParams)
+    }
+
+    // Fetch updated client with company info
+    const updatedClientData = await queryOne(`
+      SELECT
+        c.*,
+        comp.name AS company_name
+      FROM clients c
+      LEFT JOIN companies comp ON c.companyId = comp.id
+      WHERE c.id = ?
+    `, [clientId])
+
+    const updatedClient = {
+      ...updatedClientData,
+      company: updatedClientData.company_name ? {
+        name: updatedClientData.company_name
+      } : null
+    }
 
     return successResponse(updatedClient, "Client updated successfully")
   } catch (error: any) {
@@ -150,7 +221,7 @@ export async function PUT(
  */
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     // Require authentication
@@ -158,31 +229,32 @@ export async function DELETE(
     const companyId = parseInt(session.user.companyId as string)
     const role = session.user.role
 
-    const clientId = parseInt(params.id)
+    const { id } = await params;
+    const clientId = parseInt(id)
 
     if (isNaN(clientId)) {
       return errorResponse("Invalid client ID", 400)
     }
 
     // Check if client exists and belongs to user's company
-    const existingClient = await prisma.client.findFirst({
-      where: {
-        id: clientId,
-        companyId,
-      },
-      include: {
-        files: true,
-      },
-    })
+    const existingClient = await queryOne(`
+      SELECT
+        c.*,
+        COUNT(f.id) AS file_count
+      FROM clients c
+      LEFT JOIN files f ON c.id = f.clientId
+      WHERE c.id = ? AND c.companyId = ?
+      GROUP BY c.id
+    `, [clientId, companyId])
 
     if (!existingClient) {
       return errorResponse("Client not found", 404)
     }
 
     // Prevent deletion if client has associated files
-    if (existingClient.files.length > 0) {
+    if (existingClient.file_count > 0) {
       return errorResponse(
-        `Cannot delete client with ${existingClient.files.length} associated file(s)`,
+        `Cannot delete client with ${existingClient.file_count} associated file(s)`,
         409
       )
     }
@@ -193,9 +265,9 @@ export async function DELETE(
     }
 
     // Delete client from database
-    await prisma.client.delete({
-      where: { id: clientId },
-    })
+    await execute(`
+      DELETE FROM clients WHERE id = ?
+    `, [clientId])
 
     return successResponse(null, "Client deleted successfully")
   } catch (error: any) {

@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, insert, beginTransaction } from "@/lib/db"
+import { canCreateFile } from "@/lib/rbac"
 
 export async function POST(req: NextRequest) {
   try {
@@ -10,31 +11,30 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
+    // RBAC: Check if user has permission to create files
+    // All authenticated users (SuperAdmin, Admin, Manager, User, Front Desk) can create files
+    if (!canCreateFile(session)) {
+      return NextResponse.json(
+        { error: "Forbidden: You do not have permission to create files" },
+        { status: 403 }
+      )
+    }
+
     const body = await req.json()
     const {
-      // NEW FIELDS - File Basic Info
-      refNumber, // Manual input by Front Desk
-      pic, // Person In Charge
-      dof, // Date of File
-      handoverDate,
-      denningNumber, // NEW: Denning Number
-      quotationNumber, // NEW: Quotation Number
-      fileStatus,
-
-      // File Type & Source Info
+      // File Type & Basic Info
       fileType,
-      branchName, // NEW: Branch Name (for all file types)
       fileFrom,
       internalIntroducer,
       typeOfCase,
       pairingFile,
       actingFor,
 
-      // Litigation-specific
-      typeOfMatter, // NEW: For LITIGATION files (COSEC, PUSAKA, CIVIL, HIBAH, SYARIAH, or custom)
-
-      // Client Information (MULTIPLE CLIENTS SUPPORT)
-      clients, // Array of clients: [{ name, nric, phone, address }, ...]
+      // Client Information
+      clientName,
+      clientNric,
+      clientPhone,
+      clientAddress,
 
       // Vendor Information (for SPA)
       vendorName,
@@ -44,8 +44,6 @@ export async function POST(req: NextRequest) {
       // Property Information
       propertyType,
       propertyAddress,
-      titleType, // NEW: Title Type (FREEHOLD, LEASEHOLD, STRATA)
-      projectName, // NEW: Project Name (dynamic based on file type)
       purchasePrice,
       loanAmount,
 
@@ -59,225 +57,151 @@ export async function POST(req: NextRequest) {
       remarks,
     } = body
 
-    // Get current user's company ID
-    const user = await prisma.users.findUnique({
-      where: { email: session.user?.email || "" },
-      select: { companyId: true, department: true },
-    })
+    // Get current user's company ID and department
+    const user = await queryOne(`
+      SELECT
+        users.companyId,
+        users.role,
+        departments.name as departmentName
+      FROM users
+      LEFT JOIN departments ON users.departmentId = departments.id
+      WHERE users.email = ?
+    `, [session.user.email!])
 
-    if (!user || !user.companyId) {
-      return NextResponse.json({ error: "User not found or no company assigned" }, { status: 404 })
+    if (!user) {
+      return NextResponse.json({ error: "User not found" }, { status: 404 })
     }
 
-    // Validate refNumber is provided (no longer auto-generated)
-    if (!refNumber || refNumber.trim() === "") {
+    // SuperAdmin must have a companyId to create files (cannot create files without a company context)
+    // In production, SuperAdmin might select which company to create the file for
+    if (!user.companyId && user.role !== "SuperAdmin") {
+      return NextResponse.json({ error: "Company not found for user" }, { status: 400 })
+    }
+
+    // For SuperAdmin without companyId, reject (they need to specify which company)
+    // Also ensure regular users have companyId
+    if (!user.companyId) {
       return NextResponse.json(
-        { error: "Reference number is required" },
+        { error: "User must be associated with a company to create files" },
         { status: 400 }
       )
     }
 
-    // Check if refNumber already exists
-    const existingFile = await prisma.files.findUnique({
-      where: { refNumber: refNumber.trim() },
-    })
-
-    if (existingFile) {
-      return NextResponse.json(
-        { error: "Reference number already exists" },
-        { status: 400 }
-      )
-    }
-
-    // Extract year from refNumber or use current year
+    // Generate reference number
     const year = new Date().getFullYear()
+    const month = String(new Date().getMonth() + 1).padStart(2, "0")
 
-    // Validate clients array
-    if (!clients || !Array.isArray(clients) || clients.length === 0) {
-      return NextResponse.json(
-        { error: "At least one client is required" },
-        { status: 400 }
-      )
-    }
+    // Count existing files this month
+    const fileCountResult = await queryOne(
+      'SELECT COUNT(*) as count FROM files WHERE refNumber LIKE ? AND year = ?',
+      [`%/${fileType}/%`, year]
+    )
+    const fileCount = fileCountResult?.count || 0
+
+    const nextNumber = String(fileCount + 1).padStart(2, "0")
+    const refNumber = `AHS/${fileType}/${nextNumber}/${month}-${String(year).slice(2)}/AUTO`
 
     // Create transaction to handle all related records
-    const result = await prisma.$transaction(async (tx) => {
-      // 1. Create or find PRIMARY client (first client in array)
-      const primaryClientData = clients[0]
-      let primaryClient = null
+    const tx = await beginTransaction()
+    let fileId: number
 
-      if (primaryClientData.nric) {
-        primaryClient = await tx.clients.findFirst({
-          where: {
-            nric: primaryClientData.nric,
-            companyId: user.companyId,
-          },
-        })
+    try {
+      // 1. Create or find client (purchaser for SPA, client for others)
+      let client = null
+      if (clientNric) {
+        client = await tx.queryOne(
+          'SELECT * FROM clients WHERE nric = ? AND companyId = ?',
+          [clientNric, user.companyId]
+        )
       }
 
-      if (!primaryClient) {
-        primaryClient = await tx.clients.create({
-          data: {
-            name: primaryClientData.name,
-            nric: primaryClientData.nric || null,
-            phone: primaryClientData.phone || null,
-            address: primaryClientData.address || null,
-            companyId: user.companyId,
-          },
-        })
-      }
-
-      // 1b. Create ADDITIONAL clients if more than 1
-      const additionalClients = []
-      if (clients.length > 1) {
-        for (let i = 1; i < clients.length; i++) {
-          const clientData = clients[i]
-          let existingClient = null
-
-          if (clientData.nric) {
-            existingClient = await tx.clients.findFirst({
-              where: {
-                nric: clientData.nric,
-                companyId: user.companyId,
-              },
-            })
-          }
-
-          if (!existingClient) {
-            const newClient = await tx.clients.create({
-              data: {
-                name: clientData.name,
-                nric: clientData.nric || null,
-                phone: clientData.phone || null,
-                address: clientData.address || null,
-                companyId: user.companyId,
-              },
-            })
-            additionalClients.push(newClient)
-          } else {
-            additionalClients.push(existingClient)
-          }
-        }
+      if (!client) {
+        const clientId = await tx.insert(
+          'INSERT INTO clients (name, nric, phone, address, companyId) VALUES (?, ?, ?, ?, ?)',
+          [clientName, clientNric || null, clientPhone || null, clientAddress || null, user.companyId]
+        )
+        client = { id: clientId }
       }
 
       // 2. Create vendor client if SPA and vendor info provided
       let vendorClient = null
       if (fileType === "SPA" && vendorName) {
         if (vendorNric) {
-          vendorClient = await tx.clients.findFirst({
-            where: {
-              nric: vendorNric,
-              companyId: user.companyId,
-            },
-          })
+          vendorClient = await tx.queryOne(
+            'SELECT * FROM clients WHERE nric = ? AND companyId = ?',
+            [vendorNric, user.companyId]
+          )
         }
 
         if (!vendorClient) {
-          vendorClient = await tx.clients.create({
-            data: {
-              name: vendorName,
-              nric: vendorNric || null,
-              phone: vendorPhone || null,
-              companyId: user.companyId,
-            },
-          })
+          const vendorClientId = await tx.insert(
+            'INSERT INTO clients (name, nric, phone, companyId) VALUES (?, ?, ?, ?)',
+            [vendorName, vendorNric || null, vendorPhone || null, user.companyId]
+          )
+          vendorClient = { id: vendorClientId }
         }
       }
 
       // 3. Create property record if property info provided
       let property = null
-      if (propertyAddress || propertyType || projectName) {
-        property = await tx.properties.create({
-          data: {
-            propertyAddress: propertyAddress || null,
-            propertyType: propertyType || null,
-            titleType: titleType || null, // Title Type (FREEHOLD, LEASEHOLD, STRATA)
-            projectName: projectName || null, // Project Name
-            purchasePrice: purchasePrice ? parseFloat(purchasePrice) : null,
-            loanAmount: loanAmount ? parseFloat(loanAmount) : null,
-          },
-        })
+      if (propertyAddress || propertyType) {
+        const propertyId = await tx.insert(
+          'INSERT INTO properties (propertyAddress, propertyType, purchasePrice, loanAmount) VALUES (?, ?, ?, ?)',
+          [propertyAddress || null, propertyType || null, purchasePrice ? parseFloat(purchasePrice) : null, loanAmount ? parseFloat(loanAmount) : null]
+        )
+        property = { id: propertyId }
       }
 
       // 4. Create financial record
-      // Build remarks with denning number and quotation number
-      let financialRemarks = ""
-      if (denningNumber) {
-        financialRemarks += `Denning Number: ${denningNumber}\n`
-      }
-      if (quotationNumber) {
-        financialRemarks += `Quotation Number: ${quotationNumber}\n`
-      }
-      if (remarks) {
-        financialRemarks += remarks
-      }
-
-      const financial = await tx.financials.create({
-        data: {
-          remarks: financialRemarks || null,
-        },
-      })
+      const financialId = await tx.insert(
+        'INSERT INTO financials (remarks) VALUES (?)',
+        [remarks || null]
+      )
+      const financial = { id: financialId }
 
       // 5. Create file record
-      const file = await tx.files.create({
-        data: {
-          refNumber: refNumber.trim(),
-          pic: pic || null, // Person In Charge
-          fileType,
-          branchName: branchName || null, // Branch Name (all file types)
-          dof: dof ? new Date(dof) : new Date(), // Date of File from form
-          handoverDate: handoverDate ? new Date(handoverDate) : null, // Handover Date
-          fileStatus: fileStatus || "NEW", // File Status from form
-          fileFrom: fileFrom || null,
-          internalIntroducer: internalIntroducer || null,
-          typeOfCase: typeOfCase || null,
-          pairingFile: pairingFile || null,
-          year: year,
-          department: user.department,
-          sourceSheet: "FRONT_DESK_FORM",
+      fileId = await tx.insert(`
+        INSERT INTO files (
+          refNumber, fileType, dof, handoverDate, fileStatus, fileFrom,
+          internalIntroducer, typeOfCase, pairingFile, year, department,
+          sourceSheet, actingFor, bank, bankBranch, agentBanker, agencyBank,
+          clientId, propertyId, financialId
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        refNumber,
+        fileType,
+        new Date(),
+        new Date(),
+        "NEW",
+        fileFrom || null,
+        internalIntroducer || null,
+        typeOfCase || null,
+        pairingFile || null,
+        year,
+        user.departmentName || null,
+        "FRONT_DESK_FORM",
+        actingFor || null,
+        fileType === "LOAN" ? agencyBank : null,
+        fileType === "LOAN" ? bankBranch : null,
+        agentBanker || null,
+        agencyBank || null,
+        client.id,
+        property?.id || null,
+        financial.id
+      ])
 
-          // SPA specific
-          actingFor: actingFor || null,
-
-          // LITIGATION specific - Type of Matter
-          typeOfMatter: fileType === "LITIGATION" ? (typeOfMatter || null) : null,
-
-          // LOAN specific
-          bank: fileType === "LOAN" ? agencyBank : null,
-          bankBranch: fileType === "LOAN" ? bankBranch : null,
-          agentBanker: agentBanker || null,
-          agencyBank: agencyBank || null,
-
-          // Relations - Use PRIMARY client as main client
-          clientId: primaryClient.id,
-          propertyId: property?.id || null,
-          financialId: financial.id,
-        },
-      })
-
-      // 5b. Store additional client info in remarks or create a note
-      // (Since database doesn't have multi-client relation, we store in remarks)
-      if (additionalClients.length > 0) {
-        const additionalClientNames = additionalClients.map((c) => c.name).join(", ")
-        const updatedRemarks = financialRemarks
-          ? `${financialRemarks}\n\n[Additional Clients: ${additionalClientNames}]`
-          : `[Additional Clients: ${additionalClientNames}]`
-
-        await tx.financials.update({
-          where: { id: financial.id },
-          data: { remarks: updatedRemarks },
-        })
-      }
-
-      return { file, primaryClient, additionalClients, property, financial }
-    })
+      await tx.commit()
+    } catch (error) {
+      await tx.rollback()
+      throw error
+    }
 
     return NextResponse.json({
       success: true,
       message: "File created successfully",
       data: {
         refNumber,
-        fileId: result.file.id,
+        fileId,
       },
     })
   } catch (error) {

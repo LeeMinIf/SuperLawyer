@@ -8,7 +8,8 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, insert, beginTransaction } from "@/lib/db"
+import { buildSelectQuery } from "@/lib/query-builder"
 import { isSuperAdmin } from "@/lib/rbac"
 import bcrypt from "bcryptjs"
 
@@ -35,46 +36,56 @@ export async function GET(req: NextRequest) {
     const companyId = searchParams.get("companyId")
     const search = searchParams.get("search")
 
-    // Build where clause
-    const where: any = {}
+    // Build SQL query
+    let sql = `
+      SELECT
+        users.id,
+        users.email,
+        users.name,
+        users.role,
+        users.departmentId,
+        users.isActive,
+        users.companyId,
+        users.createdAt,
+        users.updatedAt,
+        companies.id as company_id,
+        companies.name as company_name,
+        departments.name as department_name
+      FROM users
+      LEFT JOIN companies ON users.companyId = companies.id
+      LEFT JOIN departments ON users.departmentId = departments.id
+      WHERE 1=1
+    `
+
+    const params: any[] = []
 
     if (companyId) {
-      where.companyId = parseInt(companyId)
+      sql += ' AND users.companyId = ?'
+      params.push(parseInt(companyId))
     }
 
     if (search) {
-      where.OR = [
-        { name: { contains: search } },
-        { email: { contains: search } },
-      ]
+      sql += ' AND (users.name LIKE ? OR users.email LIKE ?)'
+      params.push(`%${search}%`, `%${search}%`)
     }
 
-    // Fetch users with company info
-    const users = await prisma.user.findMany({
-      where,
-      include: {
-        company: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    })
+    sql += ' ORDER BY users.createdAt DESC'
 
-    // Remove password from response
-    const usersData = users.map((user) => ({
+    const users = await query(sql, params)
+
+    // Format response (remove password, structure company object)
+    const usersData = users.map((user: any) => ({
       id: user.id,
       email: user.email,
       name: user.name,
       role: user.role,
-      department: user.department,
-      isActive: user.isActive,
+      department: user.department_name,
+      isActive: Boolean(user.isActive),
       companyId: user.companyId,
-      company: user.company,
+      company: user.company_id ? {
+        id: user.company_id,
+        name: user.company_name,
+      } : null,
       createdAt: user.createdAt,
       updatedAt: user.updatedAt,
     }))
@@ -130,7 +141,7 @@ export async function POST(req: NextRequest) {
     }
 
     // Validate department
-    const validDepartments = ["Marketing", "POT/POC", "Convey", "Litigation", "CO TAT", "Accounts", "HR"]
+    const validDepartments = ["Marketing", "Conveyancing", "Litigation", "Accounts", "HR"]
     if (!validDepartments.includes(department)) {
       return NextResponse.json(
         { success: false, error: "Invalid department" },
@@ -139,9 +150,10 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if email already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    })
+    const existingUser = await queryOne(
+      'SELECT id FROM users WHERE email = ?',
+      [email]
+    )
 
     if (existingUser) {
       return NextResponse.json(
@@ -150,51 +162,72 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // Get department ID by name
+    const departmentRecord = await queryOne(
+      'SELECT id FROM departments WHERE name = ? AND companyId = ?',
+      [department, companyId ? parseInt(companyId) : null]
+    )
+
+    if (!departmentRecord && companyId) {
+      return NextResponse.json(
+        { success: false, error: "Department not found for this company" },
+        { status: 400 }
+      )
+    }
+
     // Hash password
     const hashedPassword = await bcrypt.hash(password, 10)
 
-    // Create user data
-    const userData: any = {
+    // Insert user
+    const userId = await insert(`
+      INSERT INTO users (email, name, role, password, departmentId, companyId, isActive)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `, [
       email,
       name,
       role,
-      department,
-      password: hashedPassword,
-      isActive: isActive !== undefined ? isActive : true,
-    }
+      hashedPassword,
+      departmentRecord?.id || null,
+      companyId ? parseInt(companyId) : null,
+      isActive !== undefined ? isActive : true
+    ])
 
-    // Only add company if companyId is provided (SuperAdmin can have null companyId)
-    if (companyId) {
-      userData.company = {
-        connect: { id: parseInt(companyId) }
-      }
-    }
-
-    // Create user
-    const newUser = await prisma.user.create({
-      data: userData,
-      include: {
-        company: {
-          select: {
-            id: true,
-            name: true,
-          },
-        },
-      },
-    })
+    // Fetch created user with company info
+    const newUser = await queryOne(`
+      SELECT
+        users.id,
+        users.email,
+        users.name,
+        users.role,
+        users.departmentId,
+        users.isActive,
+        users.companyId,
+        users.createdAt,
+        users.updatedAt,
+        companies.id as company_id,
+        companies.name as company_name,
+        departments.name as department_name
+      FROM users
+      LEFT JOIN companies ON users.companyId = companies.id
+      LEFT JOIN departments ON users.departmentId = departments.id
+      WHERE users.id = ?
+    `, [userId])
 
     // Remove password from response
     const userResponse = {
-      id: newUser.id,
-      email: newUser.email,
-      name: newUser.name,
-      role: newUser.role,
-      department: newUser.department,
-      isActive: newUser.isActive,
-      companyId: newUser.companyId,
-      company: newUser.company,
-      createdAt: newUser.createdAt,
-      updatedAt: newUser.updatedAt,
+      id: newUser?.id,
+      email: newUser?.email,
+      name: newUser?.name,
+      role: newUser?.role,
+      department: newUser?.department_name,
+      isActive: Boolean(newUser?.isActive),
+      companyId: newUser?.companyId,
+      company: newUser?.company_id ? {
+        id: newUser.company_id,
+        name: newUser.company_name,
+      } : null,
+      createdAt: newUser?.createdAt,
+      updatedAt: newUser?.updatedAt,
     }
 
     return NextResponse.json({

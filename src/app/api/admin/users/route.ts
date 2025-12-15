@@ -1,188 +1,171 @@
-/**
- * Admin API - User Management (Company-Level)
- * GET /api/admin/users - List users within the admin's company
- * POST /api/admin/users - Create new user in the admin's company
- * Only accessible by Admin role (company-level)
- */
+import { NextRequest, NextResponse } from 'next/server';
+import { auth } from '@/lib/auth';
+import { query, queryOne, insert } from '@/lib/db';
+import bcrypt from 'bcryptjs';
 
-import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
-
-import { prisma } from "@/lib/prisma"
-import { isAdmin, canManageUsers } from "@/lib/rbac"
-import bcrypt from "bcryptjs"
-
-/**
- * GET /api/admin/users
- * Fetch all users within the admin's company
- */
+// GET - Fetch all users
 export async function GET(req: NextRequest) {
   try {
-    const session = await auth()
+    const session = await auth();
 
-    // Only Admin can access (not SuperAdmin, they use /api/superadmin/users)
-    if (!canManageUsers(session) || !session?.user?.companyId) {
+    if (!session?.user || !session.user.companyId) {
       return NextResponse.json(
-        { success: false, error: "Unauthorized - Admin access required" },
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    // Only Admin and SuperAdmin can access
+    if (!['Admin', 'SuperAdmin'].includes(session.user.role)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden' },
         { status: 403 }
-      )
+      );
     }
 
-    const { searchParams } = new URL(req.url)
-    const search = searchParams.get("search")
-    const department = searchParams.get("department")
+    const users = await query(`
+      SELECT
+        u.*,
+        d.id AS department_id,
+        d.name AS department_name
+      FROM users u
+      LEFT JOIN departments d ON u.departmentId = d.id
+      WHERE u.companyId = ?
+      ORDER BY u.createdAt DESC
+    `, [parseInt(session.user.companyId)]);
 
-    // Build where clause - only users in this company
-    const where: any = {
-      companyId: session.user.companyId,
-    }
-
-    if (search) {
-      where.OR = [
-        { name: { contains: search } },
-        { email: { contains: search } },
-      ]
-    }
-
-    if (department) {
-      where.department = department
-    }
-
-    // Fetch users
-    const users = await prisma.user.findMany({
-      where,
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        department: true,
-        isActive: true,
-        companyId: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    })
+    // Transform to match Prisma structure
+    const transformedUsers = users.map((user: any) => ({
+      ...user,
+      department: user.department_id ? {
+        id: user.department_id,
+        name: user.department_name
+      } : null
+    }));
 
     return NextResponse.json({
       success: true,
-      data: users,
-      total: users.length,
-    })
+      data: transformedUsers,
+    });
   } catch (error) {
-    console.error("Error fetching users:", error)
+    console.error('Error fetching users:', error);
     return NextResponse.json(
-      { success: false, error: "Failed to fetch users" },
+      { success: false, error: 'Failed to fetch users' },
       { status: 500 }
-    )
+    );
   }
 }
 
-/**
- * POST /api/admin/users
- * Create a new user in the admin's company
- */
+// POST - Create new user
 export async function POST(req: NextRequest) {
   try {
-    const session = await auth()
+    const session = await auth();
 
-    // Only Admin can create users
-    if (!canManageUsers(session) || !session?.user?.companyId) {
+    if (!session?.user || !session.user.companyId) {
       return NextResponse.json(
-        { success: false, error: "Unauthorized - Admin access required" },
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    if (!['Admin', 'SuperAdmin'].includes(session.user.role)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden' },
         { status: 403 }
-      )
+      );
     }
 
-    const body = await req.json()
-    const { email, name, role, department, password } = body
+    const body = await req.json();
+    const { name, email, password, role, departmentId } = body;
 
-    // Validate required fields
-    if (!email || !name || !role || !department || !password) {
+    // Validation
+    if (!name || !email || !password || !role) {
       return NextResponse.json(
-        { success: false, error: "Missing required fields" },
+        { success: false, error: 'Missing required fields' },
         { status: 400 }
-      )
+      );
     }
 
-    // Validate role - Admin cannot create SuperAdmin
-    const validRoles = ["Admin", "Manager", "User"]
-    if (!validRoles.includes(role)) {
-      return NextResponse.json(
-        { success: false, error: "Invalid role. Admin can only create Admin, Manager, or User roles." },
-        { status: 400 }
-      )
-    }
+    // IMPORTANT: User role can ONLY be assigned to Front Desk department
+    if (role === 'User') {
+      if (!departmentId) {
+        return NextResponse.json(
+          { success: false, error: 'User role requires a department (must be Front Desk)' },
+          { status: 400 }
+        );
+      }
 
-    // Validate department
-    const validDepartments = [
-      "Marketing",
-      "POT/POC",
-      "Convey",
-      "Litigation",
-      "CO TAT",
-      "Accounts",
-      "HR",
-    ]
-    if (!validDepartments.includes(department)) {
-      return NextResponse.json(
-        { success: false, error: "Invalid department" },
-        { status: 400 }
-      )
+      // Verify the department is Front Desk
+      const department = await queryOne(`
+        SELECT name FROM departments WHERE id = ? AND companyId = ?
+      `, [departmentId, parseInt(session.user.companyId)]);
+
+      if (!department || department.name !== 'Front Desk') {
+        return NextResponse.json(
+          { success: false, error: 'User role can only be assigned to Front Desk department' },
+          { status: 400 }
+        );
+      }
     }
 
     // Check if email already exists
-    const existingUser = await prisma.user.findUnique({
-      where: { email },
-    })
+    const existingUser = await queryOne(`
+      SELECT id FROM users WHERE email = ?
+    `, [email]);
 
     if (existingUser) {
       return NextResponse.json(
-        { success: false, error: "Email already in use" },
+        { success: false, error: 'Email already exists' },
         { status: 400 }
-      )
+      );
     }
 
     // Hash password
-    const hashedPassword = await bcrypt.hash(password, 10)
+    const hashedPassword = await bcrypt.hash(password, 10);
 
-    // Create user in the same company as the admin
-    const newUser = await prisma.user.create({
-      data: {
-        email,
-        name,
-        role,
-        department,
-        password: hashedPassword,
-        isActive: true,
-        companyId: session.user.companyId ? Number(session.user.companyId) : null,
-      },
-      select: {
-        id: true,
-        email: true,
-        name: true,
-        role: true,
-        department: true,
-        isActive: true,
-        companyId: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    })
+    // Create user
+    const userId = await insert(`
+      INSERT INTO users (name, email, password, role, departmentId, companyId)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `, [
+      name,
+      email,
+      hashedPassword,
+      role,
+      departmentId || null,
+      parseInt(session.user.companyId)
+    ]);
+
+    // Fetch created user with department
+    const user = await queryOne(`
+      SELECT
+        u.*,
+        d.id AS department_id,
+        d.name AS department_name
+      FROM users u
+      LEFT JOIN departments d ON u.departmentId = d.id
+      WHERE u.id = ?
+    `, [userId]);
+
+    // Transform to match Prisma structure
+    const transformedUser = {
+      ...user,
+      department: user.department_id ? {
+        id: user.department_id,
+        name: user.department_name
+      } : null
+    };
 
     return NextResponse.json({
       success: true,
-      data: newUser,
-      message: "User created successfully",
-    })
+      data: transformedUser,
+      message: 'User created successfully',
+    });
   } catch (error) {
-    console.error("Error creating user:", error)
+    console.error('Error creating user:', error);
     return NextResponse.json(
-      { success: false, error: "Failed to create user" },
+      { success: false, error: 'Failed to create user' },
       { status: 500 }
-    )
+    );
   }
 }

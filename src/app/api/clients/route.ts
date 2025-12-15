@@ -8,7 +8,7 @@
  */
 
 import { NextRequest, NextResponse } from "next/server"
-import { prisma } from "@/lib/prisma"
+import { query, queryOne, insert } from "@/lib/db"
 import {
   successResponse,
   errorResponse,
@@ -16,13 +16,6 @@ import {
   parsePagination,
   handleApiError,
 } from "@/lib/api-utils"
-import {
-  withCompanyFilter,
-  withPagination,
-  getPaginationMeta,
-  buildClientSearchFilter,
-  clientIncludes,
-} from "@/lib/db-helpers"
 import { clientSchema } from "@/lib/validations"
 
 /**
@@ -38,36 +31,73 @@ export async function GET(req: NextRequest) {
   try {
     // Require authentication
     const session = await requireAuth()
-    const companyId = parseInt(session.user.companyId as string)
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
 
     // Parse pagination from URL
     const { searchParams } = new URL(req.url)
     const { page, limit } = parsePagination(searchParams)
     const search = searchParams.get("search") || ""
 
-    // Build where clause with company isolation and search
-    const where = {
-      companyId,
-      ...buildClientSearchFilter(search),
+    // Build SQL query with company isolation and search
+    const offset = (page - 1) * limit
+    const conditions: string[] = []
+    const params: any[] = []
+
+    // Search filter
+    if (search) {
+      conditions.push('(c.name LIKE ? OR c.nric LIKE ? OR c.phone LIKE ?)')
+      const searchPattern = `%${search}%`
+      params.push(searchPattern, searchPattern, searchPattern)
     }
 
+    // Company filter (SuperAdmin can see all, others restricted to their company)
+    if (userRole !== 'SuperAdmin' && companyId !== null) {
+      conditions.push('c.companyId = ?')
+      params.push(companyId)
+    }
+
+    const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
+
     // Execute queries in parallel for better performance
-    const [clients, total] = await Promise.all([
+    const [clientsData, totalData] = await Promise.all([
       // Fetch clients with pagination
-      prisma.client.findMany({
-        where,
-        ...withPagination(page, limit),
-        include: clientIncludes,
-        orderBy: {
-          createdAt: "desc",
-        },
-      }),
+      query(`
+        SELECT
+          c.*,
+          comp.name AS company_name
+        FROM clients c
+        LEFT JOIN companies comp ON c.companyId = comp.id
+        ${whereClause}
+        ORDER BY c.createdAt DESC
+        LIMIT ? OFFSET ?
+      `, [...params, limit, offset]),
       // Count total matching clients
-      prisma.client.count({ where }),
+      query(`
+        SELECT COUNT(*) AS total
+        FROM clients c
+        ${whereClause}
+      `, params),
     ])
 
+    const total = totalData[0]?.total || 0
+
+    // Transform clients to include company relation
+    const clients = clientsData.map((c: any) => ({
+      ...c,
+      company: c.company_name ? {
+        name: c.company_name
+      } : null
+    }))
+
     // Calculate pagination metadata
-    const pagination = getPaginationMeta(total, page, limit)
+    const pagination = {
+      page,
+      limit,
+      total,
+      totalPages: Math.ceil(total / limit),
+      hasMore: page < Math.ceil(total / limit)
+    }
 
     return NextResponse.json({
       success: true,
@@ -91,25 +121,31 @@ export async function POST(req: NextRequest) {
   try {
     // Require authentication
     const session = await requireAuth()
-    const companyId = parseInt(session.user.companyId as string)
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
 
     // Parse request body
     const body = await req.json()
 
-    // Add companyId to the data
-    body.companyId = companyId
+    // SuperAdmin must specify companyId in request body
+    if (userRole === 'SuperAdmin') {
+      if (!body.companyId) {
+        return errorResponse("SuperAdmin must specify companyId when creating clients", 400)
+      }
+    } else {
+      // Regular users: Add their companyId to the data
+      body.companyId = companyId
+    }
 
     // Validate input data using Zod schema
     const validatedData = clientSchema.parse(body)
 
     // Check for duplicate client (same name and NRIC in same company)
     if (validatedData.nric) {
-      const existingClient = await prisma.client.findFirst({
-        where: {
-          companyId,
-          nric: validatedData.nric,
-        },
-      })
+      const existingClient = await queryOne(`
+        SELECT id FROM clients
+        WHERE companyId = ? AND nric = ?
+      `, [validatedData.companyId, validatedData.nric])
 
       if (existingClient) {
         return errorResponse(
@@ -120,10 +156,34 @@ export async function POST(req: NextRequest) {
     }
 
     // Create client in database
-    const client = await prisma.client.create({
-      data: validatedData,
-      include: clientIncludes,
-    })
+    const clientId = await insert(`
+      INSERT INTO clients (name, nric, phone, email, address, companyId)
+      VALUES (?, ?, ?, ?, ?, ?)
+    `, [
+      validatedData.name,
+      validatedData.nric || null,
+      validatedData.phone || null,
+      validatedData.email || null,
+      validatedData.address || null,
+      validatedData.companyId
+    ])
+
+    // Fetch created client with company info
+    const clientData = await queryOne(`
+      SELECT
+        c.*,
+        comp.name AS company_name
+      FROM clients c
+      LEFT JOIN companies comp ON c.companyId = comp.id
+      WHERE c.id = ?
+    `, [clientId])
+
+    const client = {
+      ...clientData,
+      company: clientData.company_name ? {
+        name: clientData.company_name
+      } : null
+    }
 
     return successResponse(client, "Client created successfully")
   } catch (error: any) {

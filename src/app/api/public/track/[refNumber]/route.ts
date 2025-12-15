@@ -6,14 +6,14 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { prisma } from '@/lib/prisma'
+import { query, queryOne } from '@/lib/db'
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { refNumber: string } }
+  { params }: { params: Promise<{ refNumber: string }> }
 ) {
   try {
-    const refNumber = params.refNumber
+    const { refNumber } = await params;
 
     if (!refNumber) {
       return NextResponse.json(
@@ -29,63 +29,36 @@ export async function GET(
     const decodedRefNumber = decodeURIComponent(refNumber)
 
     // Search for file
-    const file = await prisma.file.findFirst({
-      where: {
-        refNumber: decodedRefNumber.trim(),
-      },
-      include: {
-        client: {
-          select: {
-            id: true,
-            name: true,
-            phone: true,
-            email: true,
-            companyId: true,
-          },
-        },
-        property: {
-          select: {
-            id: true,
-            propertyAddress: true,
-            propertyType: true,
-            unitNo: true,
-            purchasePrice: true,
-            loanAmount: true,
-            projectName: true,
-            title: true,
-          },
-        },
-        financial: {
-          select: {
-            id: true,
-            totalQuotation: true,
-            legalFees: true,
-            paidToDate: true,
-            balanceUnpaid: true,
-            statusPayment: true,
-          },
-        },
-        fileStages: {
-          include: {
-            stage: {
-              select: {
-                id: true,
-                stageCode: true,
-                stageName: true,
-                stageDescription: true,
-                category: true,
-                sequenceOrder: true,
-              },
-            },
-          },
-          orderBy: {
-            createdAt: 'desc',
-          },
-        },
-      },
-    })
+    const fileData = await queryOne(`
+      SELECT
+        f.*,
+        c.id AS client_id,
+        c.name AS client_name,
+        c.phone AS client_phone,
+        c.email AS client_email,
+        c.companyId AS client_companyId,
+        p.id AS property_id,
+        p.propertyAddress AS property_propertyAddress,
+        p.propertyType AS property_propertyType,
+        p.unitNo AS property_unitNo,
+        p.purchasePrice AS property_purchasePrice,
+        p.loanAmount AS property_loanAmount,
+        p.projectName AS property_projectName,
+        p.title AS property_title,
+        fin.id AS financial_id,
+        fin.totalQuotation AS financial_totalQuotation,
+        fin.legalFees AS financial_legalFees,
+        fin.paidToDate AS financial_paidToDate,
+        fin.balanceUnpaid AS financial_balanceUnpaid,
+        fin.statusPayment AS financial_statusPayment
+      FROM files f
+      LEFT JOIN clients c ON f.clientId = c.id
+      LEFT JOIN properties p ON f.propertyId = p.id
+      LEFT JOIN financials fin ON f.financialId = fin.id
+      WHERE f.refNumber = ?
+    `, [decodedRefNumber.trim()]);
 
-    if (!file) {
+    if (!fileData) {
       return NextResponse.json(
         {
           success: false,
@@ -95,33 +68,83 @@ export async function GET(
       )
     }
 
+    // Get file stages with stage master info
+    const fileStagesData = await query(`
+      SELECT
+        fs.*,
+        sm.id AS stage_id,
+        sm.stageCode AS stage_stageCode,
+        sm.stageName AS stage_stageName,
+        sm.stageDescription AS stage_stageDescription,
+        sm.category AS stage_category,
+        sm.sequenceOrder AS stage_sequenceOrder
+      FROM file_stages fs
+      INNER JOIN stage_masters sm ON fs.stageId = sm.id
+      WHERE fs.fileId = ?
+      ORDER BY fs.createdAt DESC
+    `, [fileData.id]);
+
+    // Transform to match Prisma structure
+    const file = {
+      ...fileData,
+      client: fileData.client_id ? {
+        id: fileData.client_id,
+        name: fileData.client_name,
+        phone: fileData.client_phone,
+        email: fileData.client_email,
+        companyId: fileData.client_companyId,
+      } : null,
+      property: fileData.property_id ? {
+        id: fileData.property_id,
+        propertyAddress: fileData.property_propertyAddress,
+        propertyType: fileData.property_propertyType,
+        unitNo: fileData.property_unitNo,
+        purchasePrice: fileData.property_purchasePrice,
+        loanAmount: fileData.property_loanAmount,
+        projectName: fileData.property_projectName,
+        title: fileData.property_title,
+      } : null,
+      financial: fileData.financial_id ? {
+        id: fileData.financial_id,
+        totalQuotation: fileData.financial_totalQuotation,
+        legalFees: fileData.financial_legalFees,
+        paidToDate: fileData.financial_paidToDate,
+        balanceUnpaid: fileData.financial_balanceUnpaid,
+        statusPayment: fileData.financial_statusPayment,
+      } : null,
+      fileStages: fileStagesData.map((fs: any) => ({
+        ...fs,
+        stage: {
+          id: fs.stage_id,
+          stageCode: fs.stage_stageCode,
+          stageName: fs.stage_stageName,
+          stageDescription: fs.stage_stageDescription,
+          category: fs.stage_category,
+          sequenceOrder: fs.stage_sequenceOrder,
+        }
+      }))
+    }
+
     // Get all stages for complete timeline
-    const allStages = await prisma.stageMaster.findMany({
-      where: {
-        companyId: file.client.companyId || 1,
-        OR: [
-          { category: file.fileType },
-          { fileType: file.fileType },
-        ],
-      },
-      orderBy: {
-        sequenceOrder: 'asc',
-      },
-      select: {
-        id: true,
-        stageCode: true,
-        stageName: true,
-        stageDescription: true,
-        sequenceOrder: true,
-      },
-    })
+    const allStages = await query(`
+      SELECT
+        id,
+        stageCode,
+        stageName,
+        stageDescription,
+        sequenceOrder
+      FROM stage_masters
+      WHERE companyId = ?
+        AND (category = ? OR fileType = ?)
+      ORDER BY sequenceOrder ASC
+    `, [file.client.companyId || 1, file.fileType, file.fileType])
 
     const stageMap = new Map(
-      file.fileStages.map((fs) => [fs.stage.id, fs])
+      file.fileStages.map((fs: any) => [fs.stage.id, fs])
     )
 
-    const timeline = allStages.map((stage) => {
-      const fileStage = stageMap.get(stage.id)
+    const timeline = allStages.map((stage: any) => {
+      const fileStage: any = stageMap.get(stage.id)
 
       return {
         stageId: stage.id,

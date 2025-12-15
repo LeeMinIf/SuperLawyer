@@ -1,0 +1,325 @@
+-- ============================================
+-- SUPER LAWYER SYSTEM - DATABASE SCHEMA
+-- MySQL 8.0+ Schema (Native SQL)
+-- Converted from Prisma schema
+-- ============================================
+
+-- Disable foreign key checks to allow dropping tables
+SET FOREIGN_KEY_CHECKS = 0;
+
+-- Drop existing tables if they exist (reverse order due to foreign keys)
+DROP TABLE IF EXISTS activity_logs;
+DROP TABLE IF EXISTS export_logs;
+DROP TABLE IF EXISTS import_logs;
+DROP TABLE IF EXISTS file_metadata;
+DROP TABLE IF EXISTS file_stages;
+DROP TABLE IF EXISTS stage_masters;
+DROP TABLE IF EXISTS files;
+DROP TABLE IF EXISTS financials;
+DROP TABLE IF EXISTS properties;
+DROP TABLE IF EXISTS clients;
+DROP TABLE IF EXISTS users;
+DROP TABLE IF EXISTS departments;
+DROP TABLE IF EXISTS companies;
+DROP TABLE IF EXISTS subscriptions;
+
+-- ============================================
+-- MULTI-TENANT TABLES
+-- ============================================
+
+-- Subscription table (feature flags for 5 modules)
+CREATE TABLE subscriptions (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  moduleMarketing BOOLEAN DEFAULT FALSE COMMENT 'Marketing department access',
+  moduleConvey BOOLEAN DEFAULT FALSE COMMENT 'Conveyancing department (SPA, LOAN, POT, POC, Developer + CO TAT)',
+  moduleLitigation BOOLEAN DEFAULT FALSE COMMENT 'Litigation department access',
+  moduleAccounts BOOLEAN DEFAULT FALSE COMMENT 'Accounts department access',
+  moduleHR BOOLEAN DEFAULT FALSE COMMENT 'HR department access',
+  maxUsers INT DEFAULT 5,
+  maxFiles INT DEFAULT 1000,
+  isActive BOOLEAN DEFAULT TRUE,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Company table (tenant isolation)
+CREATE TABLE companies (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  subscriptionId INT UNIQUE NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (subscriptionId) REFERENCES subscriptions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Department table
+CREATE TABLE departments (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  description TEXT,
+  headOfDepartment VARCHAR(255),
+  color VARCHAR(50),
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_company_department (companyId, name),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- User table (authentication & RBAC)
+CREATE TABLE users (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  email VARCHAR(255) UNIQUE NOT NULL,
+  password VARCHAR(255) NOT NULL COMMENT 'bcrypt hashed',
+  name VARCHAR(255) NOT NULL,
+  role VARCHAR(50) NOT NULL COMMENT 'SuperAdmin, Admin, Manager, PIC, User',
+  departmentId INT,
+  isActive BOOLEAN DEFAULT TRUE,
+  lastActivity DATETIME,
+  companyId INT COMMENT 'Nullable for SuperAdmin',
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  FOREIGN KEY (departmentId) REFERENCES departments(id) ON DELETE SET NULL,
+  INDEX idx_companyId (companyId),
+  INDEX idx_email (email),
+  INDEX idx_role (role),
+  INDEX idx_departmentId (departmentId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================
+-- CORE BUSINESS TABLES
+-- ============================================
+
+-- Client table
+CREATE TABLE clients (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  nric VARCHAR(50),
+  phone VARCHAR(50),
+  address TEXT,
+  email VARCHAR(255),
+  businessLicense VARCHAR(255),
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_companyId (companyId),
+  INDEX idx_email (email),
+  INDEX idx_name (name)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Property table
+CREATE TABLE properties (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  propertyAddress TEXT,
+  propertyType VARCHAR(100),
+  developerName VARCHAR(255),
+  unitNo VARCHAR(50),
+  purchasePrice DECIMAL(15, 2),
+  loanAmount DECIMAL(15, 2),
+  projectName VARCHAR(255),
+  title VARCHAR(255),
+  markupPrice DECIMAL(15, 2) COMMENT 'Markup/selling price for SPA',
+  consent VARCHAR(100) COMMENT 'Consent status for POT/POC',
+  titleType VARCHAR(100) COMMENT 'Title type for TAT manager',
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Financial table
+CREATE TABLE financials (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  totalQuotation DECIMAL(15, 2),
+  legalFees DECIMAL(15, 2),
+  subsidiaryFees DECIMAL(15, 2),
+  disbursement DECIMAL(15, 2),
+  sst DECIMAL(15, 2),
+  stampDuty DECIMAL(15, 2),
+  paidToDate DECIMAL(15, 2),
+  balanceUnpaid DECIMAL(15, 2),
+  statusPayment VARCHAR(100),
+  remarks TEXT,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Stage Master table (stage definitions) - Created BEFORE files table
+CREATE TABLE stage_masters (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  companyId INT NOT NULL,
+  stageCode VARCHAR(100) NOT NULL,
+  stageName VARCHAR(255) NOT NULL,
+  stageDescription TEXT,
+  category VARCHAR(100) NOT NULL COMMENT 'SE, OFS, LOD, POT, TAT, Litigation',
+  fileType VARCHAR(100),
+  sequenceOrder INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_company_stage (companyId, stageCode),
+  INDEX idx_category (category),
+  INDEX idx_companyId (companyId),
+  INDEX idx_fileType (fileType)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- File table (central hub)
+CREATE TABLE files (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  refNumber VARCHAR(255) UNIQUE NOT NULL,
+  pic VARCHAR(255) COMMENT 'Person in charge',
+  fileType VARCHAR(100) NOT NULL COMMENT 'SPA, LOAN, POT, POC, Litigation, Developer',
+  dof DATETIME COMMENT 'Date of file',
+  handoverDate DATETIME,
+  fileStatus VARCHAR(100),
+  fileFrom VARCHAR(255) COMMENT 'Lead source',
+  internalIntroducer VARCHAR(255),
+  typeOfCase VARCHAR(255),
+  pairingFile VARCHAR(255),
+  year INT,
+  sourceSheet VARCHAR(255) COMMENT 'For import tracking',
+  department VARCHAR(100),
+
+  -- Additional fields from old database
+  actingFor VARCHAR(50) COMMENT 'P/V/P&V (Purchaser/Vendor/Both) for SPA files',
+  bank VARCHAR(255) COMMENT 'Bank name for LOAN files',
+  bankBranch VARCHAR(255) COMMENT 'CAWANGAN BANK',
+  agentBanker VARCHAR(255) COMMENT 'Agent or banker name',
+  agencyBank VARCHAR(255) COMMENT 'Agency or bank name',
+  loanSolicitor VARCHAR(255) COMMENT 'Loan solicitor name',
+  purchaserSolicitor VARCHAR(255) COMMENT 'Purchaser solicitor name',
+  vendorSolicitor VARCHAR(255) COMMENT 'Vendor solicitor name',
+
+  -- Date tracking fields for TAT management
+  dateReceivedLI DATETIME COMMENT 'Date received Letter of Instruction',
+  dateClosedFile DATETIME COMMENT 'Date file was closed',
+  spaDate DATETIME COMMENT 'Sale & Purchase Agreement date',
+  completionDate DATETIME COMMENT 'Actual completion date',
+  estimatedCompDate DATETIME COMMENT 'Estimated completion date',
+
+  -- Foreign keys
+  currentStageId INT,
+  clientId INT NOT NULL,
+  propertyId INT,
+  financialId INT UNIQUE,
+
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (clientId) REFERENCES clients(id) ON DELETE CASCADE,
+  FOREIGN KEY (currentStageId) REFERENCES stage_masters(id),
+  FOREIGN KEY (financialId) REFERENCES financials(id),
+  FOREIGN KEY (propertyId) REFERENCES properties(id),
+
+  INDEX idx_clientId (clientId),
+  INDEX idx_currentStageId (currentStageId),
+  INDEX idx_fileStatus (fileStatus),
+  INDEX idx_fileType (fileType),
+  INDEX idx_propertyId (propertyId),
+  INDEX idx_refNumber (refNumber)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- File Stage table (stage progress tracking)
+CREATE TABLE file_stages (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  fileId INT NOT NULL,
+  stageId INT NOT NULL,
+  date DATETIME,
+  remarks TEXT,
+  status VARCHAR(100) COMMENT 'Pending, Completed, Overdue',
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (fileId) REFERENCES files(id) ON DELETE CASCADE,
+  FOREIGN KEY (stageId) REFERENCES stage_masters(id) ON DELETE CASCADE,
+  INDEX idx_fileId (fileId),
+  INDEX idx_stageId (stageId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================
+-- FRONT DESK FEATURES
+-- ============================================
+
+-- File Metadata table (custom metadata)
+CREATE TABLE file_metadata (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  fileId INT UNIQUE NOT NULL,
+  title VARCHAR(255),
+  description TEXT,
+  tags TEXT COMMENT 'JSON array: ["tag1", "tag2"]',
+  notes TEXT,
+  lastEditedBy INT,
+  lastEditedAt DATETIME,
+  editCount INT DEFAULT 0,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (fileId) REFERENCES files(id) ON DELETE CASCADE,
+  INDEX idx_fileId (fileId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Import Log table
+CREATE TABLE import_logs (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  userId INT NOT NULL,
+  totalRows INT NOT NULL,
+  successRows INT NOT NULL,
+  failedRows INT NOT NULL,
+  errors TEXT,
+  fileName VARCHAR(255),
+  fileSize INT,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (userId) REFERENCES users(id),
+  INDEX idx_userId (userId),
+  INDEX idx_createdAt (createdAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Export Log table
+CREATE TABLE export_logs (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  userId INT NOT NULL,
+  totalRows INT NOT NULL,
+  exportType VARCHAR(100) NOT NULL,
+  filters TEXT,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (userId) REFERENCES users(id),
+  INDEX idx_userId (userId),
+  INDEX idx_createdAt (createdAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Activity Log table
+CREATE TABLE activity_logs (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  userId INT NOT NULL,
+  action VARCHAR(255) NOT NULL,
+  entityType VARCHAR(100) NOT NULL,
+  entityId INT,
+  details TEXT,
+  ipAddress VARCHAR(50),
+  userAgent TEXT,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (userId) REFERENCES users(id),
+  INDEX idx_userId (userId),
+  INDEX idx_action (action),
+  INDEX idx_createdAt (createdAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================
+-- INITIAL SETUP
+-- ============================================
+
+-- Enable event scheduler (for future scheduled tasks)
+SET GLOBAL event_scheduler = ON;
+
+-- Show table structure summary
+-- Re-enable foreign key checks
+SET FOREIGN_KEY_CHECKS = 1;
+
+SELECT
+  TABLE_NAME,
+  TABLE_ROWS,
+  ROUND(((DATA_LENGTH + INDEX_LENGTH) / 1024 / 1024), 2) AS 'Size (MB)'
+FROM information_schema.TABLES
+WHERE TABLE_SCHEMA = DATABASE()
+ORDER BY TABLE_NAME;
+
+SELECT '✅ Database schema created successfully!' AS Status;

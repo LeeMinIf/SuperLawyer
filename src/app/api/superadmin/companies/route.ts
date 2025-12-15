@@ -7,8 +7,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-
-import { prisma } from "@/lib/prisma"
+import { query, insert, beginTransaction } from "@/lib/db"
 import { isSuperAdmin } from "@/lib/rbac"
 
 /**
@@ -28,39 +27,40 @@ export async function GET(req: NextRequest) {
     }
 
     // Fetch all companies with subscription and user count
-    const companies = await prisma.company.findMany({
-      include: {
-        subscription: true,
-        _count: {
-          select: {
-            users: true,
-            clients: true,
-          },
-        },
-      },
-      orderBy: {
-        createdAt: "desc",
-      },
-    })
+    const companies = await query(`
+      SELECT
+        companies.*,
+        subscriptions.moduleMarketing,
+        subscriptions.moduleConvey,
+        subscriptions.moduleLitigation,
+        subscriptions.moduleAccounts,
+        subscriptions.moduleHR,
+        subscriptions.maxUsers,
+        subscriptions.maxFiles,
+        subscriptions.isActive as subscriptionIsActive,
+        (SELECT COUNT(*) FROM users WHERE users.companyId = companies.id) as userCount,
+        (SELECT COUNT(*) FROM clients WHERE clients.companyId = companies.id) as clientCount
+      FROM companies
+      INNER JOIN subscriptions ON companies.subscriptionId = subscriptions.id
+      ORDER BY companies.createdAt DESC
+    `)
 
     // Transform data for frontend
-    const companiesData = companies.map((company) => ({
+    const companiesData = companies.map((company: any) => ({
       id: company.id,
       name: company.name,
       subscriptionId: company.subscriptionId,
-      userCount: company._count.users,
-      clientCount: company._count.clients,
+      userCount: company.userCount,
+      clientCount: company.clientCount,
       subscription: {
-        moduleMarketing: company.subscription.moduleMarketing,
-        modulePOT: company.subscription.modulePOT,
-        moduleConvey: company.subscription.moduleConvey,
-        moduleLitigation: company.subscription.moduleLitigation,
-        moduleAccounts: company.subscription.moduleAccounts,
-        moduleHR: company.subscription.moduleHR,
-        moduleCOTAT: company.subscription.moduleCOTAT,
-        maxUsers: company.subscription.maxUsers,
-        maxFiles: company.subscription.maxFiles,
-        isActive: company.subscription.isActive,
+        moduleMarketing: company.moduleMarketing,
+        moduleConvey: company.moduleConvey,
+        moduleLitigation: company.moduleLitigation,
+        moduleAccounts: company.moduleAccounts,
+        moduleHR: company.moduleHR,
+        maxUsers: company.maxUsers,
+        maxFiles: company.maxFiles,
+        isActive: company.subscriptionIsActive,
       },
       createdAt: company.createdAt,
       updatedAt: company.updatedAt,
@@ -100,12 +100,10 @@ export async function POST(req: NextRequest) {
     const {
       name,
       moduleMarketing,
-      modulePOT,
       moduleConvey,
       moduleLitigation,
       moduleAccounts,
       moduleHR,
-      moduleCOTAT,
       maxUsers,
       maxFiles,
       isActive,
@@ -120,72 +118,91 @@ export async function POST(req: NextRequest) {
     }
 
     // Check if company name already exists
-    const existingCompany = await prisma.company.findFirst({
-      where: { name },
-    })
+    const existingCompanies = await query(
+      'SELECT * FROM companies WHERE name = ?',
+      [name]
+    )
 
-    if (existingCompany) {
+    if (existingCompanies.length > 0) {
       return NextResponse.json(
         { success: false, error: "Company name already exists" },
         { status: 400 }
       )
     }
 
-    // Create subscription first
-    const subscription = await prisma.subscription.create({
-      data: {
-        moduleMarketing: moduleMarketing ?? false,
-        modulePOT: modulePOT ?? false,
-        moduleConvey: moduleConvey ?? false,
-        moduleLitigation: moduleLitigation ?? false,
-        moduleAccounts: moduleAccounts ?? false,
-        moduleHR: moduleHR ?? false,
-        moduleCOTAT: moduleCOTAT ?? false,
-        maxUsers: maxUsers ?? 5,
-        maxFiles: maxFiles ?? 1000,
-        isActive: isActive ?? true,
-      },
-    })
+    // Create subscription and company in a transaction
+    const tx = await beginTransaction()
+    let companyId: number
 
-    // Create company linked to subscription
-    const newCompany = await prisma.company.create({
-      data: {
-        name,
-        subscriptionId: subscription.id,
-      },
-      include: {
-        subscription: true,
-        _count: {
-          select: {
-            users: true,
-            clients: true,
-          },
-        },
-      },
-    })
+    try {
+      // Create subscription first
+      const subscriptionId = await tx.insert(`
+        INSERT INTO subscriptions (
+          moduleMarketing, moduleConvey, moduleLitigation,
+          moduleAccounts, moduleHR, maxUsers, maxFiles, isActive
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        moduleMarketing ?? false,
+        moduleConvey ?? false,
+        moduleLitigation ?? false,
+        moduleAccounts ?? false,
+        moduleHR ?? false,
+        maxUsers ?? 5,
+        maxFiles ?? 1000,
+        isActive ?? true
+      ])
 
-    // Transform response
-    const companyResponse = {
-      id: newCompany.id,
-      name: newCompany.name,
-      subscriptionId: newCompany.subscriptionId,
-      userCount: newCompany._count.users,
-      clientCount: newCompany._count.clients,
-      subscription: {
-        moduleMarketing: newCompany.subscription.moduleMarketing,
-        modulePOT: newCompany.subscription.modulePOT,
-        moduleConvey: newCompany.subscription.moduleConvey,
-        moduleLitigation: newCompany.subscription.moduleLitigation,
-        moduleAccounts: newCompany.subscription.moduleAccounts,
-        moduleHR: newCompany.subscription.moduleHR,
-        moduleCOTAT: newCompany.subscription.moduleCOTAT,
-        maxUsers: newCompany.subscription.maxUsers,
-        maxFiles: newCompany.subscription.maxFiles,
-        isActive: newCompany.subscription.isActive,
-      },
-      createdAt: newCompany.createdAt,
-      updatedAt: newCompany.updatedAt,
+      // Create company linked to subscription
+      companyId = await tx.insert(
+        'INSERT INTO companies (name, subscriptionId) VALUES (?, ?)',
+        [name, subscriptionId]
+      )
+
+      await tx.commit()
+    } catch (txError) {
+      await tx.rollback()
+      throw txError
     }
+
+      // Fetch the created company with subscription details
+      const newCompanies = await query(`
+        SELECT
+          companies.*,
+          subscriptions.moduleMarketing,
+          subscriptions.moduleConvey,
+          subscriptions.moduleLitigation,
+          subscriptions.moduleAccounts,
+          subscriptions.moduleHR,
+          subscriptions.maxUsers,
+          subscriptions.maxFiles,
+          subscriptions.isActive as subscriptionIsActive
+        FROM companies
+        INNER JOIN subscriptions ON companies.subscriptionId = subscriptions.id
+        WHERE companies.id = ?
+      `, [companyId])
+
+      const newCompany = newCompanies[0]
+
+      // Transform response
+      const companyResponse = {
+        id: newCompany.id,
+        name: newCompany.name,
+        subscriptionId: newCompany.subscriptionId,
+        userCount: 0,
+        clientCount: 0,
+        subscription: {
+          moduleMarketing: newCompany.moduleMarketing,
+          moduleConvey: newCompany.moduleConvey,
+          moduleLitigation: newCompany.moduleLitigation,
+          moduleAccounts: newCompany.moduleAccounts,
+          moduleHR: newCompany.moduleHR,
+          maxUsers: newCompany.maxUsers,
+          maxFiles: newCompany.maxFiles,
+          isActive: newCompany.subscriptionIsActive,
+        },
+        createdAt: newCompany.createdAt,
+        updatedAt: newCompany.updatedAt,
+      }
 
     return NextResponse.json({
       success: true,

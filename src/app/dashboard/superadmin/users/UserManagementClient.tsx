@@ -442,10 +442,8 @@ export default function UserManagementClient({ users: initialUsers, companies }:
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value="Marketing">Marketing</SelectItem>
-                    <SelectItem value="POT/POC">POT/POC</SelectItem>
-                    <SelectItem value="Convey">Convey</SelectItem>
+                    <SelectItem value="Conveyancing">Conveyancing</SelectItem>
                     <SelectItem value="Litigation">Litigation</SelectItem>
-                    <SelectItem value="CO TAT">CO TAT</SelectItem>
                     <SelectItem value="Accounts">Accounts</SelectItem>
                     <SelectItem value="HR">HR</SelectItem>
                   </SelectContent>
@@ -586,10 +584,8 @@ export default function UserManagementClient({ users: initialUsers, companies }:
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="Marketing">Marketing</SelectItem>
-                  <SelectItem value="POT/POC">POT/POC</SelectItem>
-                  <SelectItem value="Convey">Convey</SelectItem>
+                  <SelectItem value="Conveyancing">Conveyancing</SelectItem>
                   <SelectItem value="Litigation">Litigation</SelectItem>
-                  <SelectItem value="CO TAT">CO TAT</SelectItem>
                   <SelectItem value="Accounts">Accounts</SelectItem>
                   <SelectItem value="HR">HR</SelectItem>
                 </SelectContent>
