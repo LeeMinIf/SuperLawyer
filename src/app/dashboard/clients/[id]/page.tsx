@@ -190,21 +190,25 @@ export default function ClientDetailsPage() {
           </Button>
           <div>
             <h1 className="text-3xl font-bold">{client.name}</h1>
-            <p className="text-muted-foreground">Client Details</p>
+            <p className="text-muted-foreground">
+              {session.user.role === 'User' ? 'Client Information' : 'Client Details'}
+            </p>
           </div>
         </div>
-        <div className="flex gap-2">
-          <Button variant="outline" asChild>
-            <Link href={`/dashboard/clients/${clientId}/edit`}>
-              <Edit className="mr-2 h-4 w-4" />
-              Edit
-            </Link>
-          </Button>
-          <Button variant="destructive" onClick={handleDelete}>
-            <Trash2 className="mr-2 h-4 w-4" />
-            Delete
-          </Button>
-        </div>
+        {session.user.role !== 'User' && (
+          <div className="flex gap-2">
+            <Button variant="outline" asChild>
+              <Link href={`/dashboard/clients/${clientId}/edit`}>
+                <Edit className="mr-2 h-4 w-4" />
+                Edit
+              </Link>
+            </Button>
+            <Button variant="destructive" onClick={handleDelete}>
+              <Trash2 className="mr-2 h-4 w-4" />
+              Delete
+            </Button>
+          </div>
+        )}
       </div>
 
       {/* Client Information */}
@@ -265,11 +269,13 @@ export default function ClientDetailsPage() {
               <FileText className="mr-2 h-5 w-5" />
               Associated Files ({client.files.length})
             </span>
-            <Button asChild size="sm">
-              <Link href="/dashboard/files/new">
-                Add New File
-              </Link>
-            </Button>
+            {session.user.role !== 'User' && (
+              <Button asChild size="sm">
+                <Link href="/dashboard/files/new">
+                  Add New File
+                </Link>
+              </Button>
+            )}
           </CardTitle>
         </CardHeader>
         <CardContent>

@@ -169,15 +169,17 @@ export default function ClientsPage() {
         <div>
           <h1 className="text-3xl font-bold text-foreground">Clients</h1>
           <p className="text-muted-foreground">
-            Manage your client database
+            {session.user.role === 'User' ? 'View client information' : 'Manage your client database'}
           </p>
         </div>
-        <Button asChild>
-          <Link href="/dashboard/clients/new">
-            <Plus className="mr-2 h-4 w-4" />
-            New Client
-          </Link>
-        </Button>
+        {session.user.role !== 'User' && (
+          <Button asChild>
+            <Link href="/dashboard/clients/new">
+              <Plus className="mr-2 h-4 w-4" />
+              New Client
+            </Link>
+          </Button>
+        )}
       </div>
 
       {/* Search Card */}
@@ -207,7 +209,11 @@ export default function ClientsPage() {
       {/* Clients Table */}
       <Card>
         <CardContent className="pt-6">
-          <ClientTable clients={clients} onDelete={handleDelete} />
+          <ClientTable
+            clients={clients}
+            onDelete={handleDelete}
+            userRole={session.user.role as string}
+          />
         </CardContent>
       </Card>
 

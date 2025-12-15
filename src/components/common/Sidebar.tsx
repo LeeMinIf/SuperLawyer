@@ -550,6 +550,29 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
+                {/* Clients Link - For User role (read-only) */}
+                {userRole === 'User' && (
+                  <Link
+                    href="/dashboard/clients"
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      pathname.startsWith('/dashboard/clients')
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/clients') ? 'text-blue-500' : ''}>
+                      <Users size={20} />
+                    </span>
+                    {!isCollapsed && <span className="flex-1">Clients</span>}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        Clients (View Only)
+                      </div>
+                    )}
+                  </Link>
+                )}
+
                 {/* Data Management Dropdown */}
                 {userRole !== 'User' && (
                   <>
