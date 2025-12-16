@@ -461,7 +461,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
                     {!isCollapsed && expandedSections.fileManagement && (
                       <div className="ml-6 space-y-1 border-l border-gray-700/30 pl-3">
-                        {/* PIC Role - Show My Files and Update Stages */}
+                        {/* PIC Role - Show My Files, Update Stages, and View Stages (read-only) */}
                         {userRole === 'PIC' ? (
                           <>
                             <Link
@@ -492,6 +492,20 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                             >
                               <ListChecks size={16} />
                               <span>Update Stages</span>
+                            </Link>
+                            <Link
+                              href="/dashboard/stages"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/stages'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                              title="View available stages (read-only)"
+                            >
+                              <ListChecks size={16} />
+                              <span>Stage List</span>
+                              <span className="ml-auto text-xs text-gray-500">(View)</span>
                             </Link>
                           </>
                         ) : (
