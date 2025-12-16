@@ -4,7 +4,7 @@ interface PageHeaderProps {
   action?: React.ReactNode;
 }
 
-export default function PageHeader({ title, description, action }: PageHeaderProps) {
+export function PageHeader({ title, description, action }: PageHeaderProps) {
   return (
     <div className="mb-6">
       <div className="flex justify-between items-start">
