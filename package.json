@@ -9,7 +9,10 @@
     "lint": "eslint",
     "db:setup": "mysql -u root -p super_lawyer < database/schema.sql",
     "db:seed": "mysql -u root -p super_lawyer < database/seed.sql",
-    "db:reset": "mysql -u root -p -e \"DROP DATABASE IF EXISTS super_lawyer; CREATE DATABASE super_lawyer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\" && npm run db:setup && npm run db:seed"
+    "db:reset": "mysql -u root -p -e \"DROP DATABASE IF EXISTS super_lawyer; CREATE DATABASE super_lawyer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;\" && npm run db:setup && npm run db:seed",
+    "db:check-seed": "node scripts/check-and-seed.js",
+    "db:seed-empty": "node scripts/seed-empty-tables.js",
+    "db:copy-stages": "node scripts/copy-stages.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.2.2",
