@@ -20,6 +20,9 @@ DROP TABLE IF EXISTS properties;
 DROP TABLE IF EXISTS clients;
 DROP TABLE IF EXISTS users;
 DROP TABLE IF EXISTS departments;
+DROP TABLE IF EXISTS branches;
+DROP TABLE IF EXISTS law_firms;
+DROP TABLE IF EXISTS ref_number_config;
 DROP TABLE IF EXISTS companies;
 DROP TABLE IF EXISTS subscriptions;
 
@@ -50,6 +53,62 @@ CREATE TABLE companies (
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (subscriptionId) REFERENCES subscriptions(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Law Firms table
+CREATE TABLE law_firms (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  registrationNumber VARCHAR(100),
+  address TEXT,
+  city VARCHAR(100),
+  state VARCHAR(100),
+  postalCode VARCHAR(20),
+  country VARCHAR(100) DEFAULT 'Malaysia',
+  phone VARCHAR(50),
+  email VARCHAR(255),
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Branches table
+CREATE TABLE branches (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  lawFirmId INT NOT NULL,
+  name VARCHAR(255) NOT NULL,
+  address TEXT,
+  city VARCHAR(100),
+  state VARCHAR(100),
+  postalCode VARCHAR(20),
+  country VARCHAR(100) DEFAULT 'Malaysia',
+  phone VARCHAR(50),
+  email VARCHAR(255),
+  isHeadquarters BOOLEAN DEFAULT FALSE,
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (lawFirmId) REFERENCES law_firms(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_lawFirmId (lawFirmId),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Reference Number Configuration table
+CREATE TABLE ref_number_config (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  fileType VARCHAR(50) NOT NULL COMMENT 'SPA, LOAN, POT, POC, Litigation, Developer',
+  prefix VARCHAR(20) NOT NULL,
+  currentYear INT NOT NULL,
+  currentSequence INT NOT NULL DEFAULT 1,
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_company_filetype_year (companyId, fileType, currentYear),
+  INDEX idx_companyId (companyId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Department table
@@ -124,8 +183,11 @@ CREATE TABLE properties (
   markupPrice DECIMAL(15, 2) COMMENT 'Markup/selling price for SPA',
   consent VARCHAR(100) COMMENT 'Consent status for POT/POC',
   titleType VARCHAR(100) COMMENT 'Title type for TAT manager',
+  companyId INT NOT NULL,
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_companyId (companyId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Financial table
@@ -141,8 +203,11 @@ CREATE TABLE financials (
   balanceUnpaid DECIMAL(15, 2),
   statusPayment VARCHAR(100),
   remarks TEXT,
+  companyId INT NOT NULL,
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_companyId (companyId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Stage Master table (stage definitions) - Created BEFORE files table
@@ -167,7 +232,7 @@ CREATE TABLE stage_masters (
 -- File table (central hub)
 CREATE TABLE files (
   id INT PRIMARY KEY AUTO_INCREMENT,
-  refNumber VARCHAR(255) UNIQUE NOT NULL,
+  refNumber VARCHAR(255) NOT NULL,
   pic VARCHAR(255) COMMENT 'Person in charge',
   fileType VARCHAR(100) NOT NULL COMMENT 'SPA, LOAN, POT, POC, Litigation, Developer',
   dof DATETIME COMMENT 'Date of file',
@@ -203,6 +268,7 @@ CREATE TABLE files (
   clientId INT NOT NULL,
   propertyId INT,
   financialId INT UNIQUE,
+  companyId INT NOT NULL,
 
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -211,13 +277,16 @@ CREATE TABLE files (
   FOREIGN KEY (currentStageId) REFERENCES stage_masters(id),
   FOREIGN KEY (financialId) REFERENCES financials(id),
   FOREIGN KEY (propertyId) REFERENCES properties(id),
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
 
+  UNIQUE KEY unique_company_refnumber (companyId, refNumber),
   INDEX idx_clientId (clientId),
   INDEX idx_currentStageId (currentStageId),
   INDEX idx_fileStatus (fileStatus),
   INDEX idx_fileType (fileType),
   INDEX idx_propertyId (propertyId),
-  INDEX idx_refNumber (refNumber)
+  INDEX idx_refNumber (refNumber),
+  INDEX idx_companyId (companyId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- File Stage table (stage progress tracking)
@@ -225,15 +294,19 @@ CREATE TABLE file_stages (
   id INT PRIMARY KEY AUTO_INCREMENT,
   fileId INT NOT NULL,
   stageId INT NOT NULL,
-  date DATETIME,
+  startDate DATETIME,
+  completedDate DATETIME,
   remarks TEXT,
-  status VARCHAR(100) COMMENT 'Pending, Completed, Overdue',
+  status VARCHAR(100) COMMENT 'Pending, Completed, In Progress, Overdue',
+  companyId INT NOT NULL,
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (fileId) REFERENCES files(id) ON DELETE CASCADE,
   FOREIGN KEY (stageId) REFERENCES stage_masters(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
   INDEX idx_fileId (fileId),
-  INDEX idx_stageId (stageId)
+  INDEX idx_stageId (stageId),
+  INDEX idx_companyId (companyId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================
