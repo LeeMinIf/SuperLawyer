@@ -6,7 +6,7 @@
  * Supports multiple clients, all file types, and extensive metadata
  */
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { useForm, useFieldArray } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import * as z from "zod"
@@ -42,8 +42,10 @@ import { Plus, Trash2, Loader2 } from "lucide-react"
 // Form validation schema
 const fileIntakeSchema = z.object({
   // File Information
-  fileType: z.enum(["SPA", "LOAN", "POT&POC", "Developer", "Litigation", "DOC/DRR", "AUCTION", "SANCO"]),
-  refNumber: z.string().min(1, "Reference number is required"),
+  fileType: z.enum(["SPA", "LOAN", "POT&POC", "Developer", "Litigation", "DOC/DRR", "AUCTION"]),
+  lawFirmId: z.string().min(1, "Law firm is required"),
+  branchId: z.string().min(1, "Branch is required"),
+  refNumber: z.string().optional(), // Optional - can be auto-generated
   pic: z.string().optional(),
   dof: z.string().optional(),
   handoverDate: z.string().optional(),
@@ -198,11 +200,17 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [lawFirms, setLawFirms] = useState<{ id: number; name: string; shortName: string }[]>([])
+  const [branches, setBranches] = useState<{ id: number; name: string; code: string; lawFirmId: number }[]>([])
+  const [refConfig, setRefConfig] = useState<{ autoGenerate: boolean; formatTemplate: string } | null>(null)
+  const [loadingData, setLoadingData] = useState(true)
 
   const form = useForm<FileIntakeFormData>({
     resolver: zodResolver(fileIntakeSchema),
     defaultValues: {
       fileType: "SPA",
+      lawFirmId: "",
+      branchId: "",
       clients: [{ name: "", nric: "", phone: "", email: "", address: "" }],
       refNumber: "",
       pic: "",
@@ -259,8 +267,78 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
   })
 
   const fileType = form.watch("fileType")
+  const lawFirmId = form.watch("lawFirmId")
   const typeOfMatter = form.watch("typeOfMatter")
   const projectName = form.watch("projectName")
+
+  // Fetch law firms, branches, and ref config on mount
+  useEffect(() => {
+    const fetchData = async () => {
+      try {
+        setLoadingData(true)
+
+        // Fetch law firms
+        const lawFirmsRes = await fetch('/api/law-firms')
+        const lawFirmsData = await lawFirmsRes.json()
+        if (lawFirmsData.success) {
+          setLawFirms(lawFirmsData.data)
+        }
+
+        // Fetch all branches (will filter by lawFirmId in the UI)
+        const branchesRes = await fetch('/api/admin/branches')
+        const branchesData = await branchesRes.json()
+        if (branchesData.success) {
+          setBranches(branchesData.data.map((b: any) => ({
+            id: b.id,
+            name: b.name,
+            code: b.code,
+            lawFirmId: b.lawFirm.id,
+          })))
+        }
+      } catch (error) {
+        console.error('Error fetching data:', error)
+      } finally {
+        setLoadingData(false)
+      }
+    }
+
+    fetchData()
+  }, [])
+
+  // Fetch ref config when file type changes
+  useEffect(() => {
+    const fetchRefConfig = async () => {
+      if (!fileType) return
+
+      try {
+        const res = await fetch(`/api/admin/ref-config?fileType=${fileType}`)
+        const data = await res.json()
+        if (data.success && data.data.length > 0) {
+          setRefConfig({
+            autoGenerate: data.data[0].autoGenerate,
+            formatTemplate: data.data[0].formatTemplate,
+          })
+        } else {
+          setRefConfig(null)
+        }
+      } catch (error) {
+        console.error('Error fetching ref config:', error)
+        setRefConfig(null)
+      }
+    }
+
+    fetchRefConfig()
+  }, [fileType])
+
+  // Reset branch when law firm changes
+  useEffect(() => {
+    if (lawFirmId) {
+      form.setValue('branchId', '')
+    }
+  }, [lawFirmId, form])
+
+  // Filter branches by selected law firm
+  const filteredBranches = branches.filter(b => b.lawFirmId === parseInt(lawFirmId || '0'))
 
   // Get project names based on file type
   const getProjectNames = () => {
@@ -275,10 +353,19 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
       setIsSubmitting(true)
       setError(null)
 
+      // Convert lawFirmId and branchId to numbers
+      const submitData = {
+        ...data,
+        lawFirmId: parseInt(data.lawFirmId),
+        branchId: parseInt(data.branchId),
+        // Only send refNumber if not auto-generated
+        refNumber: refConfig?.autoGenerate ? undefined : data.refNumber,
+      }
+
       const response = await fetch("/api/files/intake", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(data),
+        body: JSON.stringify(submitData),
       })
 
       const result = await response.json()
@@ -340,7 +427,70 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                         <SelectItem value="Litigation">Litigation</SelectItem>
                         <SelectItem value="DOC/DRR">DOC/DRR</SelectItem>
                         <SelectItem value="AUCTION">AUCTION</SelectItem>
-                        <SelectItem value="SANCO">SANCO</SelectItem>
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Law Firm */}
+              <FormField
+                control={form.control}
+                name="lawFirmId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Company / Law Firm *</FormLabel>
+                    <Select onValueChange={field.onChange} value={field.value} disabled={loadingData}>
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue placeholder={loadingData ? "Loading..." : "Select law firm"} />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {lawFirms.map((firm) => (
+                          <SelectItem key={firm.id} value={firm.id.toString()}>
+                            {firm.name} ({firm.shortName})
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+
+              {/* Branch */}
+              <FormField
+                control={form.control}
+                name="branchId"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormLabel>Branch *</FormLabel>
+                    <Select
+                      onValueChange={field.onChange}
+                      value={field.value}
+                      disabled={!lawFirmId || loadingData}
+                    >
+                      <FormControl>
+                        <SelectTrigger>
+                          <SelectValue
+                            placeholder={
+                              !lawFirmId
+                                ? "Select law firm first"
+                                : loadingData
+                                ? "Loading..."
+                                : "Select branch"
+                            }
+                          />
+                        </SelectTrigger>
+                      </FormControl>
+                      <SelectContent>
+                        {filteredBranches.map((branch) => (
+                          <SelectItem key={branch.id} value={branch.id.toString()}>
+                            {branch.name} ({branch.code})
+                          </SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />
@@ -354,10 +504,29 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 name="refNumber"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Reference Number *</FormLabel>
+                    <FormLabel>
+                      Reference Number {refConfig?.autoGenerate ? '' : '*'}
+                    </FormLabel>
                     <FormControl>
-                      <Input placeholder="e.g., SPA-2024-001" {...field} />
+                      {refConfig?.autoGenerate ? (
+                        <Input
+                          placeholder="Auto-generated"
+                          disabled
+                          value=""
+                          className="bg-muted"
+                        />
+                      ) : (
+                        <Input
+                          placeholder="Enter reference number manually"
+                          {...field}
+                        />
+                      )}
                     </FormControl>
+                    {refConfig?.autoGenerate && (
+                      <p className="text-xs text-muted-foreground">
+                        Will be auto-generated based on: {refConfig.formatTemplate}
+                      </p>
+                    )}
                     <FormMessage />
                   </FormItem>
                 )}

@@ -186,7 +186,9 @@ export default function StagesPage() {
 
   // Check permissions
   const canManageStages = session?.user?.role && ["Admin", "Manager"].includes(session.user.role)
+  const canViewStages = session?.user?.role && ["Admin", "Manager", "PIC"].includes(session.user.role)
   const isAdmin = session?.user?.role === "Admin"
+  const isPIC = session?.user?.role === "PIC"
 
   if (status === "loading" || loading) {
     return (
@@ -226,13 +228,13 @@ export default function StagesPage() {
     return null
   }
 
-  if (!canManageStages) {
+  if (!canViewStages) {
     return (
       <div className="container mx-auto py-6">
         <Card>
           <CardContent className="pt-6">
             <p className="text-center text-muted-foreground">
-              You don't have permission to manage stages. Only admins and managers can access this page.
+              You don't have permission to view stages. Only admins, managers, and PICs can access this page.
             </p>
           </CardContent>
         </Card>
@@ -245,15 +247,30 @@ export default function StagesPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="text-3xl font-bold text-foreground">Stage Management</h1>
+          <h1 className="text-3xl font-bold text-foreground">
+            {isPIC ? "Stage List (View Only)" : "Stage Management"}
+          </h1>
           <p className="text-muted-foreground">
-            Customize workflow stages for your file types
+            {isPIC
+              ? "View available workflow stages for your file types"
+              : "Customize workflow stages for your file types"
+            }
           </p>
+          {isPIC && (
+            <div className="mt-2 inline-flex items-center gap-2 px-3 py-1 bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200 rounded-md text-sm">
+              <svg xmlns="http://www.w3.org/2000/svg" className="h-4 w-4" viewBox="0 0 20 20" fill="currentColor">
+                <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7-4a1 1 0 11-2 0 1 1 0 012 0zM9 9a1 1 0 000 2v3a1 1 0 001 1h1a1 1 0 100-2v-3a1 1 0 00-1-1H9z" clipRule="evenodd" />
+              </svg>
+              <span>You have view-only access. Use "Update Stages" to add stages to your files.</span>
+            </div>
+          )}
         </div>
-        <Button onClick={handleCreate}>
-          <Plus className="mr-2 h-4 w-4" />
-          New Stage
-        </Button>
+        {canManageStages && (
+          <Button onClick={handleCreate}>
+            <Plus className="mr-2 h-4 w-4" />
+            New Stage
+          </Button>
+        )}
       </div>
 
       {/* Filters */}
@@ -287,9 +304,10 @@ export default function StagesPage() {
         <CardContent className="pt-6">
           <StageTable
             stages={stages}
-            onEdit={handleEdit}
-            onDelete={handleDelete}
+            onEdit={canManageStages ? handleEdit : undefined}
+            onDelete={canManageStages ? handleDelete : undefined}
             isAdmin={isAdmin}
+            readOnly={isPIC}
           />
         </CardContent>
       </Card>

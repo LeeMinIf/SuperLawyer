@@ -30,9 +30,10 @@ interface Stage {
 
 interface StageTableProps {
   stages: Stage[]
-  onEdit: (stage: Stage) => void
-  onDelete: (id: number) => void
+  onEdit?: (stage: Stage) => void
+  onDelete?: (id: number) => void
   isAdmin?: boolean
+  readOnly?: boolean
 }
 
 // File type badge colors
@@ -45,11 +46,13 @@ const fileTypeColors: Record<string, string> = {
   Developer: "bg-orange-100 text-orange-800",
 }
 
-export function StageTable({ stages, onEdit, onDelete, isAdmin = false }: StageTableProps) {
+export function StageTable({ stages, onEdit, onDelete, isAdmin = false, readOnly = false }: StageTableProps) {
   if (stages.length === 0) {
     return (
       <div className="text-center py-12">
-        <p className="text-muted-foreground">No stages found. Create your first stage to get started.</p>
+        <p className="text-muted-foreground">
+          {readOnly ? "No stages found." : "No stages found. Create your first stage to get started."}
+        </p>
       </div>
     )
   }
@@ -64,7 +67,7 @@ export function StageTable({ stages, onEdit, onDelete, isAdmin = false }: StageT
             <TableHead>Stage Name</TableHead>
             <TableHead className="hidden md:table-cell">Category</TableHead>
             <TableHead className="w-[80px] text-center">Order</TableHead>
-            <TableHead className="w-[120px] text-right">Actions</TableHead>
+            {!readOnly && <TableHead className="w-[120px] text-right">Actions</TableHead>}
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -97,29 +100,33 @@ export function StageTable({ stages, onEdit, onDelete, isAdmin = false }: StageT
                 <Badge variant="outline">{stage.category}</Badge>
               </TableCell>
               <TableCell className="text-center">{stage.sequenceOrder}</TableCell>
-              <TableCell className="text-right">
-                <div className="flex items-center justify-end gap-2">
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => onEdit(stage)}
-                    title="Edit stage"
-                  >
-                    <Pencil className="h-4 w-4" />
-                  </Button>
-                  {isAdmin && (
-                    <Button
-                      variant="ghost"
-                      size="sm"
-                      onClick={() => onDelete(stage.id)}
-                      title="Delete stage"
-                      className="text-destructive hover:text-destructive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  )}
-                </div>
-              </TableCell>
+              {!readOnly && (
+                <TableCell className="text-right">
+                  <div className="flex items-center justify-end gap-2">
+                    {onEdit && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onEdit(stage)}
+                        title="Edit stage"
+                      >
+                        <Pencil className="h-4 w-4" />
+                      </Button>
+                    )}
+                    {isAdmin && onDelete && (
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => onDelete(stage.id)}
+                        title="Delete stage"
+                        className="text-destructive hover:text-destructive"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    )}
+                  </div>
+                </TableCell>
+              )}
             </TableRow>
           ))}
         </TableBody>

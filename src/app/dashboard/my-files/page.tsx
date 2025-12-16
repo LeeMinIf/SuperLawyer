@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-// TODO: Convert Prisma queries to native SQL
+import { query } from "@/lib/db"
+import { getFileTypeFilter, fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
 import { FolderOpen, Calendar, User, Building2, FileText, DollarSign } from "lucide-react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -25,10 +26,85 @@ export default async function MyFilesPage() {
 
   const companyId = Number(session.user.companyId)
   const userName = session.user.name || ''
+  const department = session.user.department || ''
 
-  // TODO: Fetch files from /api/files with PIC filter
-  // For now, return empty state until API integration is complete
-  const assignedFiles: any[] = []
+  // Fetch files assigned to this PIC with department filtering
+  let assignedFiles: any[] = []
+
+  try {
+    // Build WHERE conditions
+    const whereParts: string[] = []
+    const params: any[] = []
+
+    // Company isolation
+    whereParts.push('clients.companyId = ?')
+    params.push(companyId)
+
+    // PIC filter - Only show files assigned to this user
+    whereParts.push('files.pic = ?')
+    params.push(userName)
+
+    // Department-based file type filtering (Conveyancing only sees SPA, LOAN, POT, POC, Developer)
+    if (department === 'Conveyancing') {
+      whereParts.push('files.fileType IN (?, ?, ?, ?, ?)')
+      params.push('SPA', 'LOAN', 'POT', 'POC', 'Developer')
+    } else if (department === 'Litigation') {
+      whereParts.push('files.fileType = ?')
+      params.push('Litigation')
+    }
+
+    const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : ''
+
+    // Execute query
+    const sql = `
+      SELECT ${fileIncludesSQL()}
+      FROM files
+      ${fileJoinsSQL()}
+      ${whereClause}
+      ORDER BY files.createdAt DESC
+    `
+
+    const results = await query(sql, params)
+    assignedFiles = transformFileRows(results)
+
+    // Fetch file stages for all files
+    if (assignedFiles.length > 0) {
+      const fileIds = assignedFiles.map(f => f.id)
+      const fileStages = await query(`
+        SELECT
+          fs.*,
+          sm.stageName,
+          sm.category
+        FROM file_stages fs
+        INNER JOIN stage_masters sm ON fs.stageId = sm.id
+        WHERE fs.fileId IN (${fileIds.map(() => '?').join(',')})
+        ORDER BY fs.createdAt DESC
+      `, fileIds)
+
+      // Group stages by fileId
+      const fileStagesMap: Record<number, any[]> = {}
+      fileStages.forEach((stage: any) => {
+        if (!fileStagesMap[stage.fileId]) {
+          fileStagesMap[stage.fileId] = []
+        }
+        fileStagesMap[stage.fileId].push({
+          ...stage,
+          stage: {
+            stageName: stage.stageName,
+            category: stage.category
+          }
+        })
+      })
+
+      // Add stages to files
+      assignedFiles = assignedFiles.map(file => ({
+        ...file,
+        fileStages: fileStagesMap[file.id] || []
+      }))
+    }
+  } catch (error) {
+    console.error('Error fetching assigned files:', error)
+  }
 
   // Calculate statistics
   const totalFiles = assignedFiles.length

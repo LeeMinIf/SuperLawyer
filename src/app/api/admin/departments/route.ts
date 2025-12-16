@@ -34,9 +34,23 @@ export async function GET(req: NextRequest) {
       ORDER BY d.name ASC
     `, [companyId]);
 
+    // Transform to match expected format with _count
+    const transformedDepartments = (departments as any[]).map(dept => ({
+      id: dept.id,
+      name: dept.name,
+      description: dept.description,
+      headOfDepartment: dept.headOfDepartment,
+      color: dept.color,
+      createdAt: dept.createdAt,
+      updatedAt: dept.updatedAt,
+      _count: {
+        users: dept.userCount || 0
+      }
+    }));
+
     return NextResponse.json({
       success: true,
-      data: departments,
+      data: transformedDepartments,
     });
   } catch (error) {
     console.error('Error fetching departments:', error);

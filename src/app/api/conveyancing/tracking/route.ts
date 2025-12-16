@@ -1,0 +1,206 @@
+/**
+ * API Route: /api/conveyancing/tracking
+ * Get PIC progress tracking and file progress data
+ */
+
+import { NextRequest, NextResponse } from 'next/server'
+import { getServerSession } from 'next-auth'
+import { authOptions } from '@/lib/auth'
+import { query } from '@/lib/db'
+
+export async function GET(req: NextRequest) {
+  try {
+    // Get user session
+    const session = await getServerSession(authOptions)
+    if (!session?.user) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      )
+    }
+
+    const companyId = parseInt(session.user.companyId as string)
+    const userDepartment = session.user.department as string
+    const userRole = session.user.role as string
+
+    // Only Manager and Admin from Conveyancing department can access this
+    if (userDepartment !== 'Conveyancing' && userRole !== 'Admin' && userRole !== 'SuperAdmin') {
+      return NextResponse.json(
+        { success: false, error: 'Access denied. Conveyancing department only.' },
+        { status: 403 }
+      )
+    }
+
+    // Get Conveyancing department ID
+    const deptResult = await query<{ id: number }[]>(
+      `SELECT id FROM departments WHERE name = ? AND companyId = ? LIMIT 1`,
+      ['Conveyancing', companyId]
+    )
+
+    if (!deptResult || deptResult.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Conveyancing department not found' },
+        { status: 404 }
+      )
+    }
+
+    const departmentId = deptResult[0].id
+
+    // 1. Fetch PIC progress tracking
+    const picProgressSql = `
+      SELECT
+        u.id,
+        u.name AS picName,
+        COUNT(DISTINCT f.id) AS totalFiles,
+        COUNT(DISTINCT CASE WHEN f.fileStatus = 'Active' THEN f.id END) AS activeFiles,
+        COUNT(DISTINCT CASE WHEN f.fileStatus = 'Completed' THEN f.id END) AS completedFiles,
+        COUNT(DISTINCT CASE WHEN f.fileStatus = 'In Progress' THEN f.id END) AS inProgressFiles,
+        COUNT(DISTINCT CASE WHEN f.fileStatus = 'Pending' THEN f.id END) AS pendingFiles,
+        COUNT(DISTINCT CASE WHEN f.fileStatus = 'On Hold' THEN f.id END) AS onHoldFiles,
+        COUNT(DISTINCT CASE
+          WHEN fs.status = 'Overdue' THEN fs.fileId
+        END) AS overdueStages,
+        ROUND(AVG(CASE
+          WHEN f.fileStatus = 'Completed' AND f.dateClosedFile IS NOT NULL AND f.dof IS NOT NULL
+          THEN DATEDIFF(f.dateClosedFile, f.dof)
+        END), 1) AS avgCompletionDays
+      FROM users u
+      LEFT JOIN files f ON f.pic = u.name AND f.department = 'Conveyancing' AND f.companyId = ?
+      LEFT JOIN file_stages fs ON fs.fileId = f.id
+      WHERE u.departmentId = ?
+        AND u.role IN ('PIC', 'Manager')
+        AND u.isActive = TRUE
+        AND u.companyId = ?
+      GROUP BY u.id, u.name
+      HAVING totalFiles > 0
+      ORDER BY totalFiles DESC, u.name ASC
+    `
+
+    const picProgress = await query(picProgressSql, [companyId, departmentId, companyId])
+
+    // 2. Fetch file progress by file type
+    const fileTypeProgressSql = `
+      SELECT
+        f.fileType,
+        COUNT(DISTINCT f.id) AS totalFiles,
+        COUNT(DISTINCT CASE WHEN f.fileStatus = 'Active' THEN f.id END) AS activeFiles,
+        COUNT(DISTINCT CASE WHEN f.fileStatus = 'Completed' THEN f.id END) AS completedFiles,
+        COUNT(DISTINCT CASE WHEN f.fileStatus = 'In Progress' THEN f.id END) AS inProgressFiles,
+        COUNT(DISTINCT CASE WHEN f.fileStatus = 'Pending' THEN f.id END) AS pendingFiles
+      FROM files f
+      WHERE f.department = 'Conveyancing'
+        AND f.companyId = ?
+        AND f.fileType IN ('SPA', 'LOAN', 'POT', 'POC', 'Developer')
+      GROUP BY f.fileType
+      ORDER BY totalFiles DESC
+    `
+
+    const fileTypeProgress = await query(fileTypeProgressSql, [companyId])
+
+    // 3. Fetch overdue files (files with overdue stages)
+    const overdueFilesSql = `
+      SELECT
+        f.id,
+        f.refNumber,
+        f.fileType,
+        f.fileStatus,
+        f.pic,
+        c.name AS clientName,
+        COUNT(DISTINCT fs.id) AS overdueStagesCount
+      FROM files f
+      INNER JOIN file_stages fs ON fs.fileId = f.id
+      LEFT JOIN clients c ON c.id = f.clientId
+      WHERE f.department = 'Conveyancing'
+        AND f.companyId = ?
+        AND fs.status = 'Overdue'
+      GROUP BY f.id, f.refNumber, f.fileType, f.fileStatus, f.pic, c.name
+      ORDER BY overdueStagesCount DESC, f.refNumber
+      LIMIT 20
+    `
+
+    const overdueFiles = await query(overdueFilesSql, [companyId])
+
+    // 4. Fetch recent completed files (last 10)
+    const recentCompletedSql = `
+      SELECT
+        f.id,
+        f.refNumber,
+        f.fileType,
+        f.pic,
+        f.dateClosedFile,
+        f.dof,
+        c.name AS clientName,
+        DATEDIFF(f.dateClosedFile, f.dof) AS completionDays
+      FROM files f
+      LEFT JOIN clients c ON c.id = f.clientId
+      WHERE f.department = 'Conveyancing'
+        AND f.companyId = ?
+        AND f.fileStatus = 'Completed'
+        AND f.dateClosedFile IS NOT NULL
+      ORDER BY f.dateClosedFile DESC
+      LIMIT 10
+    `
+
+    const recentCompleted = await query(recentCompletedSql, [companyId])
+
+    // Transform BigInt to number for JSON serialization
+    const transformedPicProgress = picProgress.map((pic: any) => ({
+      id: pic.id,
+      picName: pic.picName,
+      totalFiles: Number(pic.totalFiles) || 0,
+      activeFiles: Number(pic.activeFiles) || 0,
+      completedFiles: Number(pic.completedFiles) || 0,
+      inProgressFiles: Number(pic.inProgressFiles) || 0,
+      pendingFiles: Number(pic.pendingFiles) || 0,
+      onHoldFiles: Number(pic.onHoldFiles) || 0,
+      overdueStages: Number(pic.overdueStages) || 0,
+      avgCompletionDays: pic.avgCompletionDays ? parseFloat(pic.avgCompletionDays) : 0,
+    }))
+
+    const transformedFileTypeProgress = fileTypeProgress.map((type: any) => ({
+      fileType: type.fileType,
+      totalFiles: Number(type.totalFiles) || 0,
+      activeFiles: Number(type.activeFiles) || 0,
+      completedFiles: Number(type.completedFiles) || 0,
+      inProgressFiles: Number(type.inProgressFiles) || 0,
+      pendingFiles: Number(type.pendingFiles) || 0,
+    }))
+
+    const transformedOverdueFiles = overdueFiles.map((file: any) => ({
+      id: file.id,
+      refNumber: file.refNumber,
+      fileType: file.fileType,
+      fileStatus: file.fileStatus,
+      pic: file.pic,
+      clientName: file.clientName,
+      overdueStagesCount: Number(file.overdueStagesCount) || 0,
+    }))
+
+    const transformedRecentCompleted = recentCompleted.map((file: any) => ({
+      id: file.id,
+      refNumber: file.refNumber,
+      fileType: file.fileType,
+      pic: file.pic,
+      dateClosedFile: file.dateClosedFile,
+      dof: file.dof,
+      clientName: file.clientName,
+      completionDays: file.completionDays || 0,
+    }))
+
+    return NextResponse.json({
+      success: true,
+      data: {
+        picProgress: transformedPicProgress,
+        fileTypeProgress: transformedFileTypeProgress,
+        overdueFiles: transformedOverdueFiles,
+        recentCompleted: transformedRecentCompleted,
+      },
+    })
+  } catch (error: any) {
+    console.error('Error fetching tracking data:', error)
+    return NextResponse.json(
+      { success: false, error: error.message || 'Internal server error' },
+      { status: 500 }
+    )
+  }
+}
