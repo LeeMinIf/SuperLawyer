@@ -323,17 +323,44 @@ export default async function MyFilesPage() {
                         </div>
                       </div>
 
-                      {/* Latest Stage */}
+                      {/* Latest Stage Progress */}
                       {latestStage && (
-                        <div className="pt-2 border-t border-border">
-                          <p className="text-xs text-muted-foreground mb-1">Latest Stage:</p>
-                          <div className="flex items-center justify-between">
-                            <p className="text-sm font-medium text-foreground">
-                              {latestStage.stage.stageName}
-                            </p>
-                            {latestStage.date && (
+                        <div className="pt-3 border-t border-border">
+                          <p className="text-xs font-semibold text-muted-foreground mb-2">Latest Stage Update:</p>
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1">
+                                <p className="text-sm font-medium text-foreground">
+                                  {latestStage.stage.stageName}
+                                </p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-xs ${
+                                      latestStage.status === 'Completed' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-300' :
+                                      latestStage.status === 'In Progress' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300' :
+                                      latestStage.status === 'Overdue' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-300' :
+                                      'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-900/20 dark:text-gray-300'
+                                    }`}
+                                  >
+                                    {latestStage.status || 'Pending'}
+                                  </Badge>
+                                  {latestStage.date && (
+                                    <span className="text-xs text-muted-foreground">
+                                      • {new Date(latestStage.date).toLocaleDateString('en-MY')}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            {latestStage.remarks && (
+                              <p className="text-xs text-muted-foreground italic pl-3 border-l-2 border-muted">
+                                {latestStage.remarks}
+                              </p>
+                            )}
+                            {file.fileStages.length > 1 && (
                               <p className="text-xs text-muted-foreground">
-                                {new Date(latestStage.date).toLocaleDateString('en-MY')}
+                                +{file.fileStages.length - 1} more stage{file.fileStages.length - 1 > 1 ? 's' : ''}
                               </p>
                             )}
                           </div>
