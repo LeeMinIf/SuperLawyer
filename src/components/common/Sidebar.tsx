@@ -753,6 +753,42 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                         <span>Activity Logs</span>
                       </Link>
                       <Link
+                        href="/dashboard/admin/law-firms"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/admin/law-firms'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Building2 size={16} />
+                        <span>Law Firms</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/admin/branches"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/admin/branches'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Building2 size={16} />
+                        <span>Branches</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/admin/ref-config"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/admin/ref-config'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <FileText size={16} />
+                        <span>Ref Config</span>
+                      </Link>
+                      <Link
                         href="/dashboard/admin/settings"
                         onClick={handleLinkClick}
                         className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${

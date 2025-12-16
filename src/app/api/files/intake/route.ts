@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { query, queryOne, insert, beginTransaction } from "@/lib/db"
 import { canCreateFile } from "@/lib/rbac"
+import { generateRefNumber } from "@/lib/ref-number-generator"
 
 export async function POST(req: NextRequest) {
   try {
@@ -29,12 +30,18 @@ export async function POST(req: NextRequest) {
       typeOfCase,
       pairingFile,
       actingFor,
+      refNumber: manualRefNumber, // Manual ref number if provided
 
-      // Client Information
+      // Law Firm & Branch (NEW)
+      lawFirmId,
+      branchId,
+
+      // Client Information (can be array for multiple clients)
       clientName,
       clientNric,
       clientPhone,
       clientAddress,
+      clients, // Array of clients if provided
 
       // Vendor Information (for SPA)
       vendorName,
@@ -87,19 +94,78 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Generate reference number
+    // Validate lawFirmId and branchId
+    if (!lawFirmId || !branchId) {
+      return NextResponse.json(
+        { error: "Law firm and branch are required" },
+        { status: 400 }
+      )
+    }
+
+    // Get law firm details (including shortName for ref number generation)
+    const lawFirm = await queryOne(`
+      SELECT id, name, shortName
+      FROM law_firms
+      WHERE id = ? AND companyId = ?
+    `, [lawFirmId, user.companyId])
+
+    if (!lawFirm) {
+      return NextResponse.json(
+        { error: "Law firm not found" },
+        { status: 404 }
+      )
+    }
+
+    // Validate branch belongs to the selected law firm
+    const branch = await queryOne(`
+      SELECT id
+      FROM branches
+      WHERE id = ? AND lawFirmId = ? AND companyId = ?
+    `, [branchId, lawFirmId, user.companyId])
+
+    if (!branch) {
+      return NextResponse.json(
+        { error: "Branch not found or does not belong to selected law firm" },
+        { status: 404 }
+      )
+    }
+
+    // Generate or use manual reference number
+    let refNumber: string
+    if (manualRefNumber) {
+      // Manual ref number provided
+      refNumber = manualRefNumber
+    } else {
+      // Auto-generate ref number
+      const generatedRef = await generateRefNumber(
+        user.companyId,
+        fileType,
+        lawFirm.shortName
+      )
+
+      if (!generatedRef) {
+        return NextResponse.json(
+          { error: "Reference number auto-generation is disabled. Please enter manually." },
+          { status: 400 }
+        )
+      }
+
+      refNumber = generatedRef
+    }
+
+    // Check if refNumber already exists
+    const existingFile = await queryOne(`
+      SELECT id FROM files WHERE refNumber = ? AND companyId = ?
+    `, [refNumber, user.companyId])
+
+    if (existingFile) {
+      return NextResponse.json(
+        { error: "Reference number already exists" },
+        { status: 400 }
+      )
+    }
+
     const year = new Date().getFullYear()
-    const month = String(new Date().getMonth() + 1).padStart(2, "0")
-
-    // Count existing files this month
-    const fileCountResult = await queryOne(
-      'SELECT COUNT(*) as count FROM files WHERE refNumber LIKE ? AND year = ?',
-      [`%/${fileType}/%`, year]
-    )
-    const fileCount = fileCountResult?.count || 0
-
-    const nextNumber = String(fileCount + 1).padStart(2, "0")
-    const refNumber = `AHS/${fileType}/${nextNumber}/${month}-${String(year).slice(2)}/AUTO`
 
     // Create transaction to handle all related records
     const tx = await beginTransaction()
@@ -165,8 +231,8 @@ export async function POST(req: NextRequest) {
           refNumber, fileType, dof, handoverDate, fileStatus, fileFrom,
           internalIntroducer, typeOfCase, pairingFile, year, department,
           sourceSheet, actingFor, bank, bankBranch, agentBanker, agencyBank,
-          clientId, propertyId, financialId
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          clientId, propertyId, financialId, lawFirmId, branchId, companyId
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
         refNumber,
         fileType,
@@ -187,7 +253,10 @@ export async function POST(req: NextRequest) {
         agencyBank || null,
         client.id,
         property?.id || null,
-        financial.id
+        financial.id,
+        lawFirmId,
+        branchId,
+        user.companyId
       ])
 
       await tx.commit()
