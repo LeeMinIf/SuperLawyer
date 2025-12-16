@@ -101,57 +101,58 @@ INSERT INTO departments (id, name, description, headOfDepartment, color, company
 
 -- ============================================
 -- 7. USERS (Passwords: all "SuperLawyer@2025!")
--- Password hash: $2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C
+-- Password hash: $2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi
+-- Note: Changed from $2y$ (PHP) to $2b$ (Node.js bcryptjs compatible)
 -- ============================================
 INSERT INTO users (id, email, password, name, role, departmentId, isActive, companyId) VALUES
 -- RUBIX USERS
 -- SuperAdmin (No company, can access all)
-(1, 'superadmin@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Super Admin', 'SuperAdmin', 1, TRUE, NULL),
+(1, 'superadmin@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Super Admin', 'SuperAdmin', 1, TRUE, NULL),
 
 -- Rubix Admin
-(2, 'admin@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'John Admin', 'Admin', 1, TRUE, 1),
+(2, 'admin@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'John Admin', 'Admin', 1, TRUE, 1),
 
 -- Rubix Managers (5 departments)
-(3, 'manager.hr@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Anna HR Manager', 'Manager', 1, TRUE, 1),
-(4, 'manager.marketing@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Sarah Marketing Manager', 'Manager', 2, TRUE, 1),
-(5, 'manager.accounts@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'George Accounts Manager', 'Manager', 5, TRUE, 1),
-(6, 'manager.convey@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Alice Conveyancing Manager', 'Manager', 3, TRUE, 1),
-(7, 'manager.litigation@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Richard Litigation Manager', 'Manager', 4, TRUE, 1),
+(3, 'manager.hr@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Anna HR Manager', 'Manager', 1, TRUE, 1),
+(4, 'manager.marketing@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Sarah Marketing Manager', 'Manager', 2, TRUE, 1),
+(5, 'manager.accounts@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'George Accounts Manager', 'Manager', 5, TRUE, 1),
+(6, 'manager.convey@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Alice Conveyancing Manager', 'Manager', 3, TRUE, 1),
+(7, 'manager.litigation@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Richard Litigation Manager', 'Manager', 4, TRUE, 1),
 
 -- Rubix PICs (File Handlers)
-(8, 'pic.hr@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Helen HR PIC', 'PIC', 1, TRUE, 1),
-(9, 'pic.marketing@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Mark Marketing PIC', 'PIC', 2, TRUE, 1),
-(10, 'pic.accounts@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Lisa Accounts PIC', 'PIC', 5, TRUE, 1),
-(11, 'pic.convey@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Bob Conveyancing PIC', 'PIC', 3, TRUE, 1),
-(12, 'pic.litigation@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Carol Litigation PIC', 'PIC', 4, TRUE, 1),
+(8, 'pic.hr@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Helen HR PIC', 'PIC', 1, TRUE, 1),
+(9, 'pic.marketing@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Mark Marketing PIC', 'PIC', 2, TRUE, 1),
+(10, 'pic.accounts@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Lisa Accounts PIC', 'PIC', 5, TRUE, 1),
+(11, 'pic.convey@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Bob Conveyancing PIC', 'PIC', 3, TRUE, 1),
+(12, 'pic.litigation@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Carol Litigation PIC', 'PIC', 4, TRUE, 1),
 
 -- Rubix Front Desk (Data Entry)
-(13, 'user.frontdesk@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'David Front Desk User', 'User', 6, TRUE, 1),
+(13, 'user.frontdesk@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'David Front Desk User', 'User', 6, TRUE, 1),
 
 -- ASIAH & HISAM USERS
 -- Admin
-(14, 'admin@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Michael Admin', 'Admin', 7, TRUE, 2),
+(14, 'admin@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Michael Admin', 'Admin', 7, TRUE, 2),
 
 -- Managers (6 departments: HR=7, Marketing=8, Conveyancing=9, Litigation=10, Accounts=11, Front Desk=12)
-(15, 'manager.hr@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Linda HR Manager', 'Manager', 7, TRUE, 2),
-(16, 'manager.marketing@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Emily Marketing Manager', 'Manager', 8, TRUE, 2),
-(17, 'manager.convey@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Emily Conveyancing Manager', 'Manager', 9, TRUE, 2),
-(18, 'manager.litigation@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Robert Litigation Manager', 'Manager', 10, TRUE, 2),
-(19, 'manager.accounts@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Tom Accounts Manager', 'Manager', 11, TRUE, 2),
+(15, 'manager.hr@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Linda HR Manager', 'Manager', 7, TRUE, 2),
+(16, 'manager.marketing@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Emily Marketing Manager', 'Manager', 8, TRUE, 2),
+(17, 'manager.convey@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Emily Conveyancing Manager', 'Manager', 9, TRUE, 2),
+(18, 'manager.litigation@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Robert Litigation Manager', 'Manager', 10, TRUE, 2),
+(19, 'manager.accounts@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Tom Accounts Manager', 'Manager', 11, TRUE, 2),
 
 -- PICs (6 departments)
-(20, 'pic.hr@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Nina HR PIC', 'PIC', 7, TRUE, 2),
-(21, 'pic.marketing@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Oscar Marketing PIC', 'PIC', 8, TRUE, 2),
-(22, 'pic.convey@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Patricia Conveyancing PIC', 'PIC', 9, TRUE, 2),
-(23, 'pic.litigation@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Samuel Litigation PIC', 'PIC', 10, TRUE, 2),
-(24, 'pic.accounts@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Quinn Accounts PIC', 'PIC', 11, TRUE, 2),
+(20, 'pic.hr@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Nina HR PIC', 'PIC', 7, TRUE, 2),
+(21, 'pic.marketing@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Oscar Marketing PIC', 'PIC', 8, TRUE, 2),
+(22, 'pic.convey@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Patricia Conveyancing PIC', 'PIC', 9, TRUE, 2),
+(23, 'pic.litigation@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Samuel Litigation PIC', 'PIC', 10, TRUE, 2),
+(24, 'pic.accounts@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Quinn Accounts PIC', 'PIC', 11, TRUE, 2),
 
 -- Front Desk
-(25, 'user.frontdesk@ahs.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Rachel Front Desk', 'User', 12, TRUE, 2),
+(25, 'user.frontdesk@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Rachel Front Desk', 'User', 12, TRUE, 2),
 
 -- Additional Conveyancing PICs for testing PIC Management (Rubix)
-(26, 'pic.convey2@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Steven Conveyancing PIC', 'PIC', 3, TRUE, 1),
-(27, 'pic.convey3@rubix.com', '$2y$12$/CyKwPBRB9maTA.ApRFis.1z5KuU3Ln.Ter1Bhq6222EjDjA.iZ1C', 'Tina Conveyancing PIC', 'PIC', 3, TRUE, 1);
+(26, 'pic.convey2@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Steven Conveyancing PIC', 'PIC', 3, TRUE, 1),
+(27, 'pic.convey3@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Tina Conveyancing PIC', 'PIC', 3, TRUE, 1);
 
 -- ============================================
 -- 8. CLIENTS (Sample data - 20 clients for testing)
