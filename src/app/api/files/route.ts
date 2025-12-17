@@ -151,8 +151,8 @@ export async function GET(req: NextRequest) {
       params.push(searchTerm, searchTerm, searchTerm)
     }
 
-    // PIC filter - For PIC role users, only show files assigned to them
-    if (picOnly && userRole === 'PIC' && session.user.name) {
+    // PIC filter - For PIC role users, ALWAYS only show files assigned to them
+    if (userRole === 'PIC' && session.user.name) {
       whereParts.push('files.pic = ?')
       params.push(session.user.name)
     }

@@ -63,7 +63,7 @@ export default function UpdateStagesPage() {
   const [formData, setFormData] = useState({
     stageId: "",
     date: new Date().toISOString().split('T')[0],
-    status: "Completed",
+    status: "Completed", // Auto-set: "In Progress" for new, "Completed" for update
     remarks: ""
   })
 
@@ -98,12 +98,14 @@ export default function UpdateStagesPage() {
 
       if (data.success) {
         setFiles(data.data)
+        return data.data // Return the files data
       } else {
         toast({
           title: "Error",
           description: data.error || "Failed to fetch files",
           variant: "destructive"
         })
+        return []
       }
     } catch (error) {
       toast({
@@ -111,6 +113,7 @@ export default function UpdateStagesPage() {
         description: "Failed to fetch files",
         variant: "destructive"
       })
+      return []
     } finally {
       setLoading(false)
     }
@@ -136,13 +139,143 @@ export default function UpdateStagesPage() {
     if (!selectedFile) return stageMasters
 
     return stageMasters.filter(stage => {
-      // If stage has a specific fileType requirement, check if it matches
-      if (stage.fileType && stage.fileType !== selectedFile.fileType) {
-        return false
-      }
-      return true
+      // If stage has no specific fileType requirement, it's available for all file types
+      if (!stage.fileType) return true
+
+      // If stage has fileType, check if it matches (support comma-separated values)
+      const allowedFileTypes = stage.fileType.split(',').map(ft => ft.trim())
+      return allowedFileTypes.includes(selectedFile.fileType)
     })
   }
+
+  // Group stages by category for better organization in dropdown
+  const getGroupedStages = () => {
+    const availableStages = getAvailableStages()
+    const grouped: { [key: string]: StageMaster[] } = {}
+
+    availableStages.forEach(stage => {
+      if (!grouped[stage.category]) {
+        grouped[stage.category] = []
+      }
+      grouped[stage.category].push(stage)
+    })
+
+    // Sort each group by sequenceOrder
+    Object.keys(grouped).forEach(category => {
+      grouped[category].sort((a, b) => a.sequenceOrder - b.sequenceOrder)
+    })
+
+    return grouped
+  }
+
+  // Get category display name with emoji
+  const getCategoryDisplay = (category: string) => {
+    const categoryMap: { [key: string]: { name: string; emoji: string } } = {
+      'CONVEYANCING': { name: 'Conveyancing', emoji: '🏡' },
+      'POT_POC': { name: 'POT/POC', emoji: '📜' },
+      'LITIGATION': { name: 'Litigation', emoji: '⚖️' },
+      'SMALL_ESTATE': { name: 'Small Estate', emoji: '🏛️' },
+      'ORDER_FOR_SALE': { name: 'Order for Sale', emoji: '🔨' },
+      'LETTER_OF_DEMAND': { name: 'Letter of Demand', emoji: '📧' },
+    }
+    return categoryMap[category] || { name: category, emoji: '📋' }
+  }
+
+  // Get current stage to complete (auto-determine based on file progress)
+  const getCurrentStageToComplete = (): StageMaster | null => {
+    if (!selectedFile) return null
+
+    const availableStages = getAvailableStages()
+    const fileStages = selectedFile.fileStages || []
+
+    // No stages yet - return first stage (will be auto-created as "In Progress")
+    if (fileStages.length === 0) {
+      return availableStages[0] || null
+    }
+
+    // Sort file stages by sequence order
+    const sortedFileStages = [...fileStages].sort((a, b) => {
+      const stageA = stageMasters.find(sm => sm.stageName === a.stageName)
+      const stageB = stageMasters.find(sm => sm.stageName === b.stageName)
+      return (stageA?.sequenceOrder || 0) - (stageB?.sequenceOrder || 0)
+    })
+
+    const latestStage = sortedFileStages[sortedFileStages.length - 1]
+
+    // Always return the latest stage that's "In Progress" (for completion)
+    // If latest stage is already completed, return next stage in sequence
+    if (latestStage.status === 'Completed') {
+      // Find next stage in sequence
+      const currentStageIndex = availableStages.findIndex(
+        stage => stage.stageName === latestStage.stageName
+      )
+
+      if (currentStageIndex === -1) return null
+
+      // Return next stage (or null if this is the last stage)
+      return availableStages[currentStageIndex + 1] || null
+    }
+
+    // Latest stage is still "In Progress" - return it for completion
+    const currentStage = stageMasters.find(sm => sm.stageName === latestStage.stageName)
+    return currentStage || null
+  }
+
+  // Auto-create Stage 1 as "In Progress" when file is selected with no stages
+  useEffect(() => {
+    async function autoCreateFirstStage() {
+      if (!selectedFile || stageMasters.length === 0) return
+
+      const fileStages = selectedFile.fileStages || []
+
+      // Only auto-create if file has NO stages yet
+      if (fileStages.length === 0) {
+        // Get first available stage for this file type
+        const availableStages = stageMasters.filter(stage => {
+          if (!stage.fileType) return true
+          const allowedFileTypes = stage.fileType.split(',').map(ft => ft.trim())
+          return allowedFileTypes.includes(selectedFile.fileType)
+        }).sort((a, b) => a.sequenceOrder - b.sequenceOrder)
+
+        const firstStage = availableStages[0]
+
+        if (!firstStage) return
+
+        try {
+          // Auto-create Stage 1 as "In Progress"
+          const response = await fetch(`/api/files/${selectedFile.id}/stages`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              stageId: firstStage.id,
+              date: null,
+              status: 'In Progress',
+              remarks: 'Auto-started'
+            })
+          })
+
+          const data = await response.json()
+
+          if (data.success) {
+            // Refresh file data to show the new stage
+            const fileResponse = await fetch(`/api/files/${selectedFile.id}`)
+            const fileData = await fileResponse.json()
+
+            if (fileData.success) {
+              setSelectedFile(fileData.data)
+              setFiles(prevFiles =>
+                prevFiles.map(f => f.id === selectedFile.id ? fileData.data : f)
+              )
+            }
+          }
+        } catch (error) {
+          console.error('Failed to auto-create first stage:', error)
+        }
+      }
+    }
+
+    autoCreateFirstStage()
+  }, [selectedFile, stageMasters, setFiles])
 
   async function handleUpdateStage(e: React.FormEvent) {
     e.preventDefault()
@@ -188,13 +321,18 @@ export default function UpdateStagesPage() {
           remarks: ""
         })
 
-        // Refresh files
-        fetchMyFiles()
+        // Fetch updated file data with latest stages
+        const fileResponse = await fetch(`/api/files/${selectedFile.id}`)
+        const fileData = await fileResponse.json()
 
-        // Update selected file
-        const updatedFile = files.find(f => f.id === selectedFile.id)
-        if (updatedFile) {
-          setSelectedFile(updatedFile)
+        if (fileData.success) {
+          // Update selected file with latest data including new stage
+          setSelectedFile(fileData.data)
+
+          // Also update the file in the files list
+          setFiles(prevFiles =>
+            prevFiles.map(f => f.id === selectedFile.id ? fileData.data : f)
+          )
         }
       } else {
         toast({
@@ -456,81 +594,99 @@ export default function UpdateStagesPage() {
               {/* Stage Update Form */}
               <Card>
                 <CardHeader>
-                  <CardTitle>Add New Stage</CardTitle>
-                  <CardDescription>Update the file progress by adding a new stage</CardDescription>
+                  <CardTitle>Update Stage Progress</CardTitle>
+                  <CardDescription>
+                    {(() => {
+                      const currentStage = getCurrentStageToComplete()
+                      if (!currentStage) return "All stages completed!"
+
+                      const existingStage = selectedFile.fileStages?.find(
+                        fs => fs.stageName === currentStage.stageName
+                      )
+
+                      return existingStage
+                        ? "Complete this stage to move to the next one"
+                        : "Start and complete the first stage"
+                    })()}
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={handleUpdateStage} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="stage">Stage *</Label>
-                      <Select
-                        value={formData.stageId}
-                        onValueChange={(value) => setFormData(prev => ({ ...prev, stageId: value }))}
-                        required
-                      >
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a stage" />
-                        </SelectTrigger>
-                        <SelectContent className="max-h-[300px]">
-                          {getAvailableStages().length > 0 ? (
-                            getAvailableStages().map((stage) => (
-                              <SelectItem key={stage.id} value={stage.id.toString()}>
-                                <div className="flex flex-col py-1">
-                                  <span className="font-medium">{stage.stageName}</span>
-                                  <span className="text-xs text-muted-foreground">
-                                    {stage.category} {stage.fileType ? `• ${stage.fileType}` : ''} • Order: {stage.sequenceOrder}
-                                  </span>
-                                  {stage.stageDescription && (
-                                    <span className="text-xs text-muted-foreground mt-1 line-clamp-2">
-                                      {stage.stageDescription}
-                                    </span>
-                                  )}
-                                </div>
-                              </SelectItem>
-                            ))
-                          ) : (
-                            <div className="p-4 text-center text-sm text-muted-foreground">
-                              No stages available for this file type
-                            </div>
-                          )}
-                        </SelectContent>
-                      </Select>
+                  {(() => {
+                    const currentStage = getCurrentStageToComplete()
 
-                      {/* Show selected stage description */}
-                      {formData.stageId && (
-                        <div className="mt-2 p-3 bg-muted rounded-lg">
-                          {(() => {
-                            const selectedStage = stageMasters.find(s => s.id.toString() === formData.stageId)
-                            if (!selectedStage) return null
+                    if (!currentStage) {
+                      return (
+                        <div className="text-center py-8">
+                          <CheckCircle2 className="mx-auto h-12 w-12 text-green-500 mb-4" />
+                          <h3 className="text-lg font-semibold text-foreground">All Stages Completed!</h3>
+                          <p className="text-sm text-muted-foreground mt-2">
+                            This file has completed all stages in the workflow.
+                          </p>
+                        </div>
+                      )
+                    }
 
-                            return (
-                              <div className="space-y-2">
-                                <div className="flex items-center justify-between">
-                                  <h4 className="font-medium text-sm">{selectedStage.stageName}</h4>
-                                  <Badge variant="outline" className="text-xs">
-                                    {selectedStage.category}
-                                  </Badge>
+                    // Auto-set stageId when currentStage changes
+                    if (formData.stageId !== currentStage.id.toString()) {
+                      setFormData(prev => ({ ...prev, stageId: currentStage.id.toString() }))
+                    }
+
+                    const categoryInfo = getCategoryDisplay(currentStage.category)
+                    const existingStage = selectedFile.fileStages?.find(
+                      fs => fs.stageName === currentStage.stageName
+                    )
+
+                    return (
+                      <form onSubmit={handleUpdateStage} className="space-y-4">
+                        {/* Current Stage Display (Read-only) */}
+                        <div className="space-y-2">
+                          <Label>Current Stage</Label>
+                          <div className="p-4 rounded-lg border border-primary/50 bg-primary/5">
+                            <div className="flex items-start justify-between gap-3">
+                              <div className="flex-1 space-y-2">
+                                <div className="flex items-center gap-2">
+                                  <span className="text-xl">{categoryInfo.emoji}</span>
+                                  <div>
+                                    <h3 className="font-semibold text-foreground">{currentStage.stageName}</h3>
+                                    <div className="flex items-center gap-2 mt-1">
+                                      <Badge variant="outline" className="text-xs">
+                                        {categoryInfo.name}
+                                      </Badge>
+                                      <span className="text-xs text-muted-foreground">
+                                        Sequence: #{currentStage.sequenceOrder}
+                                      </span>
+                                    </div>
+                                  </div>
                                 </div>
-                                {selectedStage.stageDescription && (
-                                  <p className="text-xs text-muted-foreground">
-                                    {selectedStage.stageDescription}
+                                {currentStage.stageDescription && (
+                                  <p className="text-sm text-muted-foreground pl-8">
+                                    {currentStage.stageDescription}
                                   </p>
                                 )}
-                                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                                  <span>Sequence: {selectedStage.sequenceOrder}</span>
-                                  {selectedStage.fileType && (
-                                    <>
-                                      <span>•</span>
-                                      <span>File Type: {selectedStage.fileType}</span>
-                                    </>
-                                  )}
-                                </div>
+                                {existingStage && (
+                                  <div className="pl-8 pt-2 border-t border-border/50">
+                                    <p className="text-xs text-muted-foreground">
+                                      <strong>Current Status:</strong> {existingStage.status}
+                                      {existingStage.date && ` • ${new Date(existingStage.date).toLocaleDateString('en-MY')}`}
+                                    </p>
+                                  </div>
+                                )}
                               </div>
-                            )
-                          })()}
+                            </div>
+                          </div>
+                          <p className="text-xs text-muted-foreground italic">
+                            ⏱️ Complete this stage to automatically proceed to the next one
+                          </p>
                         </div>
-                      )}
-                    </div>
+
+                    {/* Status is always "Completed" when PIC clicks the button */}
+                    {(() => {
+                      // Always set to "Completed" because we only have "Complete Stage" button
+                      if (formData.status !== "Completed") {
+                        setFormData(prev => ({ ...prev, status: "Completed" }))
+                      }
+                      return null
+                    })()}
 
                     <div className="space-y-2">
                       <Label htmlFor="date">Date *</Label>
@@ -543,50 +699,52 @@ export default function UpdateStagesPage() {
                       />
                     </div>
 
+                    {/* Status Display (Read-only) */}
                     <div className="space-y-2">
-                      <Label htmlFor="status">Status *</Label>
-                      <Select
-                        value={formData.status}
-                        onValueChange={(value) => setFormData(prev => ({ ...prev, status: value }))}
-                        required
-                      >
-                        <SelectTrigger>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="Pending">Pending</SelectItem>
-                          <SelectItem value="In Progress">In Progress</SelectItem>
-                          <SelectItem value="Completed">Completed</SelectItem>
-                          <SelectItem value="Overdue">Overdue</SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Label>Action</Label>
+                      <div className="p-3 rounded-lg border bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-900">
+                        <div className="flex items-center gap-2">
+                          <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
+                          <span className="text-sm font-medium text-foreground">
+                            Mark this stage as Completed
+                          </span>
+                        </div>
+                      </div>
+                      <p className="text-xs text-muted-foreground italic">
+                        💡 Completing this stage will automatically start the next stage as "In Progress"
+                      </p>
                     </div>
 
                     <div className="space-y-2">
-                      <Label htmlFor="remarks">Remarks (Optional)</Label>
+                      <Label htmlFor="remarks">Remarks</Label>
                       <Textarea
                         id="remarks"
-                        placeholder="Add any notes or comments about this stage..."
+                        placeholder="Add notes about this stage completion..."
                         value={formData.remarks}
                         onChange={(e) => setFormData(prev => ({ ...prev, remarks: e.target.value }))}
                         rows={3}
                       />
+                      <p className="text-xs text-muted-foreground">
+                        Add completion details or notes for this stage
+                      </p>
                     </div>
 
                     <Button type="submit" className="w-full" disabled={submitting}>
                       {submitting ? (
                         <>
                           <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                          Updating...
+                          Completing Stage...
                         </>
                       ) : (
                         <>
                           <CheckCircle2 className="h-4 w-4 mr-2" />
-                          Update Stage
+                          Complete Stage
                         </>
                       )}
                     </Button>
                   </form>
+                    )
+                  })()}
                 </CardContent>
               </Card>
 

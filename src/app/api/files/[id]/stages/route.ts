@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { query, queryOne, insert } from "@/lib/db"
+import { query, queryOne, insert, execute } from "@/lib/db"
 
 /**
  * GET /api/files/:id/stages
@@ -88,7 +88,7 @@ export async function POST(
     }
 
     const body = await req.json()
-    const { stageId, date, remarks, status } = body
+    const { stageId, startDate, submittedDate, completedDate, remarks, status } = body
 
     if (!stageId) {
       return NextResponse.json({ success: false, error: "stageId is required" }, { status: 400 })
@@ -120,20 +120,19 @@ export async function POST(
       ORDER BY sm.sequenceOrder ASC
     `, [fileId])
 
-    // Get all stages for this file type and category, ordered by sequence
+    // Get all stages for this category, ordered by sequence
     const allStagesForType = await query(`
       SELECT *
       FROM stage_masters
       WHERE companyId = ?
         AND category = ?
-        AND (fileType IS NULL OR fileType LIKE ?)
       ORDER BY sequenceOrder ASC
-    `, [companyId, newStage.category, `%${file.fileType}%`])
+    `, [companyId, newStage.category])
 
     if (allStagesForType.length === 0) {
       return NextResponse.json({
         success: false,
-        error: `No stages found for category "${newStage.category}" and file type "${file.fileType}"`,
+        error: `No stages found for category "${newStage.category}"`,
       }, { status: 400 })
     }
 
@@ -179,14 +178,17 @@ export async function POST(
 
     // Create file stage entry
     const fileStageId = await insert(`
-      INSERT INTO file_stages (fileId, stageId, date, remarks, status)
-      VALUES (?, ?, ?, ?, ?)
+      INSERT INTO file_stages (fileId, stageId, startDate, submittedDate, completedDate, remarks, status, companyId)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
     `, [
       fileId,
       stageId,
-      date || null,
+      startDate || new Date().toISOString().slice(0, 19).replace('T', ' '),
+      submittedDate || null,
+      completedDate || null,
       remarks || null,
       status || 'Pending',
+      companyId,
     ])
 
     // Update file's current stage
@@ -216,6 +218,171 @@ export async function POST(
     })
   } catch (error: any) {
     console.error("Error creating file stage:", error)
+    return NextResponse.json({ success: false, error: error.message }, { status: 500 })
+  }
+}
+
+/**
+ * PUT /api/files/:id/stages
+ * Update file stage with sequential validation
+ * Body: { fileStageId, startDate?, submittedDate?, completedDate?, remarks?, status? }
+ */
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  try {
+    const session = await auth()
+    if (!session?.user?.companyId) {
+      return NextResponse.json({ success: false, error: "Unauthorized" }, { status: 401 })
+    }
+
+    const { id } = await params
+    const fileId = parseInt(id)
+    const companyId = Number(session.user.companyId)
+
+    // Verify file belongs to user's company
+    const file = await queryOne(`
+      SELECT files.*, files.fileType
+      FROM files
+      INNER JOIN clients ON files.clientId = clients.id
+      WHERE files.id = ? AND clients.companyId = ?
+    `, [fileId, companyId])
+
+    if (!file) {
+      return NextResponse.json({ success: false, error: "File not found" }, { status: 404 })
+    }
+
+    const body = await req.json()
+    const { fileStageId, startDate, submittedDate, completedDate, remarks, status } = body
+
+    if (!fileStageId) {
+      return NextResponse.json({ success: false, error: "fileStageId is required" }, { status: 400 })
+    }
+
+    // Get the existing file stage
+    const existingFileStage = await queryOne(`
+      SELECT fs.*, sm.category, sm.sequenceOrder, sm.stageName
+      FROM file_stages fs
+      INNER JOIN stage_masters sm ON fs.stageId = sm.id
+      WHERE fs.id = ? AND fs.fileId = ? AND fs.companyId = ?
+    `, [fileStageId, fileId, companyId])
+
+    if (!existingFileStage) {
+      return NextResponse.json({ success: false, error: "File stage not found" }, { status: 404 })
+    }
+
+    // ===================================================================
+    // SEQUENTIAL VALIDATION - Cannot mark as completed if previous stages aren't completed
+    // ===================================================================
+
+    // Only validate if status is being changed to 'Completed'
+    if (status === 'Completed' && existingFileStage.status !== 'Completed') {
+      // Get all completed stages for this file
+      const completedStages = await query(`
+        SELECT
+          fs.stageId,
+          sm.sequenceOrder,
+          sm.category
+        FROM file_stages fs
+        INNER JOIN stage_masters sm ON fs.stageId = sm.id
+        WHERE fs.fileId = ?
+          AND fs.status = 'Completed'
+          AND fs.id != ?
+        ORDER BY sm.sequenceOrder ASC
+      `, [fileId, fileStageId])
+
+      // Get all stages for this category, ordered by sequence
+      const allStagesForCategory = await query(`
+        SELECT *
+        FROM stage_masters
+        WHERE companyId = ?
+          AND category = ?
+        ORDER BY sequenceOrder ASC
+      `, [companyId, existingFileStage.category])
+
+      // Find the position of the current stage in the sequence
+      const currentStageIndex = allStagesForCategory.findIndex(
+        (s: any) => s.sequenceOrder === existingFileStage.sequenceOrder
+      )
+
+      // Check if previous stages are completed
+      if (currentStageIndex > 0) {
+        const previousStages = allStagesForCategory.slice(0, currentStageIndex)
+        const completedStageIds = completedStages.map((cs: any) => cs.stageId)
+
+        for (const prevStage of previousStages) {
+          if (!completedStageIds.includes(prevStage.id)) {
+            return NextResponse.json({
+              success: false,
+              error: `Cannot complete stage "${existingFileStage.stageName}". Please complete stage "${prevStage.stageName}" first (sequence ${prevStage.sequenceOrder}).`,
+            }, { status: 400 })
+          }
+        }
+      }
+    }
+
+    // Build update query
+    const updates: string[] = []
+    const values: any[] = []
+
+    if (startDate !== undefined) {
+      updates.push('startDate = ?')
+      values.push(startDate)
+    }
+    if (submittedDate !== undefined) {
+      updates.push('submittedDate = ?')
+      values.push(submittedDate)
+    }
+    if (completedDate !== undefined) {
+      updates.push('completedDate = ?')
+      values.push(completedDate)
+    }
+    if (remarks !== undefined) {
+      updates.push('remarks = ?')
+      values.push(remarks)
+    }
+    if (status !== undefined) {
+      updates.push('status = ?')
+      values.push(status)
+    }
+
+    if (updates.length === 0) {
+      return NextResponse.json({ success: false, error: "No fields to update" }, { status: 400 })
+    }
+
+    // Add WHERE clause parameters
+    values.push(fileStageId)
+    values.push(fileId)
+    values.push(companyId)
+
+    // Execute update
+    await execute(`
+      UPDATE file_stages
+      SET ${updates.join(', ')}
+      WHERE id = ? AND fileId = ? AND companyId = ?
+    `, values)
+
+    // Fetch updated file stage with stage details
+    const updatedFileStage = await queryOne(`
+      SELECT
+        fs.*,
+        sm.stageCode,
+        sm.stageName,
+        sm.category,
+        sm.sequenceOrder
+      FROM file_stages fs
+      INNER JOIN stage_masters sm ON fs.stageId = sm.id
+      WHERE fs.id = ?
+    `, [fileStageId])
+
+    return NextResponse.json({
+      success: true,
+      data: updatedFileStage,
+      message: "Stage progress updated successfully",
+    })
+  } catch (error: any) {
+    console.error("Error updating file stage:", error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 }
