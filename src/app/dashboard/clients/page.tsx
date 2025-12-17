@@ -96,10 +96,7 @@ export default function ClientsPage() {
   }
 
   async function handleDelete(id: number) {
-    if (!confirm("Are you sure you want to delete this client? This will also affect associated files.")) {
-      return
-    }
-
+    // Note: Confirmation dialog is handled by ClientTable component
     try {
       const response = await fetch(`/api/clients/${id}`, {
         method: "DELETE",

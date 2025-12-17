@@ -272,10 +272,16 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
       ]
     : [];
 
-  // SuperAdmin menu items (removed redundant dashboard link)
+  // SuperAdmin menu items (includes items from Admin Panel)
   const superAdminItems: SidebarItem[] = [
     { href: '/dashboard/superadmin/users', label: 'User Management', icon: <Shield size={20} /> },
     { href: '/dashboard/superadmin/companies', label: 'Company Management', icon: <Building2 size={20} /> },
+    { href: '/dashboard/admin/subscription', label: 'Subscription', icon: <Shield size={20} /> },
+    { href: '/dashboard/admin/analytics', label: 'Analytics', icon: <TrendingUp size={20} /> },
+    { href: '/dashboard/admin/logs', label: 'Activity Logs', icon: <FileText size={20} /> },
+    { href: '/dashboard/admin/law-firms', label: 'Law Firms', icon: <Building2 size={20} /> },
+    { href: '/dashboard/superadmin/branches', label: 'Branches', icon: <Building2 size={20} /> },
+    { href: '/dashboard/superadmin/ref-config', label: 'Ref Config', icon: <FileText size={20} /> },
   ];
 
   // Check if user is SuperAdmin
@@ -677,8 +683,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
-                {/* File Management Dropdown - Hide for Manager role */}
-                {userRole !== 'User' && userRole !== 'Manager' && sectionHasMatches(['All Files', 'My Files', 'New File', 'Stages', 'Update Stages', 'Stage List']) && (
+                {/* File Management Dropdown - Hide for Manager, User, and SuperAdmin roles */}
+                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'SuperAdmin' && sectionHasMatches(['All Files', 'My Files', 'New File', 'Stages', 'Update Stages', 'Stage List']) && (
                   <>
                     <button
                       onClick={() => !isCollapsed && toggleSection('fileManagement')}
@@ -845,8 +851,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </Link>
                 )}
 
-                {/* Data Management Dropdown - Hide for Manager role */}
-                {userRole !== 'User' && userRole !== 'Manager' && sectionHasMatches(['Clients', 'Property', 'Financial']) && (
+                {/* Data Management Dropdown - Hide for Manager, User, and SuperAdmin roles */}
+                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'SuperAdmin' && sectionHasMatches(['Clients', 'Property', 'Financial']) && (
                   <>
                     <button
                       onClick={() => !isCollapsed && toggleSection('dataManagement')}
@@ -928,8 +934,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               </nav>
             </div>
 
-            {/* Admin Panel Section - Collapsible Dropdown (Admin & SuperAdmin) */}
-            {(userRole === 'Admin' || userRole === 'SuperAdmin') && sectionHasMatches(['Users', 'Departments', 'Subscription', 'Analytics', 'Logs', 'Ref Config']) && (
+            {/* Admin Panel Section - Collapsible Dropdown (Admin Only, NOT SuperAdmin) */}
+            {userRole === 'Admin' && sectionHasMatches(['Users', 'Departments', 'Subscription', 'Analytics', 'Logs', 'Ref Config']) && (
               <div className="mb-6">
                 {!isCollapsed && (
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-orange-500 mb-3 px-3">
@@ -1158,8 +1164,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               </div>
             )}
 
-            {/* Departments - Collapsible Dropdown - Hide for Manager role */}
-            {departmentItems.length > 0 && userRole !== 'Manager' && (
+            {/* Departments - Collapsible Dropdown - Hide for Manager and SuperAdmin roles */}
+            {departmentItems.length > 0 && userRole !== 'Manager' && userRole !== 'SuperAdmin' && (
               <div className="mb-6">
                 {!isCollapsed && (
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3 px-3">
@@ -1230,15 +1236,15 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                 )}
                 <Link
                   suppressHydrationWarning
-                  href="/dashboard/settings"
+                  href={isSuperAdmin ? "/dashboard/superadmin/settings" : "/dashboard/settings"}
                   onClick={handleLinkClick}
                   className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                    isActive('/dashboard/settings')
+                    (isSuperAdmin && pathname === '/dashboard/superadmin/settings') || (!isSuperAdmin && pathname === '/dashboard/settings')
                       ? 'bg-gray-800 text-white font-medium'
                       : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                   } ${isCollapsed ? 'justify-center' : ''}`}
                 >
-                  <span className={isActive('/dashboard/settings') ? 'text-purple-500' : ''}>
+                  <span className={(isSuperAdmin && pathname === '/dashboard/superadmin/settings') || (!isSuperAdmin && pathname === '/dashboard/settings') ? 'text-purple-500' : ''}>
                     <Settings size={20} />
                   </span>
                   {!isCollapsed && <span className="flex-1">Settings</span>}

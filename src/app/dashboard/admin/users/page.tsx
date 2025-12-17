@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Search, Pencil, BellOff, Trash2, Bell } from 'lucide-react';
+import { Plus, Search, Pencil, Ban, Trash2, CheckCircle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -424,9 +424,9 @@ export default function UserManagementPage() {
                         onClick={() => handleToggleActive(user)}
                       >
                         {user.isActive ? (
-                          <BellOff className="h-4 w-4" />
+                          <Ban className="h-4 w-4" />
                         ) : (
-                          <Bell className="h-4 w-4" />
+                          <CheckCircle className="h-4 w-4" />
                         )}
                       </Button>
                       <Button

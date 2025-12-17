@@ -9,7 +9,7 @@ import { isSuperAdmin } from "@/lib/rbac"
 import { queryOne } from "@/lib/db"
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Building2, Users, Settings, BarChart3, FileText } from "lucide-react"
+import { Building2, Users, Settings, BarChart3, FileText, Shield, TrendingUp } from "lucide-react"
 import Link from "next/link"
 
 export default async function SuperAdminDashboardPage() {
@@ -24,9 +24,7 @@ export default async function SuperAdminDashboardPage() {
   const [
     totalCompaniesResult,
     activeCompaniesResult,
-    totalUsersResult,
-    totalClientsResult,
-    totalFilesResult
+    totalUsersResult
   ] = await Promise.all([
     // Total companies
     queryOne<{ count: number }>(`
@@ -47,26 +45,12 @@ export default async function SuperAdminDashboardPage() {
       SELECT COUNT(*) as count
       FROM users
       WHERE role != 'SuperAdmin'
-    `),
-
-    // Total clients across all companies
-    queryOne<{ count: number }>(`
-      SELECT COUNT(*) as count
-      FROM clients
-    `),
-
-    // Total files across all companies
-    queryOne<{ count: number }>(`
-      SELECT COUNT(*) as count
-      FROM files
     `)
   ])
 
   const totalCompanies = totalCompaniesResult?.count || 0
   const activeCompanies = activeCompaniesResult?.count || 0
   const totalUsers = totalUsersResult?.count || 0
-  const totalClients = totalClientsResult?.count || 0
-  const totalFiles = totalFilesResult?.count || 0
 
   return (
     <div className="space-y-6">
@@ -79,7 +63,7 @@ export default async function SuperAdminDashboardPage() {
       </div>
 
       {/* System Statistics */}
-      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
+      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
         <Card>
           <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
             <CardTitle className="text-sm font-medium">Total Companies</CardTitle>
@@ -102,32 +86,6 @@ export default async function SuperAdminDashboardPage() {
             <div className="text-2xl font-bold">{totalUsers}</div>
             <p className="text-xs text-muted-foreground">
               Across all companies
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Clients</CardTitle>
-            <BarChart3 className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalClients}</div>
-            <p className="text-xs text-muted-foreground">
-              System-wide
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-            <CardTitle className="text-sm font-medium">Total Files</CardTitle>
-            <FileText className="h-4 w-4 text-muted-foreground" />
-          </CardHeader>
-          <CardContent>
-            <div className="text-2xl font-bold">{totalFiles}</div>
-            <p className="text-xs text-muted-foreground">
-              All case files
             </p>
           </CardContent>
         </Card>
@@ -190,6 +148,126 @@ export default async function SuperAdminDashboardPage() {
             </CardContent>
           </Card>
 
+          {/* Subscription Management */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Shield className="h-5 w-5 text-indigo-600" />
+                <CardTitle>Subscription</CardTitle>
+              </div>
+              <CardDescription>
+                Manage subscription plans and module access control.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/dashboard/admin/subscription">
+                <Button className="w-full" variant="outline">
+                  View Subscriptions
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          {/* Law Firms */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-teal-600" />
+                <CardTitle>Law Firms</CardTitle>
+              </div>
+              <CardDescription>
+                Manage law firms and their organizational structure.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/dashboard/admin/law-firms">
+                <Button className="w-full" variant="outline">
+                  Manage Law Firms
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          {/* Branches */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <Building2 className="h-5 w-5 text-cyan-600" />
+                <CardTitle>Branches</CardTitle>
+              </div>
+              <CardDescription>
+                Manage law firm branches and locations across companies.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/dashboard/superadmin/branches">
+                <Button className="w-full" variant="outline">
+                  Manage Branches
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          {/* Ref Config */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-amber-600" />
+                <CardTitle>Reference Config</CardTitle>
+              </div>
+              <CardDescription>
+                Configure reference number generation for all companies.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/dashboard/superadmin/ref-config">
+                <Button className="w-full" variant="outline">
+                  Configure Ref Numbers
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          {/* Activity Logs */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <FileText className="h-5 w-5 text-slate-600" />
+                <CardTitle>Activity Logs</CardTitle>
+              </div>
+              <CardDescription>
+                View system-wide activity logs and audit trails.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/dashboard/admin/logs">
+                <Button className="w-full" variant="outline">
+                  View Logs
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
+          {/* Analytics */}
+          <Card className="hover:shadow-lg transition-shadow">
+            <CardHeader>
+              <div className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5 text-green-600" />
+                <CardTitle>Analytics & Reports</CardTitle>
+              </div>
+              <CardDescription>
+                View system-wide analytics and generate reports.
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <Link href="/dashboard/admin/analytics">
+                <Button className="w-full" variant="outline">
+                  View Analytics
+                </Button>
+              </Link>
+            </CardContent>
+          </Card>
+
           {/* System Settings */}
           <Card className="hover:shadow-lg transition-shadow">
             <CardHeader>
@@ -202,67 +280,11 @@ export default async function SuperAdminDashboardPage() {
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Button className="w-full" variant="outline" disabled>
-                Coming Soon
-              </Button>
-            </CardContent>
-          </Card>
-
-          {/* Client Management */}
-          <Card className="hover:shadow-lg transition-shadow">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <Users className="h-5 w-5 text-orange-600" />
-                <CardTitle>Client Management</CardTitle>
-              </div>
-              <CardDescription>
-                View and manage all clients across all companies.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Link href="/dashboard/clients">
+              <Link href="/dashboard/superadmin/settings">
                 <Button className="w-full" variant="outline">
-                  View Clients
+                  View Settings
                 </Button>
               </Link>
-            </CardContent>
-          </Card>
-
-          {/* File Management */}
-          <Card className="hover:shadow-lg transition-shadow">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <FileText className="h-5 w-5 text-indigo-600" />
-                <CardTitle>File Management</CardTitle>
-              </div>
-              <CardDescription>
-                View and manage all files across all companies.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Link href="/dashboard/files">
-                <Button className="w-full" variant="outline">
-                  View Files
-                </Button>
-              </Link>
-            </CardContent>
-          </Card>
-
-          {/* Analytics */}
-          <Card className="hover:shadow-lg transition-shadow">
-            <CardHeader>
-              <div className="flex items-center gap-2">
-                <BarChart3 className="h-5 w-5 text-green-600" />
-                <CardTitle>Analytics & Reports</CardTitle>
-              </div>
-              <CardDescription>
-                View system-wide analytics and generate reports.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <Button className="w-full" variant="outline" disabled>
-                Coming Soon
-              </Button>
             </CardContent>
           </Card>
         </div>

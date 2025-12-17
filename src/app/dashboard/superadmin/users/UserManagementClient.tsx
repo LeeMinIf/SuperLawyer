@@ -34,7 +34,7 @@ import {
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import { Users, Edit, Building2, CheckCircle, XCircle, UserPlus } from "lucide-react"
+import { Users, Building2, CheckCircle, XCircle, UserPlus, Ban } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface User {
@@ -145,6 +145,43 @@ export default function UserManagementClient({ users: initialUsers, companies }:
       })
     } finally {
       setIsSaving(false)
+    }
+  }
+
+  // Handle quick toggle active/inactive status
+  const handleToggleActive = async (user: User) => {
+    try {
+      const response = await fetch(`/api/superadmin/users/${user.id}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          isActive: !user.isActive,
+        }),
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        // Update local state
+        setUsers((prev) =>
+          prev.map((u) =>
+            u.id === user.id ? { ...u, isActive: !u.isActive } : u
+          )
+        )
+
+        toast({
+          title: "Success",
+          description: `User ${!user.isActive ? "activated" : "deactivated"} successfully`,
+        })
+      } else {
+        throw new Error(result.error)
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: error instanceof Error ? error.message : "Failed to update user status",
+        variant: "destructive",
+      })
     }
   }
 
@@ -375,9 +412,15 @@ export default function UserManagementClient({ users: initialUsers, companies }:
                     <Button
                       variant="ghost"
                       size="sm"
-                      onClick={() => handleEditUser(user)}
+                      className="text-orange-500 hover:text-orange-600"
+                      onClick={() => handleToggleActive(user)}
+                      title={user.isActive ? "Deactivate user" : "Activate user"}
                     >
-                      <Edit className="h-4 w-4" />
+                      {user.isActive ? (
+                        <Ban className="h-4 w-4" />
+                      ) : (
+                        <CheckCircle className="h-4 w-4" />
+                      )}
                     </Button>
                   </TableCell>
                 </TableRow>
