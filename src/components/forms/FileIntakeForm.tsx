@@ -440,7 +440,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 name="lawFirmId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Company / Law Firm *</FormLabel>
+                    <FormLabel>Company / Law Firm / Project*</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value} disabled={loadingData}>
                       <FormControl>
                         <SelectTrigger>

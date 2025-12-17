@@ -2,31 +2,23 @@
 
 /**
  * Reference Number Config Form Component
- * Edit ref number configuration (format template, reset period)
+ * Edit ref number configuration (prefix, year, sequence)
  */
 
 import { useState } from "react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select"
-import { Switch } from "@/components/ui/switch"
 import { Badge } from "@/components/ui/badge"
 import { toast } from "sonner"
 
 interface RefConfig {
   id: number
   fileType: string
-  formatTemplate: string
-  autoGenerate: boolean
-  nextNumber: number
-  resetPeriod: 'YEARLY' | 'MONTHLY' | 'NEVER'
+  prefix: string
+  currentYear: number
+  currentSequence: number
+  companyId: number
 }
 
 interface RefConfigFormProps {
@@ -37,22 +29,27 @@ interface RefConfigFormProps {
 
 export function RefConfigForm({ config, onSuccess, onCancel }: RefConfigFormProps) {
   const [formData, setFormData] = useState({
-    formatTemplate: config.formatTemplate,
-    autoGenerate: config.autoGenerate,
-    resetPeriod: config.resetPeriod,
+    prefix: config.prefix,
+    currentYear: config.currentYear,
+    currentSequence: config.currentSequence,
   })
   const [loading, setLoading] = useState(false)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
-    if (!formData.formatTemplate.trim()) {
-      toast.error("Format template is required")
+    if (!formData.prefix.trim()) {
+      toast.error("Prefix is required")
       return
     }
 
-    if (!formData.formatTemplate.includes('{NUM')) {
-      toast.error("Format template must include {NUM} placeholder")
+    if (formData.currentYear < 2000 || formData.currentYear > 2100) {
+      toast.error("Please enter a valid year")
+      return
+    }
+
+    if (formData.currentSequence < 1) {
+      toast.error("Sequence must be at least 1")
       return
     }
 
@@ -80,103 +77,82 @@ export function RefConfigForm({ config, onSuccess, onCancel }: RefConfigFormProp
     }
   }
 
+  const getFormatPreview = () => {
+    return `${formData.prefix}-${formData.currentYear}-${String(formData.currentSequence).padStart(3, '0')}`
+  }
+
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      <div className="bg-muted/50 p-4 rounded-lg">
-        <div className="flex items-center justify-between mb-2">
+    <form onSubmit={handleSubmit} className="space-y-3">
+      <div className="bg-muted/50 p-3 rounded-lg">
+        <div className="flex items-center justify-between">
           <span className="text-sm font-medium">File Type:</span>
           <Badge variant="default">{config.fileType}</Badge>
         </div>
-        <div className="flex items-center justify-between">
-          <span className="text-sm font-medium">Current Next Number:</span>
-          <Badge variant="outline">{config.nextNumber}</Badge>
-        </div>
       </div>
 
       <div>
-        <Label htmlFor="formatTemplate">Format Template *</Label>
+        <Label htmlFor="prefix" className="text-sm">Prefix *</Label>
         <Input
-          id="formatTemplate"
-          value={formData.formatTemplate}
-          onChange={(e) => setFormData({ ...formData, formatTemplate: e.target.value })}
-          placeholder="{PREFIX}/{TYPE}/{NUM:03}/{MONTH}-{YEAR:2}/{AUTO}"
+          id="prefix"
+          value={formData.prefix}
+          onChange={(e) => setFormData({ ...formData, prefix: e.target.value.toUpperCase() })}
+          placeholder="SPA"
           required
           disabled={loading}
-          className="font-mono text-sm"
+          className="font-mono text-sm h-9"
         />
-        <p className="text-xs text-muted-foreground mt-1">
-          Must include {"{"}{"}"}NUM{"{"}{"}"} placeholder
-        </p>
       </div>
 
       <div>
-        <Label htmlFor="resetPeriod">Reset Period</Label>
-        <Select
-          value={formData.resetPeriod}
-          onValueChange={(value) =>
-            setFormData({
-              ...formData,
-              resetPeriod: value as 'YEARLY' | 'MONTHLY' | 'NEVER',
-            })
-          }
+        <Label htmlFor="currentYear" className="text-sm">Current Year *</Label>
+        <Input
+          id="currentYear"
+          type="number"
+          value={formData.currentYear}
+          onChange={(e) => setFormData({ ...formData, currentYear: parseInt(e.target.value) || 2024 })}
+          placeholder="2024"
+          required
           disabled={loading}
-        >
-          <SelectTrigger>
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="YEARLY">Yearly (Reset every new year)</SelectItem>
-            <SelectItem value="MONTHLY">Monthly (Reset every month)</SelectItem>
-            <SelectItem value="NEVER">Never (Continuous increment)</SelectItem>
-          </SelectContent>
-        </Select>
-        <p className="text-xs text-muted-foreground mt-1">
-          When to reset the counter back to 1
-        </p>
-      </div>
-
-      <div className="flex items-center space-x-2">
-        <Switch
-          id="autoGenerate"
-          checked={formData.autoGenerate}
-          onCheckedChange={(checked) =>
-            setFormData({ ...formData, autoGenerate: checked })
-          }
-          disabled={loading}
+          min={2000}
+          max={2100}
+          className="h-9"
         />
-        <Label htmlFor="autoGenerate">Enable Auto-Generation</Label>
       </div>
 
-      <div className="bg-blue-50 dark:bg-blue-950 p-4 rounded-lg text-sm">
-        <div className="font-semibold mb-2">Available Placeholders:</div>
-        <ul className="space-y-1 text-muted-foreground">
-          <li><code className="bg-white dark:bg-gray-800 px-1 rounded">{"{PREFIX}"}</code> - Law firm short name</li>
-          <li><code className="bg-white dark:bg-gray-800 px-1 rounded">{"{TYPE}"}</code> - File type (SPA, LOAN, etc.)</li>
-          <li><code className="bg-white dark:bg-gray-800 px-1 rounded">{"{NUM:03}"}</code> - Padded number (001, 002)</li>
-          <li><code className="bg-white dark:bg-gray-800 px-1 rounded">{"{MONTH}"}</code> - Month (01-12)</li>
-          <li><code className="bg-white dark:bg-gray-800 px-1 rounded">{"{YEAR:2}"}</code> - 2-digit year (24, 25)</li>
-          <li><code className="bg-white dark:bg-gray-800 px-1 rounded">{"{AUTO}"}</code> - Literal "AUTO"</li>
-        </ul>
-        <div className="mt-3 pt-3 border-t border-blue-200 dark:border-blue-800">
-          <div className="font-semibold mb-1">Example:</div>
-          <code className="bg-white dark:bg-gray-800 px-2 py-1 rounded block">
-            {"{PREFIX}/{TYPE}/{NUM:03}/{MONTH}-{YEAR:2}/{AUTO}"}
-          </code>
-          <div className="mt-1 text-xs">Result: AHS/SPA/001/12-24/AUTO</div>
-        </div>
+      <div>
+        <Label htmlFor="currentSequence" className="text-sm">Next Sequence *</Label>
+        <Input
+          id="currentSequence"
+          type="number"
+          value={formData.currentSequence}
+          onChange={(e) => setFormData({ ...formData, currentSequence: parseInt(e.target.value) || 1 })}
+          placeholder="1"
+          required
+          disabled={loading}
+          min={1}
+          className="h-9"
+        />
       </div>
 
-      <div className="flex justify-end space-x-2 pt-4">
+      <div className="bg-blue-50 dark:bg-blue-950 p-3 rounded-lg">
+        <div className="text-xs font-semibold mb-1">Preview:</div>
+        <code className="bg-white dark:bg-gray-800 px-2 py-1 rounded text-sm block">
+          {getFormatPreview()}
+        </code>
+      </div>
+
+      <div className="flex justify-end space-x-2 pt-2">
         <Button
           type="button"
           variant="outline"
           onClick={onCancel}
           disabled={loading}
+          size="sm"
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={loading}>
-          {loading ? "Saving..." : "Update Configuration"}
+        <Button type="submit" disabled={loading} size="sm">
+          {loading ? "Saving..." : "Update"}
         </Button>
       </div>
     </form>

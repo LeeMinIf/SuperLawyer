@@ -24,11 +24,10 @@ export async function GET(req: NextRequest) {
       SELECT
         id,
         fileType,
-        format AS formatTemplate,
-        autoGenerate,
-        nextNumber,
-        resetPeriod,
-        lastResetDate,
+        prefix,
+        currentYear,
+        currentSequence,
+        companyId,
         createdAt,
         updatedAt
       FROM ref_number_config
