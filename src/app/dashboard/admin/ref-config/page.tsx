@@ -25,11 +25,10 @@ import { toast } from "sonner"
 interface RefConfig {
   id: number
   fileType: string
-  formatTemplate: string
-  autoGenerate: boolean
-  nextNumber: number
-  resetPeriod: 'YEARLY' | 'MONTHLY' | 'NEVER'
-  lastResetDate: string | null
+  prefix: string
+  currentYear: number
+  currentSequence: number
+  companyId: number
 }
 
 export default function RefConfigPage() {
@@ -127,7 +126,7 @@ export default function RefConfigPage() {
       </Card>
 
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl">
+        <DialogContent className="max-w-md max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               Edit Reference Number Configuration

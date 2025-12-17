@@ -71,6 +71,7 @@ export function FileForm({ fileId, initialData, mode }: FileFormProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
   const [clients, setClients] = useState<Array<{ id: number; name: string }>>([])
+  const [pics, setPics] = useState<Array<{ id: number; name: string; department: string }>>([])
 
   const {
     register,
@@ -87,6 +88,7 @@ export function FileForm({ fileId, initialData, mode }: FileFormProps) {
   const fileStatus = watch("fileStatus")
   const department = watch("department")
   const clientId = watch("clientId")
+  const pic = watch("pic")
 
   // Fetch clients for dropdown
   useEffect(() => {
@@ -102,6 +104,27 @@ export function FileForm({ fileId, initialData, mode }: FileFormProps) {
       }
     }
     fetchClients()
+  }, [])
+
+  // Fetch PICs for dropdown
+  useEffect(() => {
+    async function fetchPICs() {
+      try {
+        console.log('Fetching PICs from /api/users/pics...')
+        const response = await fetch("/api/users/pics")
+        const data = await response.json()
+        console.log('PICs API response:', data)
+        if (data.success) {
+          console.log('PICs loaded:', data.data.length, 'PICs')
+          setPics(data.data)
+        } else {
+          console.error('Failed to fetch PICs:', data.error)
+        }
+      } catch (error) {
+        console.error("Error fetching PICs:", error)
+      }
+    }
+    fetchPICs()
   }, [])
 
   // Auto-generate reference number based on file type and year
@@ -234,7 +257,41 @@ export function FileForm({ fileId, initialData, mode }: FileFormProps) {
 
             <div>
               <Label htmlFor="pic">Person In Charge</Label>
-              <Input id="pic" {...register("pic")} placeholder="John Doe" />
+              <Select
+                value={pic}
+                onValueChange={(value) => setValue("pic", value)}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder={pics.length === 0 ? "Loading PICs..." : "Select PIC"} />
+                </SelectTrigger>
+                <SelectContent>
+                  {pics.length === 0 ? (
+                    <SelectItem value="loading" disabled>
+                      Loading PICs...
+                    </SelectItem>
+                  ) : (
+                    <>
+                      {pics
+                        .filter((p) => !department || p.department === department)
+                        .map((picItem) => (
+                          <SelectItem key={picItem.id} value={picItem.name}>
+                            {picItem.name} ({picItem.department})
+                          </SelectItem>
+                        ))}
+                      {pics.filter((p) => !department || p.department === department).length === 0 && department && (
+                        <SelectItem value="none" disabled>
+                          No PICs available for {department}
+                        </SelectItem>
+                      )}
+                    </>
+                  )}
+                </SelectContent>
+              </Select>
+              {department && (
+                <p className="text-xs text-muted-foreground mt-1">
+                  Showing PICs from {department} department
+                </p>
+              )}
             </div>
 
             <div>

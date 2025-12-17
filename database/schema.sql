@@ -59,6 +59,8 @@ CREATE TABLE companies (
 CREATE TABLE law_firms (
   id INT PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(255) NOT NULL,
+  shortName VARCHAR(100) COMMENT 'Short code for the firm (e.g., RBX, AHS)',
+  parentFirmId INT NULL COMMENT 'For sub-companies - references parent law firm',
   registrationNumber VARCHAR(100),
   address TEXT,
   city VARCHAR(100),
@@ -68,10 +70,13 @@ CREATE TABLE law_firms (
   phone VARCHAR(50),
   email VARCHAR(255),
   companyId INT NOT NULL,
+  isActive BOOLEAN DEFAULT TRUE,
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
-  INDEX idx_companyId (companyId)
+  FOREIGN KEY (parentFirmId) REFERENCES law_firms(id) ON DELETE SET NULL,
+  INDEX idx_companyId (companyId),
+  INDEX idx_parentFirmId (parentFirmId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Branches table
@@ -79,6 +84,7 @@ CREATE TABLE branches (
   id INT PRIMARY KEY AUTO_INCREMENT,
   lawFirmId INT NOT NULL,
   name VARCHAR(255) NOT NULL,
+  code VARCHAR(50) COMMENT 'Branch code (e.g., RBX-HQ, AHS-JHR)',
   address TEXT,
   city VARCHAR(100),
   state VARCHAR(100),
@@ -88,6 +94,7 @@ CREATE TABLE branches (
   email VARCHAR(255),
   isHeadquarters BOOLEAN DEFAULT FALSE,
   companyId INT NOT NULL,
+  isActive BOOLEAN DEFAULT TRUE,
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (lawFirmId) REFERENCES law_firms(id) ON DELETE CASCADE,
