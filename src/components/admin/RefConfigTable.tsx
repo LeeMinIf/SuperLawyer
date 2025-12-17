@@ -14,11 +14,10 @@ import { toast } from "sonner"
 interface RefConfig {
   id: number
   fileType: string
-  formatTemplate: string
-  autoGenerate: boolean
-  nextNumber: number
-  resetPeriod: 'YEARLY' | 'MONTHLY' | 'NEVER'
-  lastResetDate: string | null
+  prefix: string
+  currentYear: number
+  currentSequence: number
+  companyId: number
 }
 
 interface RefConfigTableProps {
@@ -28,29 +27,8 @@ interface RefConfigTableProps {
 }
 
 export function RefConfigTable({ configs, onEdit, onRefresh }: RefConfigTableProps) {
-  const handleToggleAutoGenerate = async (id: number, currentValue: boolean) => {
-    try {
-      const res = await fetch(`/api/admin/ref-config/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ autoGenerate: !currentValue }),
-      })
-
-      const data = await res.json()
-
-      if (!res.ok) {
-        throw new Error(data.error || 'Failed to update config')
-      }
-
-      toast.success(`Auto-generation ${!currentValue ? 'enabled' : 'disabled'}`)
-      onRefresh()
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Failed to update config')
-    }
-  }
-
   const handleResetCounter = async (id: number, fileType: string) => {
-    if (!confirm(`Are you sure you want to reset the counter for ${fileType}? This will set the next number to 1.`)) {
+    if (!confirm(`Are you sure you want to reset the counter for ${fileType}? This will reset the sequence to 1.`)) {
       return
     }
 
@@ -72,13 +50,8 @@ export function RefConfigTable({ configs, onEdit, onRefresh }: RefConfigTablePro
     }
   }
 
-  const getResetPeriodBadge = (period: string) => {
-    const colors = {
-      YEARLY: 'bg-blue-500',
-      MONTHLY: 'bg-purple-500',
-      NEVER: 'bg-gray-500',
-    }
-    return <Badge className={colors[period as keyof typeof colors] || 'bg-gray-500'}>{period}</Badge>
+  const getFormatTemplate = (config: RefConfig) => {
+    return `${config.prefix}-${config.currentYear}-{SEQ}`
   }
 
   if (configs.length === 0) {
@@ -95,10 +68,10 @@ export function RefConfigTable({ configs, onEdit, onRefresh }: RefConfigTablePro
         <thead>
           <tr className="border-b bg-muted/50">
             <th className="text-left p-4 font-semibold">File Type</th>
-            <th className="text-left p-4 font-semibold">Format Template</th>
-            <th className="text-center p-4 font-semibold">Auto Generate</th>
-            <th className="text-center p-4 font-semibold">Next Number</th>
-            <th className="text-center p-4 font-semibold">Reset Period</th>
+            <th className="text-left p-4 font-semibold">Prefix</th>
+            <th className="text-center p-4 font-semibold">Current Year</th>
+            <th className="text-center p-4 font-semibold">Next Sequence</th>
+            <th className="text-left p-4 font-semibold">Format Preview</th>
             <th className="text-right p-4 font-semibold">Actions</th>
           </tr>
         </thead>
@@ -110,20 +83,19 @@ export function RefConfigTable({ configs, onEdit, onRefresh }: RefConfigTablePro
               </td>
               <td className="p-4">
                 <code className="text-xs bg-muted px-2 py-1 rounded">
-                  {config.formatTemplate}
+                  {config.prefix}
                 </code>
               </td>
               <td className="p-4 text-center">
-                <Switch
-                  checked={config.autoGenerate}
-                  onCheckedChange={() => handleToggleAutoGenerate(config.id, config.autoGenerate)}
-                />
+                <Badge variant="outline">{config.currentYear}</Badge>
               </td>
               <td className="p-4 text-center">
-                <Badge variant="outline">{config.nextNumber}</Badge>
+                <Badge variant="secondary">{config.currentSequence}</Badge>
               </td>
-              <td className="p-4 text-center">
-                {getResetPeriodBadge(config.resetPeriod)}
+              <td className="p-4">
+                <code className="text-xs text-muted-foreground">
+                  {getFormatTemplate(config)}
+                </code>
               </td>
               <td className="p-4 text-right">
                 <div className="flex items-center justify-end gap-2">
@@ -131,7 +103,7 @@ export function RefConfigTable({ configs, onEdit, onRefresh }: RefConfigTablePro
                     variant="ghost"
                     size="sm"
                     onClick={() => handleResetCounter(config.id, config.fileType)}
-                    title="Reset counter to 1"
+                    title="Reset sequence to 1"
                   >
                     <RotateCcw className="h-4 w-4" />
                   </Button>
@@ -150,15 +122,14 @@ export function RefConfigTable({ configs, onEdit, onRefresh }: RefConfigTablePro
       </table>
 
       <div className="p-4 bg-muted/30 text-sm text-muted-foreground">
-        <div className="font-semibold mb-2">Format Template Placeholders:</div>
+        <div className="font-semibold mb-2">Reference Number Format:</div>
+        <p className="mb-2">Files are automatically numbered as: <code className="bg-muted px-2 py-1 rounded">{"{PREFIX}"}-{"{YEAR}"}-{"{SEQUENCE}"}</code></p>
         <ul className="space-y-1 ml-4">
-          <li><code>{"{PREFIX}"}</code> - Law firm short name (AHS, SANCO)</li>
-          <li><code>{"{TYPE}"}</code> - File type (SPA, LOAN, etc.)</li>
-          <li><code>{"{NUM:03}"}</code> - Sequential number with padding (001, 002)</li>
-          <li><code>{"{MONTH}"}</code> - Current month (01-12)</li>
-          <li><code>{"{YEAR:2}"}</code> - Year (last 2 digits: 24, 25)</li>
-          <li><code>{"{AUTO}"}</code> - Literal "AUTO"</li>
+          <li><strong>Prefix:</strong> File type identifier (SPA, LOAN, POT, etc.)</li>
+          <li><strong>Year:</strong> Current year (2024, 2025, etc.)</li>
+          <li><strong>Sequence:</strong> Auto-incrementing number (1, 2, 3, ...)</li>
         </ul>
+        <p className="mt-2 text-xs">Example: <code className="bg-muted px-2 py-1 rounded">SPA-2024-001</code>, <code className="bg-muted px-2 py-1 rounded">LOAN-2024-002</code></p>
       </div>
     </div>
   )

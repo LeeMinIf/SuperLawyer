@@ -28,7 +28,7 @@ export async function PUT(
 
     const configId = parseInt(params.id);
     const body = await req.json();
-    const { formatTemplate, autoGenerate, resetPeriod, nextNumber } = body;
+    const { prefix, currentYear, currentSequence } = body;
     const companyId = parseInt(session.user.companyId);
 
     // Check if config exists and belongs to this company
@@ -45,19 +45,26 @@ export async function PUT(
       );
     }
 
-    // Validate format template (basic validation)
-    if (formatTemplate && !formatTemplate.includes('{NUM')) {
+    // Validate prefix
+    if (prefix && !prefix.trim()) {
       return NextResponse.json(
-        { success: false, error: 'Format template must include {NUM} placeholder' },
+        { success: false, error: 'Prefix is required' },
         { status: 400 }
       );
     }
 
-    // Validate resetPeriod
-    const validPeriods = ['YEARLY', 'MONTHLY', 'NEVER'];
-    if (resetPeriod && !validPeriods.includes(resetPeriod)) {
+    // Validate year
+    if (currentYear && (currentYear < 2000 || currentYear > 2100)) {
       return NextResponse.json(
-        { success: false, error: 'Invalid reset period. Must be YEARLY, MONTHLY, or NEVER' },
+        { success: false, error: 'Invalid year' },
+        { status: 400 }
+      );
+    }
+
+    // Validate sequence
+    if (currentSequence && currentSequence < 1) {
+      return NextResponse.json(
+        { success: false, error: 'Sequence must be at least 1' },
         { status: 400 }
       );
     }
@@ -66,21 +73,17 @@ export async function PUT(
     const updates: string[] = [];
     const updateParams: any[] = [];
 
-    if (formatTemplate !== undefined) {
-      updates.push('format = ?');
-      updateParams.push(formatTemplate);
+    if (prefix !== undefined) {
+      updates.push('prefix = ?');
+      updateParams.push(prefix);
     }
-    if (autoGenerate !== undefined) {
-      updates.push('autoGenerate = ?');
-      updateParams.push(autoGenerate);
+    if (currentYear !== undefined) {
+      updates.push('currentYear = ?');
+      updateParams.push(currentYear);
     }
-    if (resetPeriod !== undefined) {
-      updates.push('resetPeriod = ?');
-      updateParams.push(resetPeriod);
-    }
-    if (nextNumber !== undefined) {
-      updates.push('nextNumber = ?');
-      updateParams.push(nextNumber);
+    if (currentSequence !== undefined) {
+      updates.push('currentSequence = ?');
+      updateParams.push(currentSequence);
     }
 
     if (updates.length === 0) {
@@ -161,10 +164,10 @@ export async function POST(
       );
     }
 
-    // Reset counter
+    // Reset sequence counter to 1
     await execute(`
       UPDATE ref_number_config
-      SET nextNumber = 1, lastResetDate = NOW()
+      SET currentSequence = 1
       WHERE id = ? AND companyId = ?
     `, [configId, companyId]);
 

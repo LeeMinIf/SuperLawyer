@@ -4,14 +4,13 @@
  */
 
 import { NextRequest, NextResponse } from 'next/server'
-import { getServerSession } from 'next-auth'
-import { authOptions } from '@/lib/auth'
+import { auth } from '@/lib/auth'
 import { query, execute, insert, beginTransaction } from '@/lib/db'
 
 export async function POST(req: NextRequest) {
   try {
     // Get user session
-    const session = await getServerSession(authOptions)
+    const session = await auth()
     if (!session?.user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },

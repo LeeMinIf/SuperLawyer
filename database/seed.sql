@@ -46,21 +46,21 @@ INSERT INTO companies (id, name, subscriptionId) VALUES
 -- ============================================
 -- 3. LAW FIRMS
 -- ============================================
-INSERT INTO law_firms (id, name, registrationNumber, address, city, state, postalCode, country, phone, email, companyId) VALUES
-(1, 'Rubix Technology (M) Sdn. Bhd.', 'LF-2020-001', '123 Legal Street, Kuala Lumpur', 'Kuala Lumpur', 'Wilayah Persekutuan', '50000', 'Malaysia', '+60312345678', 'info@rubix.com', 1),
-(2, 'Asiah & Hisam', 'LF-2018-002', '456 Law Avenue, Petaling Jaya', 'Petaling Jaya', 'Selangor', '47800', 'Malaysia', '+60387654321', 'contact@ahs.com', 2),
-(3, 'Sanco', 'LF-2018-002', '456 Law Avenue, Petaling Jaya', 'Petaling Jaya', 'Selangor', '47800', 'Malaysia', '+60387654321', 'contact@ahs.com', 2);
+INSERT INTO law_firms (id, name, shortName, parentFirmId, registrationNumber, address, city, state, postalCode, country, phone, email, companyId, isActive) VALUES
+(1, 'Rubix Technology (M) Sdn. Bhd.', 'RBX', NULL, 'LF-2020-001', '123 Legal Street, Kuala Lumpur', 'Kuala Lumpur', 'Wilayah Persekutuan', '50000', 'Malaysia', '+60312345678', 'info@rubix.com', 1, TRUE),
+(2, 'Asiah & Hisam', 'AHS', NULL, 'LF-2018-002', '456 Law Avenue, Petaling Jaya', 'Petaling Jaya', 'Selangor', '47800', 'Malaysia', '+60387654321', 'contact@ahs.com', 2, TRUE),
+(3, 'Sanco', 'SNC', 2, 'LF-2018-003', '789 Business Street, Petaling Jaya', 'Petaling Jaya', 'Selangor', '47800', 'Malaysia', '+60387654321', 'contact@sanco.com', 2, TRUE);
 
 -- ============================================
 -- 4. BRANCHES
 -- ============================================
-INSERT INTO branches (id, lawFirmId, name, address, city, state, postalCode, country, phone, email, isHeadquarters, companyId) VALUES
-(1, 1, 'Rubix HQ', '123 Legal Street, Kuala Lumpur', 'Kuala Lumpur', 'Wilayah Persekutuan', '50000', 'Malaysia', '+60312345678', 'hq@rubix.com', TRUE, 1),
-(2, 1, 'Rubix Johor Branch', '789 Branch Road, Johor Bahru', 'Johor Bahru', 'Johor', '80000', 'Malaysia', '+60723456789', 'johor@rubix.com', FALSE, 1),
-(3, 2, 'Asiah & Hisam Main Office', '456 Law Avenue, Petaling Jaya', 'Petaling Jaya', 'Selangor', '47800', 'Malaysia', '+60387654321', 'hq@ahs.com', TRUE, 2),
-(4, 2, 'Asiah & Hisam Branch Office', '789 Branch Road, Johor Bahru', 'Johor Bahru', 'Johor', '80000', 'Malaysia', '+60723456789', 'ashjb@ahs.com', FALSE, 2),
-(5, 3, 'Sanco Bangi', '789 Branch Road, Johor Bahru', 'Johor Bahru', 'Johor', '80000', 'Malaysia', '+60723456789', 'sanco@ahs.com', FALSE, 2),
-(6, 3, 'Sanco Perak', '456 Branch Road, perak', 'perak', 'perak', '80000', 'Malaysia', '+60723456789', 'sanco@ahs.com', FALSE, 2);
+INSERT INTO branches (id, lawFirmId, name, code, address, city, state, postalCode, country, phone, email, isHeadquarters, companyId, isActive) VALUES
+(1, 1, 'Rubix HQ', 'RBX-HQ', '123 Legal Street, Kuala Lumpur', 'Kuala Lumpur', 'Wilayah Persekutuan', '50000', 'Malaysia', '+60312345678', 'hq@rubix.com', TRUE, 1, TRUE),
+(2, 1, 'Rubix Johor Branch', 'RBX-JHR', '789 Branch Road, Johor Bahru', 'Johor Bahru', 'Johor', '80000', 'Malaysia', '+60723456789', 'johor@rubix.com', FALSE, 1, TRUE),
+(3, 2, 'Asiah & Hisam Main Office', 'AHS-HQ', '456 Law Avenue, Petaling Jaya', 'Petaling Jaya', 'Selangor', '47800', 'Malaysia', '+60387654321', 'hq@ahs.com', TRUE, 2, TRUE),
+(4, 2, 'Asiah & Hisam Branch Office', 'AHS-JHR', '789 Branch Road, Johor Bahru', 'Johor Bahru', 'Johor', '80000', 'Malaysia', '+60723456789', 'ashjb@ahs.com', FALSE, 2, TRUE),
+(5, 3, 'Sanco Bangi', 'SNC-BANGI', '789 Branch Road, Bangi', 'Bangi', 'Selangor', '43650', 'Malaysia', '+60723456789', 'bangi@sanco.com', FALSE, 2, TRUE),
+(6, 3, 'Sanco Perak', 'SNC-PRK', '456 Branch Road, Ipoh', 'Ipoh', 'Perak', '30000', 'Malaysia', '+60723456789', 'perak@sanco.com', FALSE, 2, TRUE);
 
 -- ============================================
 -- 5. REF NUMBER CONFIG
