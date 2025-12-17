@@ -2,6 +2,7 @@
 
 import { LogOut, User, ChevronLeft, ChevronRight, Menu, Bell } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,9 +23,18 @@ interface NavbarProps {
 
 export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, onToggleSidebar }: NavbarProps) {
   const { data: session } = useSession();
+  const router = useRouter();
 
   const handleLogout = async () => {
     await signOut({ callbackUrl: '/login' });
+  };
+
+  const handleNotificationClick = () => {
+    router.push('/dashboard/notifications');
+  };
+
+  const handleProfileClick = () => {
+    router.push('/dashboard/profile');
   };
 
   const getUserInitials = () => {
@@ -63,7 +73,11 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
             <ThemeToggle />
 
             {/* Notification Bell */}
-            <button className="relative p-2 rounded-lg hover:bg-gray-800 transition-colors text-white">
+            <button
+              onClick={handleNotificationClick}
+              className="relative p-2 rounded-lg hover:bg-gray-800 transition-colors text-white"
+              aria-label="View notifications"
+            >
               <Bell size={20} />
               {/* Notification Badge */}
               <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full"></span>
@@ -90,9 +104,9 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem className="cursor-pointer hover:bg-gray-100">
+                <DropdownMenuItem onClick={handleProfileClick} className="cursor-pointer hover:bg-gray-100">
                   <User className="mr-2 h-4 w-4" />
-                  <span>Profile</span>
+                  <span>View Profile</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleLogout} className="cursor-pointer hover:bg-gray-100 text-red-600">

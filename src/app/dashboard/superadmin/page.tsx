@@ -268,38 +268,6 @@ export default async function SuperAdminDashboardPage() {
         </div>
       </div>
 
-      {/* Recent Activity */}
-      <div>
-        <h2 className="text-2xl font-bold mb-4">System Information</h2>
-        <Card>
-          <CardHeader>
-            <CardTitle>RUBIX Super Lawyer System</CardTitle>
-            <CardDescription>
-              Multi-tenant SaaS application for law firms
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="space-y-2">
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Version</p>
-                <p className="text-lg font-semibold">1.0.0</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Environment</p>
-                <p className="text-lg font-semibold">Development</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Database</p>
-                <p className="text-lg font-semibold">MySQL 8.0</p>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Framework</p>
-                <p className="text-lg font-semibold">Next.js 14</p>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      </div>
     </div>
   )
 }
