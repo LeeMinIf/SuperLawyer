@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-// TODO: Convert Prisma queries to native SQL
+import { query } from "@/lib/db"
+import { getFileTypeFilter, fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
 import { FolderOpen, Calendar, User, Building2, FileText, DollarSign } from "lucide-react"
 import Link from "next/link"
 import { redirect } from "next/navigation"
@@ -25,10 +26,85 @@ export default async function MyFilesPage() {
 
   const companyId = Number(session.user.companyId)
   const userName = session.user.name || ''
+  const department = session.user.department || ''
 
-  // TODO: Fetch files from /api/files with PIC filter
-  // For now, return empty state until API integration is complete
-  const assignedFiles: any[] = []
+  // Fetch files assigned to this PIC with department filtering
+  let assignedFiles: any[] = []
+
+  try {
+    // Build WHERE conditions
+    const whereParts: string[] = []
+    const params: any[] = []
+
+    // Company isolation
+    whereParts.push('clients.companyId = ?')
+    params.push(companyId)
+
+    // PIC filter - Only show files assigned to this user
+    whereParts.push('files.pic = ?')
+    params.push(userName)
+
+    // Department-based file type filtering (Conveyancing only sees SPA, LOAN, POT, POC, Developer)
+    if (department === 'Conveyancing') {
+      whereParts.push('files.fileType IN (?, ?, ?, ?, ?)')
+      params.push('SPA', 'LOAN', 'POT', 'POC', 'Developer')
+    } else if (department === 'Litigation') {
+      whereParts.push('files.fileType = ?')
+      params.push('Litigation')
+    }
+
+    const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : ''
+
+    // Execute query
+    const sql = `
+      SELECT ${fileIncludesSQL()}
+      FROM files
+      ${fileJoinsSQL()}
+      ${whereClause}
+      ORDER BY files.createdAt DESC
+    `
+
+    const results = await query(sql, params)
+    assignedFiles = transformFileRows(results)
+
+    // Fetch file stages for all files
+    if (assignedFiles.length > 0) {
+      const fileIds = assignedFiles.map(f => f.id)
+      const fileStages = await query(`
+        SELECT
+          fs.*,
+          sm.stageName,
+          sm.category
+        FROM file_stages fs
+        INNER JOIN stage_masters sm ON fs.stageId = sm.id
+        WHERE fs.fileId IN (${fileIds.map(() => '?').join(',')})
+        ORDER BY fs.createdAt DESC
+      `, fileIds)
+
+      // Group stages by fileId
+      const fileStagesMap: Record<number, any[]> = {}
+      fileStages.forEach((stage: any) => {
+        if (!fileStagesMap[stage.fileId]) {
+          fileStagesMap[stage.fileId] = []
+        }
+        fileStagesMap[stage.fileId].push({
+          ...stage,
+          stage: {
+            stageName: stage.stageName,
+            category: stage.category
+          }
+        })
+      })
+
+      // Add stages to files
+      assignedFiles = assignedFiles.map(file => ({
+        ...file,
+        fileStages: fileStagesMap[file.id] || []
+      }))
+    }
+  } catch (error) {
+    console.error('Error fetching assigned files:', error)
+  }
 
   // Calculate statistics
   const totalFiles = assignedFiles.length
@@ -247,17 +323,44 @@ export default async function MyFilesPage() {
                         </div>
                       </div>
 
-                      {/* Latest Stage */}
+                      {/* Latest Stage Progress */}
                       {latestStage && (
-                        <div className="pt-2 border-t border-border">
-                          <p className="text-xs text-muted-foreground mb-1">Latest Stage:</p>
-                          <div className="flex items-center justify-between">
-                            <p className="text-sm font-medium text-foreground">
-                              {latestStage.stage.stageName}
-                            </p>
-                            {latestStage.date && (
+                        <div className="pt-3 border-t border-border">
+                          <p className="text-xs font-semibold text-muted-foreground mb-2">Latest Stage Update:</p>
+                          <div className="space-y-2">
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="flex-1">
+                                <p className="text-sm font-medium text-foreground">
+                                  {latestStage.stage.stageName}
+                                </p>
+                                <div className="flex items-center gap-2 mt-1">
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-xs ${
+                                      latestStage.status === 'Completed' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-300' :
+                                      latestStage.status === 'In Progress' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300' :
+                                      latestStage.status === 'Overdue' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-300' :
+                                      'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-900/20 dark:text-gray-300'
+                                    }`}
+                                  >
+                                    {latestStage.status || 'Pending'}
+                                  </Badge>
+                                  {latestStage.date && (
+                                    <span className="text-xs text-muted-foreground">
+                                      • {new Date(latestStage.date).toLocaleDateString('en-MY')}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                            {latestStage.remarks && (
+                              <p className="text-xs text-muted-foreground italic pl-3 border-l-2 border-muted">
+                                {latestStage.remarks}
+                              </p>
+                            )}
+                            {file.fileStages.length > 1 && (
                               <p className="text-xs text-muted-foreground">
-                                {new Date(latestStage.date).toLocaleDateString('en-MY')}
+                                +{file.fileStages.length - 1} more stage{file.fileStages.length - 1 > 1 ? 's' : ''}
                               </p>
                             )}
                           </div>

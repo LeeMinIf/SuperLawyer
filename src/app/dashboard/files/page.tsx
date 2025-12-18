@@ -49,6 +49,24 @@ export default function FilesPage() {
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
 
+  // Get user role and department for filtering
+  const userRole = session?.user?.role as string
+  const userDepartment = session?.user?.department as string
+
+  // Define allowed file types based on department
+  const getAllowedFileTypes = () => {
+    if (userDepartment === 'Conveyancing') {
+      return ['SPA', 'LOAN', 'POT', 'POC', 'Developer']
+    }
+    if (userDepartment === 'Litigation') {
+      return ['Litigation']
+    }
+    // Default: All file types for Admin/SuperAdmin and other departments
+    return ['SPA', 'LOAN', 'POT', 'POC', 'Litigation', 'Developer']
+  }
+
+  const allowedFileTypes = getAllowedFileTypes()
+
   // Redirect if not authenticated
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -187,12 +205,15 @@ export default function FilesPage() {
             Manage and track all your case files
           </p>
         </div>
-        <Button asChild>
-          <Link href="/dashboard/files/new">
-            <Plus className="mr-2 h-4 w-4" />
-            New File
-          </Link>
-        </Button>
+        {/* Only show New File button for Admin and SuperAdmin (hide for Manager) */}
+        {(userRole === 'Admin' || userRole === 'SuperAdmin') && (
+          <Button asChild>
+            <Link href="/dashboard/files/new">
+              <Plus className="mr-2 h-4 w-4" />
+              New File
+            </Link>
+          </Button>
+        )}
       </div>
 
       {/* Filters Card */}
@@ -224,19 +245,18 @@ export default function FilesPage() {
               Search
             </Button>
 
-            {/* File Type Filter */}
+            {/* File Type Filter - Filtered by department */}
             <Select value={fileType} onValueChange={setFileType}>
               <SelectTrigger>
                 <SelectValue placeholder="File Type" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Types</SelectItem>
-                <SelectItem value="SPA">SPA</SelectItem>
-                <SelectItem value="LOAN">LOAN</SelectItem>
-                <SelectItem value="POT">POT</SelectItem>
-                <SelectItem value="POC">POC</SelectItem>
-                <SelectItem value="Litigation">Litigation</SelectItem>
-                <SelectItem value="Developer">Developer</SelectItem>
+                {allowedFileTypes.map((type) => (
+                  <SelectItem key={type} value={type}>
+                    {type}
+                  </SelectItem>
+                ))}
               </SelectContent>
             </Select>
 

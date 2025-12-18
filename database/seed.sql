@@ -1,21 +1,23 @@
 -- ============================================
--- SUPER LAWYER SYSTEM - SEED DATA
--- Initial data for development and testing
+-- SUPER LAWYER SYSTEM - MASTER SEED DATA
+-- This is the ONLY seed file to use
+-- All old seed files have been moved to database/old-seeds/
 -- ============================================
 
+-- Use the super_lawyer database
 USE super_lawyer;
 
--- Disable foreign key checks temporarily
+-- Disable foreign key checks for clean insert
 SET FOREIGN_KEY_CHECKS = 0;
 
--- Clear existing data (development only!)
+-- Clear existing data (in reverse order due to foreign keys)
 TRUNCATE TABLE activity_logs;
 TRUNCATE TABLE export_logs;
 TRUNCATE TABLE import_logs;
 TRUNCATE TABLE file_metadata;
 TRUNCATE TABLE file_stages;
-TRUNCATE TABLE files;
 TRUNCATE TABLE stage_masters;
+TRUNCATE TABLE files;
 TRUNCATE TABLE financials;
 TRUNCATE TABLE properties;
 TRUNCATE TABLE clients;
@@ -23,200 +25,436 @@ TRUNCATE TABLE users;
 TRUNCATE TABLE departments;
 TRUNCATE TABLE companies;
 TRUNCATE TABLE subscriptions;
+TRUNCATE TABLE branches;
+TRUNCATE TABLE law_firms;
+TRUNCATE TABLE ref_number_config;
+
+-- ============================================
+-- 1. SUBSCRIPTIONS (Feature Flags)
+-- ============================================
+INSERT INTO subscriptions (id, moduleMarketing, moduleConvey, moduleLitigation, moduleAccounts, moduleHR, maxUsers, maxFiles, isActive) VALUES
+(1, TRUE, TRUE, TRUE, TRUE, TRUE, 100, 10000, TRUE), -- Rubix (Full Access)
+(2, TRUE, TRUE, FALSE, TRUE, TRUE, 50, 5000, TRUE);  -- Asiah & Hisam (No Litigation)
+
+-- ============================================
+-- 2. COMPANIES (Multi-Tenant)
+-- ============================================
+INSERT INTO companies (id, name, subscriptionId) VALUES
+(1, 'Rubix', 1),
+(2, 'Asiah & Hisam', 2);
+
+-- ============================================
+-- 3. LAW FIRMS
+-- ============================================
+INSERT INTO law_firms (id, name, shortName, parentFirmId, registrationNumber, address, city, state, postalCode, country, phone, email, companyId, isActive) VALUES
+(1, 'Rubix Technology (M) Sdn. Bhd.', 'RBX', NULL, 'LF-2020-001', '123 Legal Street, Kuala Lumpur', 'Kuala Lumpur', 'Wilayah Persekutuan', '50000', 'Malaysia', '+60312345678', 'info@rubix.com', 1, TRUE),
+(2, 'Asiah & Hisam', 'AHS', NULL, 'LF-2018-002', '456 Law Avenue, Petaling Jaya', 'Petaling Jaya', 'Selangor', '47800', 'Malaysia', '+60387654321', 'contact@ahs.com', 2, TRUE),
+(3, 'Sanco', 'SNC', 2, 'LF-2018-003', '789 Business Street, Petaling Jaya', 'Petaling Jaya', 'Selangor', '47800', 'Malaysia', '+60387654321', 'contact@sanco.com', 2, TRUE);
+
+-- ============================================
+-- 4. BRANCHES
+-- ============================================
+INSERT INTO branches (id, lawFirmId, name, code, address, city, state, postalCode, country, phone, email, isHeadquarters, companyId, isActive) VALUES
+(1, 1, 'Rubix HQ', 'RBX-HQ', '123 Legal Street, Kuala Lumpur', 'Kuala Lumpur', 'Wilayah Persekutuan', '50000', 'Malaysia', '+60312345678', 'hq@rubix.com', TRUE, 1, TRUE),
+(2, 1, 'Rubix Johor Branch', 'RBX-JHR', '789 Branch Road, Johor Bahru', 'Johor Bahru', 'Johor', '80000', 'Malaysia', '+60723456789', 'johor@rubix.com', FALSE, 1, TRUE),
+(3, 2, 'Asiah & Hisam Main Office', 'AHS-HQ', '456 Law Avenue, Petaling Jaya', 'Petaling Jaya', 'Selangor', '47800', 'Malaysia', '+60387654321', 'hq@ahs.com', TRUE, 2, TRUE),
+(4, 2, 'Asiah & Hisam Branch Office', 'AHS-JHR', '789 Branch Road, Johor Bahru', 'Johor Bahru', 'Johor', '80000', 'Malaysia', '+60723456789', 'ashjb@ahs.com', FALSE, 2, TRUE),
+(5, 3, 'Sanco Bangi', 'SNC-BANGI', '789 Branch Road, Bangi', 'Bangi', 'Selangor', '43650', 'Malaysia', '+60723456789', 'bangi@sanco.com', FALSE, 2, TRUE),
+(6, 3, 'Sanco Perak', 'SNC-PRK', '456 Branch Road, Ipoh', 'Ipoh', 'Perak', '30000', 'Malaysia', '+60723456789', 'perak@sanco.com', FALSE, 2, TRUE);
+
+-- ============================================
+-- 5. REF NUMBER CONFIG
+-- ============================================
+INSERT INTO ref_number_config (id, fileType, prefix, currentYear, currentSequence, companyId) VALUES
+(1, 'SPA', 'SPA', 2024, 1, 1),
+(2, 'LOAN', 'LOAN', 2024, 1, 1),
+(3, 'POT', 'POT', 2024, 1, 1),
+(4, 'POC', 'POC', 2024, 1, 1),
+(5, 'Litigation', 'LIT', 2024, 1, 1),
+(6, 'Developer', 'DEV', 2024, 1, 1),
+(7, 'SPA', 'SPA', 2024, 1, 2),
+(8, 'LOAN', 'LOAN', 2024, 1, 2),
+(9, 'POT', 'POT', 2024, 1, 2),
+(10, 'POC', 'POC', 2024, 1, 2),
+(11, 'Litigation', 'LIT', 2024, 1, 2),
+(12, 'Developer', 'DEV', 2024, 1, 2);
+
+-- ============================================
+-- 6. DEPARTMENTS (6 departments per company - STANDARDIZED)
+-- ============================================
+INSERT INTO departments (id, name, description, headOfDepartment, color, companyId) VALUES
+-- Rubix Departments
+(1, 'HR', 'Human Resources Department', 'Anna HR Manager', '#FF6B6B', 1),
+(2, 'Marketing', 'Marketing & Client Acquisition', 'Sarah Marketing Manager', '#4ECDC4', 1),
+(3, 'Conveyancing', 'Property & Conveyancing Services', 'Alice Conveyancing Manager', '#95E1D3', 1),
+(4, 'Litigation', 'Court Cases & Legal Disputes', 'Richard Litigation Manager', '#F38181', 1),
+(5, 'Accounts', 'Finance & Accounting', 'George Accounts Manager', '#FFA07A', 1),
+(6, 'Front Desk', 'Reception & Data Entry', 'David Front Desk User', '#B4E7CE', 1),
+
+-- Asiah & Hisam Departments (SAME as Rubix)
+(7, 'HR', 'Human Resources Department', 'Linda HR Manager', '#FF6B6B', 2),
+(8, 'Marketing', 'Marketing & Client Acquisition', 'Emily Marketing Manager', '#4ECDC4', 2),
+(9, 'Conveyancing', 'Property & Conveyancing Services', 'Emily Conveyancing Manager', '#95E1D3', 2),
+(10, 'Litigation', 'Court Cases & Legal Disputes', NULL, '#F38181', 2),
+(11, 'Accounts', 'Finance & Accounting', 'Tom Accounts Manager', '#FFA07A', 2),
+(12, 'Front Desk', 'Reception & Data Entry', 'Rachel Front Desk', '#B4E7CE', 2);
+
+-- ============================================
+-- 7. USERS (Passwords: all "SuperLawyer@2025!")
+-- Password hash: $2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi
+-- Note: Changed from $2y$ (PHP) to $2b$ (Node.js bcryptjs compatible)
+-- ============================================
+INSERT INTO users (id, email, password, name, role, departmentId, isActive, companyId) VALUES
+-- RUBIX USERS
+-- SuperAdmin (No company, can access all)
+(1, 'superadmin@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Super Admin', 'SuperAdmin', 1, TRUE, NULL),
+
+-- Rubix Admin
+(2, 'admin@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'John Admin', 'Admin', 1, TRUE, 1),
+
+-- Rubix Managers (5 departments)
+(3, 'manager.hr@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Anna HR Manager', 'Manager', 1, TRUE, 1),
+(4, 'manager.marketing@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Sarah Marketing Manager', 'Manager', 2, TRUE, 1),
+(5, 'manager.accounts@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'George Accounts Manager', 'Manager', 5, TRUE, 1),
+(6, 'manager.convey@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Alice Conveyancing Manager', 'Manager', 3, TRUE, 1),
+(7, 'manager.litigation@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Richard Litigation Manager', 'Manager', 4, TRUE, 1),
+
+-- Rubix PICs (File Handlers)
+(8, 'pic.hr@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Helen HR PIC', 'PIC', 1, TRUE, 1),
+(9, 'pic.marketing@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Mark Marketing PIC', 'PIC', 2, TRUE, 1),
+(10, 'pic.accounts@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Lisa Accounts PIC', 'PIC', 5, TRUE, 1),
+(11, 'pic.convey@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Bob Conveyancing PIC', 'PIC', 3, TRUE, 1),
+(12, 'pic.litigation@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Carol Litigation PIC', 'PIC', 4, TRUE, 1),
+
+-- Rubix Front Desk (Data Entry)
+(13, 'user.frontdesk@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'David Front Desk User', 'User', 6, TRUE, 1),
+
+-- ASIAH & HISAM USERS
+-- Admin
+(14, 'admin@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Michael Admin', 'Admin', 7, TRUE, 2),
+
+-- Managers (6 departments: HR=7, Marketing=8, Conveyancing=9, Litigation=10, Accounts=11, Front Desk=12)
+(15, 'manager.hr@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Linda HR Manager', 'Manager', 7, TRUE, 2),
+(16, 'manager.marketing@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Emily Marketing Manager', 'Manager', 8, TRUE, 2),
+(17, 'manager.convey@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Emily Conveyancing Manager', 'Manager', 9, TRUE, 2),
+(18, 'manager.litigation@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Robert Litigation Manager', 'Manager', 10, TRUE, 2),
+(19, 'manager.accounts@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Tom Accounts Manager', 'Manager', 11, TRUE, 2),
+
+-- PICs (6 departments)
+(20, 'pic.hr@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Nina HR PIC', 'PIC', 7, TRUE, 2),
+(21, 'pic.marketing@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Oscar Marketing PIC', 'PIC', 8, TRUE, 2),
+(22, 'pic.convey@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Patricia Conveyancing PIC', 'PIC', 9, TRUE, 2),
+(23, 'pic.litigation@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Samuel Litigation PIC', 'PIC', 10, TRUE, 2),
+(24, 'pic.accounts@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Quinn Accounts PIC', 'PIC', 11, TRUE, 2),
+
+-- Front Desk
+(25, 'user.frontdesk@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Rachel Front Desk', 'User', 12, TRUE, 2),
+
+-- Additional Conveyancing PICs for testing PIC Management (Rubix)
+(26, 'pic.convey2@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Steven Conveyancing PIC', 'PIC', 3, TRUE, 1),
+(27, 'pic.convey3@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Tina Conveyancing PIC', 'PIC', 3, TRUE, 1);
+
+-- ============================================
+-- 8. CLIENTS (Sample data - 20 clients for testing)
+-- ============================================
+INSERT INTO clients (id, name, nric, phone, email, address, companyId) VALUES
+-- RUBIX CLIENTS (1-15)
+(1, 'Ahmad bin Abdullah', '800101-01-1234', '+60123456789', 'ahmad@example.com', '123 Jalan Raja, Kuala Lumpur', 1),
+(2, 'Siti Nurhaliza', '850215-14-5678', '+60187654321', 'siti@example.com', '456 Lorong Maarof, Bangsar', 1),
+(3, 'Tan Chong Huat', '750530-10-9012', '+60198765432', 'tan@example.com', '789 Jalan Ampang, KL', 1),
+(4, 'Kumar Suppiah', '900812-05-3456', '+60176543210', 'kumar@example.com', '321 Jalan Brickfields, KL', 1),
+(5, 'Lim Mei Ling', '881225-07-7890', '+60165432109', 'lim@example.com', '654 Jalan Petaling, Chinatown', 1),
+(6, 'Wong Kar Wai', '870920-08-3456', '+60122334455', 'wong@example.com', '111 Jalan Imbi, KL', 1),
+(7, 'Nurul Ain', '910305-14-6789', '+60133445566', 'nurul@example.com', '222 Jalan Tun Razak, KL', 1),
+(8, 'Chen Wei Ming', '840715-10-5432', '+60144556677', 'chen@example.com', '333 Jalan Sultan Ismail, KL', 1),
+(9, 'Raj Kumar', '890601-05-8765', '+60155667788', 'raj@example.com', '444 Jalan Bukit Bintang, KL', 1),
+(10, 'Nur Aisyah', '930822-14-2345', '+60166778899', 'aisyah@example.com', '555 Jalan Cheras, KL', 1),
+(11, 'David Tan', '860410-10-6789', '+60177889900', 'david@example.com', '666 Jalan Pudu, KL', 1),
+(12, 'Salmah binti Ali', '880925-14-4321', '+60188990011', 'salmah@example.com', '777 Jalan Kepong, KL', 1),
+(13, 'Lee Chong Wei', '850115-10-8901', '+60199001122', 'leecw@example.com', '888 Jalan Setiawangsa, KL', 1),
+(14, 'Farah Natasha', '920730-14-5678', '+60111223344', 'farah@example.com', '999 Jalan Sentul, KL', 1),
+(15, 'Muthu Krisnan', '870520-05-9012', '+60122334455', 'muthu@example.com', '1010 Jalan Segambut, KL', 1),
+
+-- ASIAH & HISAM CLIENTS (16-25)
+(16, 'Fatimah binti Hassan', '920405-06-2345', '+60123334444', 'fatimah@example.com', '987 Jalan Klang Lama, Selangor', 2),
+(17, 'Lim Guan Hock', '810912-10-7654', '+60134445555', 'limgh@example.com', '123 Jalan PJ, Petaling Jaya', 2),
+(18, 'Ravi Chandran', '890625-05-3210', '+60145556666', 'ravi@example.com', '456 Jalan SS2, PJ', 2),
+(19, 'Nora Fateha', '910808-14-9876', '+60156667777', 'nora@example.com', '789 Jalan Sea Park, PJ', 2),
+(20, 'Tan Siew Lan', '850330-14-6543', '+60167778888', 'tansl@example.com', '321 Jalan Gasing, PJ', 2),
+(21, 'Hassan Ibrahim', '880715-01-2109', '+60178889999', 'hassan@example.com', '654 Jalan Damansara, PJ', 2),
+(22, 'Chong Mei Fong', '920201-14-8765', '+60189990000', 'chongmf@example.com', '987 Jalan Paramount, PJ', 2),
+(23, 'Suresh Kumar', '870425-05-4321', '+60191110000', 'suresh@example.com', '1122 Jalan Kelana Jaya, PJ', 2),
+(24, 'Zainab Zainal', '900912-14-6789', '+60112223333', 'zainab@example.com', '2233 Jalan SS15, Subang', 2),
+(25, 'Ooi Beng Huat', '860520-10-9012', '+60123334444', 'ooibh@example.com', '3344 Jalan USJ, Subang', 2);
+
+-- ============================================
+-- 9. PROPERTIES (Sample data - 20 properties)
+-- ============================================
+INSERT INTO properties (id, propertyAddress, propertyType, unitNo, developerName, purchasePrice, loanAmount, markupPrice, consent, title, titleType, companyId) VALUES
+-- RUBIX PROPERTIES (1-15)
+(1, 'Lot 123, Jalan Conlay, KL', 'Condominium', 'A-12-05', 'EcoWorld Development', 800000.00, 600000.00, 850000.00, 'Approved', 'Individual Title', 'Freehold', 1),
+(2, 'No. 45, Jalan Bangsar, KL', 'Landed House', NULL, NULL, 1500000.00, 1200000.00, 1600000.00, 'Pending', 'Master Title', 'Leasehold', 1),
+(3, 'Unit 789, Mont Kiara, KL', 'Apartment', 'B-08-12', 'UEM Sunrise', 650000.00, 500000.00, 680000.00, 'Approved', 'Strata Title', 'Freehold', 1),
+(4, 'Lot 56, Setapak, KL', 'Commercial', 'G-01', 'IJM Land', 950000.00, 700000.00, 1000000.00, 'Approved', 'Individual Title', 'Freehold', 1),
+(5, 'No. 12, Subang Jaya', 'Terrace House', NULL, 'Sunway Property', 750000.00, 550000.00, 800000.00, 'Pending', 'Master Title', 'Freehold', 1),
+(6, 'Unit 456, KLCC, KL', 'Serviced Apartment', 'C-22-08', 'Mah Sing Group', 1200000.00, 900000.00, 1250000.00, 'Approved', 'Strata Title', 'Freehold', 1),
+(7, 'Lot 88, Damansara Heights', 'Semi-D', NULL, 'Sunrise Bhd', 2200000.00, 1500000.00, 2300000.00, 'Pending', 'Individual Title', 'Freehold', 1),
+(8, 'No. 15, Taman Tun Dr Ismail', 'Bungalow', NULL, NULL, 3500000.00, 2500000.00, 3600000.00, 'Approved', 'Individual Title', 'Freehold', 1),
+(9, 'Unit 321, Cyberjaya', 'Studio', 'D-10-05', 'SP Setia', 350000.00, 280000.00, 380000.00, 'Approved', 'Strata Title', 'Leasehold', 1),
+(10, 'Lot 77, Cheras', 'Shop Office', 'G-05', 'Eco World', 1800000.00, 1300000.00, 1900000.00, 'Pending', 'Strata Title', 'Freehold', 1),
+(11, 'Unit 555, Wangsa Maju', 'Flat', 'E-15-12', 'PNB', 250000.00, 200000.00, 280000.00, 'Approved', 'Strata Title', 'Leasehold', 1),
+(12, 'No. 99, Bukit Jalil', 'Cluster House', NULL, 'IOI Properties', 900000.00, 700000.00, 950000.00, 'Approved', 'Strata Title', 'Freehold', 1),
+(13, 'Lot 22, Kota Kemuning', 'Semi-D', NULL, 'Gamuda Land', 1400000.00, 1000000.00, 1450000.00, 'Pending', 'Individual Title', 'Freehold', 1),
+(14, 'Unit 888, The Sentral Residences', 'Luxury Condo', 'F-35-10', 'Mitsui Fudosan', 2800000.00, 2000000.00, 2900000.00, 'Approved', 'Strata Title', 'Freehold', 1),
+(15, 'Lot 33, Shah Alam', 'Factory', NULL, 'I-Berhad', 5000000.00, 3500000.00, 5200000.00, 'Pending', 'Individual Title', 'Freehold', 1),
+
+-- ASIAH & HISAM PROPERTIES (16-20)
+(16, 'Unit 111, Sunway Pyramid', 'SOHO', 'G-20-03', 'Sunway Property', 600000.00, 450000.00, 650000.00, 'Approved', 'Strata Title', 'Freehold', 2),
+(17, 'No. 88, SS2 PJ', 'Terrace House', NULL, NULL, 850000.00, 650000.00, 900000.00, 'Pending', 'Individual Title', 'Freehold', 2),
+(18, 'Lot 45, Kelana Jaya', 'Semi-D', NULL, 'Paramount Property', 1600000.00, 1200000.00, 1700000.00, 'Approved', 'Individual Title', 'Freehold', 2),
+(19, 'Unit 222, The Curve', 'Retail Space', 'G-08', 'Boustead Holdings', 2500000.00, 1800000.00, 2600000.00, 'Approved', 'Strata Title', 'Freehold', 2),
+(20, 'No. 77, Bandar Utama', 'Bungalow', NULL, NULL, 4200000.00, 3000000.00, 4300000.00, 'Pending', 'Individual Title', 'Freehold', 2);
+
+-- ============================================
+-- 10. FINANCIALS (Sample data - 25 records)
+-- ============================================
+INSERT INTO financials (id, totalQuotation, legalFees, disbursement, sst, stampDuty, balanceUnpaid, paidToDate, statusPayment, companyId) VALUES
+-- RUBIX FINANCIALS (1-18)
+(1, 15000.00, 8000.00, 3000.00, 480.00, 3520.00, 5000.00, 10000.00, 'Partially Paid', 1),
+(2, 25000.00, 15000.00, 5000.00, 1200.00, 3800.00, 0.00, 25000.00, 'Fully Paid', 1),
+(3, 12000.00, 7000.00, 2500.00, 570.00, 1930.00, 12000.00, 0.00, 'Unpaid', 1),
+(4, 18000.00, 10000.00, 4000.00, 840.00, 3160.00, 8000.00, 10000.00, 'Partially Paid', 1),
+(5, 20000.00, 12000.00, 4500.00, 990.00, 2510.00, 15000.00, 5000.00, 'Partially Paid', 1),
+(6, 22000.00, 13000.00, 4800.00, 1074.00, 3126.00, 0.00, 22000.00, 'Fully Paid', 1),
+(7, 35000.00, 20000.00, 7000.00, 1620.00, 6380.00, 20000.00, 15000.00, 'Partially Paid', 1),
+(8, 45000.00, 25000.00, 9000.00, 2040.00, 8960.00, 0.00, 45000.00, 'Fully Paid', 1),
+(9, 8000.00, 5000.00, 1500.00, 390.00, 1110.00, 8000.00, 0.00, 'Unpaid', 1),
+(10, 28000.00, 16000.00, 6000.00, 1320.00, 4680.00, 10000.00, 18000.00, 'Partially Paid', 1),
+(11, 10000.00, 6000.00, 2000.00, 480.00, 1520.00, 5000.00, 5000.00, 'Partially Paid', 1),
+(12, 16000.00, 9000.00, 3500.00, 750.00, 2750.00, 0.00, 16000.00, 'Fully Paid', 1),
+(13, 32000.00, 18000.00, 6500.00, 1470.00, 6030.00, 15000.00, 17000.00, 'Partially Paid', 1),
+(14, 50000.00, 28000.00, 10000.00, 2280.00, 9720.00, 0.00, 50000.00, 'Fully Paid', 1),
+(15, 75000.00, 40000.00, 15000.00, 3300.00, 16700.00, 40000.00, 35000.00, 'Partially Paid', 1),
+(16, 14000.00, 8000.00, 3000.00, 660.00, 2340.00, 14000.00, 0.00, 'Unpaid', 1),
+(17, 19000.00, 11000.00, 4000.00, 900.00, 3100.00, 8000.00, 11000.00, 'Partially Paid', 1),
+(18, 24000.00, 14000.00, 5000.00, 1140.00, 3860.00, 0.00, 24000.00, 'Fully Paid', 1),
+
+-- ASIAH & HISAM FINANCIALS (19-25)
+(19, 11000.00, 6500.00, 2200.00, 522.00, 1778.00, 6000.00, 5000.00, 'Partially Paid', 2),
+(20, 17000.00, 10000.00, 3500.00, 810.00, 2690.00, 0.00, 17000.00, 'Fully Paid', 2),
+(21, 30000.00, 17000.00, 6500.00, 1410.00, 5090.00, 15000.00, 15000.00, 'Partially Paid', 2),
+(22, 42000.00, 24000.00, 8500.00, 1950.00, 7550.00, 0.00, 42000.00, 'Fully Paid', 2),
+(23, 65000.00, 35000.00, 13000.00, 2880.00, 14120.00, 30000.00, 35000.00, 'Partially Paid', 2),
+(24, 13000.00, 7500.00, 2800.00, 618.00, 2082.00, 7000.00, 6000.00, 'Partially Paid', 2),
+(25, 21000.00, 12000.00, 4500.00, 990.00, 3510.00, 0.00, 21000.00, 'Fully Paid', 2);
+
+-- ============================================
+-- 11. FILES (Comprehensive - All file types for both companies)
+-- ============================================
+INSERT INTO files (id, refNumber, fileType, pic, dof, handoverDate, fileStatus, department, year, clientId, propertyId, financialId, pairingFile, actingFor, bank, bankBranch, agentBanker, agencyBank, loanSolicitor, purchaserSolicitor, vendorSolicitor, dateReceivedLI, dateClosedFile, spaDate, completionDate, estimatedCompDate, companyId) VALUES
+-- RUBIX FILES (1-18) - All file types with PICs assigned
+-- SPA Files (Conveyancing Department)
+(1, 'SPA-2024-001', 'SPA', 'Bob Conveyancing PIC', '2024-01-15 10:00:00', '2024-01-20 14:00:00', 'Active', 'Conveyancing', 2024, 1, 1, 1, 'LOAN-2024-001', 'Purchaser', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Solicitors', '2024-01-18 09:00:00', NULL, '2024-02-01', '2024-06-01', '2024-05-30', 1),
+(2, 'SPA-2024-002', 'SPA', 'Steven Conveyancing PIC', '2024-02-20 09:00:00', '2024-02-25 10:00:00', 'In Progress', 'Conveyancing', 2024, 6, 6, 6, 'LOAN-2024-002', 'Purchaser', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. ABC Solicitors', '2024-02-22 11:00:00', NULL, '2024-03-15', '2024-07-15', '2024-07-10', 1),
+(3, 'SPA-2024-003', 'SPA', 'Tina Conveyancing PIC', '2024-03-10 08:30:00', '2024-03-15 09:00:00', 'Completed', 'Conveyancing', 2024, 11, 11, 11, NULL, 'Purchaser & Vendor', 'Hong Leong Bank', 'KL Branch', 'David Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. XYZ Lawyers', '2024-03-12 10:00:00', '2024-06-20 14:00:00', '2024-04-01', '2024-06-20', '2024-06-15', 1),
+
+-- LOAN Files (Conveyancing Department)
+(4, 'LOAN-2024-001', 'LOAN', 'Bob Conveyancing PIC', '2024-01-15 11:00:00', '2024-01-20 15:00:00', 'Active', 'Conveyancing', 2024, 1, 1, 2, 'SPA-2024-001', 'Bank', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', 'Messrs. Bank Panel Solicitors', NULL, NULL, '2024-01-19 10:00:00', NULL, NULL, NULL, NULL, 1),
+(5, 'LOAN-2024-002', 'LOAN', 'Steven Conveyancing PIC', '2024-02-20 10:00:00', '2024-02-25 11:00:00', 'In Progress', 'Conveyancing', 2024, 6, 6, 7, 'SPA-2024-002', 'Bank', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', 'CIMB Islamic', 'Messrs. CIMB Panel', NULL, NULL, '2024-02-23 09:00:00', NULL, NULL, NULL, NULL, 1),
+(6, 'LOAN-2024-003', 'LOAN', 'Tina Conveyancing PIC', '2024-04-05 09:30:00', '2024-04-10 10:00:00', 'Pending', 'Conveyancing', 2024, 14, 14, 14, NULL, 'Bank', 'RHB Bank', 'Bangsar Branch', 'Emily Banker', NULL, 'Messrs. RHB Panel Law', NULL, NULL, '2024-04-08 11:00:00', NULL, NULL, NULL, NULL, 1),
+
+-- POT Files (Conveyancing Department)
+(7, 'POT-2024-001', 'POT', 'Bob Conveyancing PIC', '2024-02-10 09:00:00', '2024-02-12 10:00:00', 'In Progress', 'Conveyancing', 2024, 2, 2, 3, NULL, 'Purchaser & Vendor', 'CIMB Bank', 'Bangsar Branch', 'Siti Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Law Firm', '2024-02-15 11:00:00', NULL, '2024-03-01', '2024-08-01', '2024-07-30', 1),
+(8, 'POT-2024-002', 'POT', 'Steven Conveyancing PIC', '2024-03-20 08:00:00', '2024-03-25 09:00:00', 'Active', 'Conveyancing', 2024, 7, 7, 8, NULL, 'Purchaser', 'Public Bank', 'Wangsa Maju Branch', 'Kumar Agent', NULL, NULL, 'Messrs. Rubix Legal', NULL, '2024-03-22 10:00:00', NULL, '2024-04-15', '2024-09-15', '2024-09-10', 1),
+
+-- POC Files (Conveyancing Department)
+(9, 'POC-2024-001', 'POC', 'Tina Conveyancing PIC', '2024-01-25 10:00:00', '2024-01-30 11:00:00', 'Completed', 'Conveyancing', 2024, 3, 3, 4, NULL, 'Bank', 'AmBank', 'Subang Branch', 'Lina Officer', NULL, 'Messrs. AmBank Panel', NULL, NULL, '2024-01-28 09:00:00', '2024-05-10 15:00:00', NULL, '2024-05-10', '2024-05-05', 1),
+(10, 'POC-2024-002', 'POC', 'Bob Conveyancing PIC', '2024-04-15 09:00:00', '2024-04-20 10:00:00', 'Active', 'Conveyancing', 2024, 9, 9, 10, NULL, 'Bank', 'Bank Islam', 'Shah Alam Branch', 'Fatimah Agent', NULL, 'Messrs. Bank Islam Panel', NULL, NULL, '2024-04-18 11:00:00', NULL, NULL, '2024-10-15', '2024-10-10', 1),
+
+-- Developer Files (Conveyancing Department)
+(11, 'DEV-2024-001', 'Developer', 'Steven Conveyancing PIC', '2024-04-01 10:00:00', '2024-04-03 11:00:00', 'Pending', 'Conveyancing', 2024, 4, 4, 5, NULL, 'Developer', 'Public Bank', 'Mont Kiara Branch', 'Kumar Officer', NULL, NULL, NULL, 'Messrs. Developer Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
+(12, 'DEV-2024-002', 'Developer', 'Tina Conveyancing PIC', '2024-05-10 08:00:00', '2024-05-15 09:00:00', 'Active', 'Conveyancing', 2024, 8, 8, 9, NULL, 'Developer', 'Maybank', 'TTDI Branch', 'Hassan Dev Manager', NULL, NULL, NULL, 'Messrs. EcoWorld Legal', NULL, NULL, NULL, NULL, NULL, 1),
+(13, 'DEV-2024-003', 'Developer', 'Bob Conveyancing PIC', '2024-06-01 09:00:00', '2024-06-05 10:00:00', 'In Progress', 'Conveyancing', 2024, 13, 13, 13, NULL, 'Developer', 'RHB Bank', 'Kota Kemuning Branch', 'Ali Dev Officer', NULL, NULL, NULL, 'Messrs. Gamuda Legal Panel', NULL, NULL, NULL, NULL, NULL, 1),
+
+-- Litigation Files (Litigation Department)
+(14, 'LIT-2024-001', 'Litigation', 'Carol Litigation PIC', '2024-03-05 08:00:00', '2024-03-07 09:00:00', 'Active', 'Litigation', 2024, 3, NULL, 12, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Opponent Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
+(15, 'LIT-2024-002', 'Litigation', 'Carol Litigation PIC', '2024-04-20 10:00:00', '2024-04-25 11:00:00', 'In Progress', 'Litigation', 2024, 10, NULL, 16, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Defendant Lawyers', NULL, NULL, NULL, NULL, NULL, 1),
+(16, 'LIT-2024-003', 'Litigation', 'Carol Litigation PIC', '2024-05-15 09:00:00', '2024-05-20 10:00:00', 'Pending', 'Litigation', 2024, 12, NULL, 17, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Respondent Attorneys', NULL, NULL, NULL, NULL, NULL, 1),
+
+-- Additional files for variety
+(17, 'SPA-2024-004', 'SPA', 'Bob Conveyancing PIC', '2024-06-10 10:00:00', '2024-06-15 11:00:00', 'Active', 'Conveyancing', 2024, 15, 15, 15, NULL, 'Purchaser', 'Affin Bank', 'Shah Alam Branch', 'Nora Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Seller Solicitors', '2024-06-12 09:00:00', NULL, '2024-07-01', '2024-12-01', '2024-11-25', 1),
+(18, 'POT-2024-003', 'POT', 'Tina Conveyancing PIC', '2024-07-01 09:00:00', '2024-07-05 10:00:00', 'Pending', 'Conveyancing', 2024, 5, 5, 18, NULL, 'Purchaser', 'Bank Muamalat', 'Subang Branch', 'Zainab Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Transfer Lawyers', '2024-07-03 11:00:00', NULL, '2024-08-01', '2025-01-01', '2024-12-25', 1),
+
+-- ASIAH & HISAM FILES (19-25) - All file types
+-- SPA Files
+(19, 'SPA-2024-001', 'SPA', 'Patricia Conveyancing PIC', '2024-02-15 09:00:00', '2024-02-20 10:00:00', 'Active', 'Conveyancing', 2024, 16, 16, 19, 'LOAN-2024-001', 'Purchaser', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Seller Solicitors', '2024-02-18 11:00:00', NULL, '2024-03-10', '2024-07-10', '2024-07-05', 2),
+(20, 'SPA-2024-002', 'SPA', 'Patricia Conveyancing PIC', '2024-03-25 08:00:00', '2024-03-30 09:00:00', 'In Progress', 'Conveyancing', 2024, 20, 17, 20, NULL, 'Purchaser & Vendor', 'RHB Bank', 'PJ Branch', 'Michelle Agent', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Vendor Lawyers', '2024-03-28 10:00:00', NULL, '2024-04-20', '2024-08-20', '2024-08-15', 2),
+
+-- LOAN Files
+(21, 'LOAN-2024-001', 'LOAN', 'Patricia Conveyancing PIC', '2024-02-15 10:00:00', '2024-02-20 11:00:00', 'Active', 'Conveyancing', 2024, 16, 16, 21, 'SPA-2024-001', 'Bank', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', 'Hong Leong Islamic', 'Messrs. HLB Panel', NULL, NULL, '2024-02-19 09:00:00', NULL, NULL, NULL, NULL, 2),
+
+-- POT Files
+(22, 'POT-2024-001', 'POT', 'Patricia Conveyancing PIC', '2024-04-10 09:00:00', '2024-04-15 10:00:00', 'Active', 'Conveyancing', 2024, 18, 18, 22, NULL, 'Purchaser', 'Maybank', 'Kelana Jaya Branch', 'Ahmad Agent', NULL, NULL, 'Messrs. Asiah & Hisam', NULL, '2024-04-12 11:00:00', NULL, '2024-05-05', '2024-10-05', '2024-10-01', 2),
+
+-- POC Files
+(23, 'POC-2024-001', 'POC', 'Patricia Conveyancing PIC', '2024-05-20 10:00:00', '2024-05-25 11:00:00', 'Pending', 'Conveyancing', 2024, 22, 19, 23, NULL, 'Bank', 'CIMB Bank', 'Paramount Branch', 'Siti Banker', NULL, 'Messrs. CIMB Panel Law', NULL, NULL, '2024-05-23 09:00:00', NULL, NULL, '2024-11-20', '2024-11-15', 2),
+
+-- Developer Files
+(24, 'DEV-2024-001', 'Developer', 'Patricia Conveyancing PIC', '2024-06-15 08:00:00', '2024-06-20 09:00:00', 'Active', 'Conveyancing', 2024, 25, 20, 24, NULL, 'Developer', 'Public Bank', 'Bandar Utama Branch', 'Kumar Dev Manager', NULL, NULL, NULL, 'Messrs. Developer Panel', NULL, NULL, NULL, NULL, NULL, 2),
+
+-- Litigation Files
+(25, 'LIT-2024-001', 'Litigation', 'Samuel Litigation PIC', '2024-05-10 09:00:00', '2024-05-15 10:00:00', 'Active', 'Litigation', 2024, 19, NULL, 25, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Defense Attorneys', NULL, NULL, NULL, NULL, NULL, 2);
+
+-- ============================================
+-- 12. STAGE MASTERS (Following docs/stage.md structure)
+-- ============================================
+INSERT INTO stage_masters (companyId, stageCode, stageName, stageDescription, category, fileType, sequenceOrder) VALUES
+-- CONVEYANCING STAGES (17 stages) - For SPA, LOAN, Developer files
+(1, 'CONVEY-01', 'Initial File Opening & Setup', 'The law firm opens the case file, assigns it internally, contacts the client, and begins preparing documents including early drafting.', 'CONVEYANCING', NULL, 1),
+(1, 'CONVEY-02', 'Consent & MOT Prep', 'The firm applies for necessary consents like developer consent, PR1MA consent, or prepares for transfer of ownership (MOT).', 'CONVEYANCING', NULL, 2),
+(1, 'CONVEY-03', 'Agreement Execution', 'All parties (buyer, seller, borrower) sign the Sale and Purchase Agreement (SPA) and Loan Agreement (LA), which are then stamped.', 'CONVEYANCING', NULL, 3),
+(1, 'CONVEY-04', 'Developer & SPA Solicitor Correspondence', 'The firm communicates with the developer or liquidator to obtain required property documents such as Letter of No Objection (LONO) or Redemption Statement (RS).', 'CONVEYANCING', NULL, 4),
+(1, 'CONVEY-05', 'Loan Agreement Execution', 'The firm finalizes execution of the Loan Agreement and submits it as per the bank''s legal documentation process.', 'CONVEYANCING', 'LOAN', 5),
+(1, 'CONVEY-06', 'FA Stamping', 'Stamp duty for the Facility Agreement is paid and the stamped documents are forwarded to the lending bank.', 'CONVEYANCING', 'LOAN', 6),
+(1, 'CONVEY-07', 'Consent & Low-Cost Application', 'Applications for developer consent and low-cost housing approvals are submitted and monitored.', 'CONVEYANCING', NULL, 7),
+(1, 'CONVEY-08', 'Kaveat Registration', 'The firm registers a caveat on behalf of the bank to protect the bank''s interest in the property.', 'CONVEYANCING', 'LOAN', 8),
+(1, 'CONVEY-09', 'Redeem Preparation', 'The firm compiles all necessary documents to allow the buyer''s bank to redeem (settle) the seller''s outstanding loan.', 'CONVEYANCING', NULL, 9),
+(1, 'CONVEY-10', 'Redeem Execution', 'The buyer''s bank disburses the redemption sum to the seller''s bank to remove the existing charge.', 'CONVEYANCING', NULL, 10),
+(1, 'CONVEY-11', 'Discharge of Charge Process', 'The seller''s bank provides discharge documents, and the firm ensures they are received and forwarded for title updates.', 'CONVEYANCING', NULL, 11),
+(1, 'CONVEY-12', 'Stamp Duty & Adjudication', 'Stamp duty for transfer documents (Form 16A/16N, DRR) is calculated, paid, and documents are stamped.', 'CONVEYANCING', NULL, 12),
+(1, 'CONVEY-13', 'Blanket Consent & PA', 'The firm obtains blanket consent from the developer and files additional documents like Power of Attorney.', 'CONVEYANCING', NULL, 13),
+(1, 'CONVEY-14', 'Land Office Presentation', 'The complete set of title transfer documents is presented to the Land Office for official processing.', 'CONVEYANCING', NULL, 14),
+(1, 'CONVEY-15', 'Bank Payment Processing (BPP)', 'The firm advises the bank to prepare the final disbursement (BPP) to the seller after presentation.', 'CONVEYANCING', NULL, 15),
+(1, 'CONVEY-16', 'Bank Disbursement BPP', 'The buyer''s bank releases the balance purchase price to the seller and confirms it to the firm.', 'CONVEYANCING', NULL, 16),
+(1, 'CONVEY-17', 'Finalization & Vacant Possession', 'The firm arranges for vacant possession (handover of keys) and sends original documents for safekeeping.', 'CONVEYANCING', NULL, 17),
+
+-- POT/POC STAGES (13 stages) - For POT and POC files
+(1, 'POT-01', 'REQUEST DOCS (CLIENT)', 'Requesting initial documents from the client to begin the process.', 'POT_POC', NULL, 20),
+(1, 'POT-02', 'DRAFTING DOCS & SET APPOINTMENT', 'Preparing all necessary legal documents and scheduling an appointment for signing.', 'POT_POC', NULL, 21),
+(1, 'POT-03', 'SIGNING', 'All relevant parties are signing the legal documents.', 'POT_POC', NULL, 22),
+(1, 'POT-04', 'SUBMIT EXECUTION MOT (DEV)', 'Submitting the executed Memorandum of Transfer (MOT) to the developer.', 'POT_POC', 'POT', 23),
+(1, 'POT-05', 'SUBMIT EXECUTION MOC (BANK)', 'Submitting the executed Memorandum of Charge (MOC) to the bank.', 'POT_POC', 'POC', 24),
+(1, 'POT-06', 'REQUEST ORI TITLE (DEV)', 'Requesting the original title document from the developer.', 'POT_POC', NULL, 25),
+(1, 'POT-07', 'REQUEST SETTLEMENT OF LEGAL FEES, QUIT RENT & ASSESEMENT', 'Requesting final payment for legal fees and settlement of quit rent and assessment taxes.', 'POT_POC', NULL, 26),
+(1, 'POT-08', 'STAMPING LHDN (14A & 16A)', 'Getting the transfer (14A) and charge (16A) forms stamped by the Inland Revenue Board (LHDN).', 'POT_POC', NULL, 27),
+(1, 'POT-09', 'REQUEST ORIGINAL FA (BANK)', 'Requesting the original Facility Agreement from the financing bank.', 'POT_POC', NULL, 28),
+(1, 'POT-10', 'PRESENTATION / REGISTRATION LAND OFFICE', 'Presenting all stamped documents to the Land Office for official registration of transfer and charge.', 'POT_POC', NULL, 29),
+(1, 'POT-11', 'SAFEKEEPING', 'Placing all original and registered documents into secure storage.', 'POT_POC', NULL, 30),
+(1, 'POT-15', 'COMPLETED', 'The entire process is complete and the file is closed.', 'POT_POC', NULL, 31),
+
+-- CIVIL/SYARIAH STAGES (1 placeholder)
+(1, 'CIVIL-01', 'File Registered', 'The case has been registered in our system. Specific timeline will be shown based on case type.', 'CIVIL_SYARIAH', 'Litigation', 40),
+
+-- SMALL ESTATE STAGES (10 stages)
+(1, 'SE-01', 'Meeting Determination & Appointment Confirmation', 'Initial meeting with the client to understand the issue, discuss strategy, and confirm our appointment.', 'SMALL_ESTATE', NULL, 50),
+(1, 'SE-02', 'Submission of Final & Complete Documents', 'Collection of all necessary and final documents from the client and heirs.', 'SMALL_ESTATE', NULL, 51),
+(1, 'SE-03', 'Drafting, System Entry & Filing', 'Preparing drafts (Form A), entering details into the system (Myland), and filing the application.', 'SMALL_ESTATE', NULL, 52),
+(1, 'SE-04', 'Draft Review & Confirmation by Client', 'Client and heirs review and confirm the accuracy of the prepared drafts.', 'SMALL_ESTATE', NULL, 53),
+(1, 'SE-05', 'Follow-up on Hearing Date (Recurring)', 'Contacting the registrar every 2 weeks to check for the hearing date status.', 'SMALL_ESTATE', NULL, 54),
+(1, 'SE-06', 'Receive Hearing Date via Land Office System', 'The hearing date is officially received and recorded from the Land Office system.', 'SMALL_ESTATE', NULL, 55),
+(1, 'SE-07', 'Completing Attendance Docs & Oath Affirmation', 'Preparing attendance forms and Commissioner for Oaths affirmations for the heirs.', 'SMALL_ESTATE', NULL, 56),
+(1, 'SE-08', 'Small Estate Hearing', 'Attending the hearing, bringing all supporting documents and original assets for the magistrate.', 'SMALL_ESTATE', NULL, 57),
+(1, 'SE-09', 'Payment of Order', 'Making the required payment for the official order at the Land Office.', 'SMALL_ESTATE', NULL, 58),
+(1, 'SE-10', 'Order Stamping & Confirmation by Land Office', 'Receiving the stamped and officially recognized order, then delivering it to the client.', 'SMALL_ESTATE', NULL, 59),
+
+-- ORDER FOR SALE STAGES (10 stages)
+(1, 'OFS-01', 'Meeting Determination & Appointment Confirmation', 'Initial meeting with the client to understand the case, strategize, and confirm our appointment.', 'ORDER_FOR_SALE', NULL, 60),
+(1, 'OFS-02', 'Submission of Final & Complete Documents', 'Collection of all necessary and final documents from the client and heirs.', 'ORDER_FOR_SALE', NULL, 61),
+(1, 'OFS-03', 'Drafting, System Entry & Filing', 'Reviewing documents, drafting the summons and all affidavits, and filing with the court.', 'ORDER_FOR_SALE', NULL, 62),
+(1, 'OFS-04', 'Draft Review & Confirmation by Client', 'Client reviews and confirms all court documents and affidavits before they are finalized and filed.', 'ORDER_FOR_SALE', NULL, 63),
+(1, 'OFS-05', 'Follow-up on Hearing Date (Recurring)', 'Checking the court system every 2 weeks for the updated hearing schedule.', 'ORDER_FOR_SALE', NULL, 64),
+(1, 'OFS-06', 'Receive Hearing Date via Court System', 'The official hearing date is received and recorded from the court system.', 'ORDER_FOR_SALE', NULL, 65),
+(1, 'OFS-07', 'First Hearing at Court', 'Lawyer appears before the magistrate/judge to receive further directions from the court.', 'ORDER_FOR_SALE', NULL, 66),
+(1, 'OFS-08', 'Hearing for Order for Sale Application', 'Lawyer presents the application, bringing all supporting documents for the court''s decision.', 'ORDER_FOR_SALE', NULL, 67),
+(1, 'OFS-09', 'Drafting of Order & Payment', 'Preparing the draft order for the court and making the necessary payment.', 'ORDER_FOR_SALE', NULL, 68),
+(1, 'OFS-10', 'Order Stamping & Confirmation by Court', 'Receiving the officially sealed order from the court and proceeding with the subsequent sale process.', 'ORDER_FOR_SALE', NULL, 69),
+
+-- LETTER OF DEMAND STAGES (7 stages)
+(1, 'LOD-01', 'Meeting & Appointment Confirmation', 'Initial meeting with the client to understand the issue, review facts, and confirm our appointment.', 'LETTER_OF_DEMAND', NULL, 70),
+(1, 'LOD-02', 'Submission of Complete Documents', 'Gathering all relevant and final documents from the client.', 'LETTER_OF_DEMAND', NULL, 71),
+(1, 'LOD-03', 'Drafting Preparation', 'Preparing the draft Letter of Demand based on the documents and case facts.', 'LETTER_OF_DEMAND', NULL, 72),
+(1, 'LOD-04', 'Draft Review & Confirmation by Client', 'The client reviews and approves the final draft of the Letter of Demand.', 'LETTER_OF_DEMAND', NULL, 73),
+(1, 'LOD-05', 'Service to the Demanded Party', 'Sending the official letter to the party from whom payment or action is being demanded.', 'LETTER_OF_DEMAND', NULL, 74),
+(1, 'LOD-06', 'Monitor for Reply (If any)', 'Awaiting a response from the demanded party; may involve negotiations or settlement discussions.', 'LETTER_OF_DEMAND', NULL, 75),
+(1, 'LOD-07', 'File Closure or Further Legal Action', 'Closing the file if the matter is resolved, or proceeding with further legal action if required.', 'LETTER_OF_DEMAND', NULL, 76);
+
+-- Replicate ALL stages for Asiah & Hisam (company 2)
+INSERT INTO stage_masters (companyId, stageCode, stageName, stageDescription, category, fileType, sequenceOrder)
+SELECT 2, stageCode, stageName, stageDescription, category, fileType, sequenceOrder
+FROM stage_masters WHERE companyId = 1;
+
+-- ============================================
+-- 13. FILE STAGES (Sample file progress tracking)
+-- ============================================
+INSERT INTO file_stages (fileId, stageId, status, startDate, completedDate, remarks, companyId) VALUES
+-- RUBIX File Stages
+-- SPA-2024-001 (File 1) - Active
+(1, 1, 'Completed', '2024-01-15 10:00:00', '2024-01-16 11:00:00', 'File opened and assigned to Bob', 1),
+(1, 2, 'Completed', '2024-01-17 09:00:00', '2024-01-20 15:00:00', 'Consent application submitted', 1),
+(1, 3, 'Completed', '2024-01-21 10:00:00', '2024-01-30 16:00:00', 'SPA and LA signed by all parties', 1),
+(1, 4, 'In Progress', '2024-02-01 09:00:00', NULL, 'Awaiting developer response for LONO', 1),
+
+-- POT-2024-001 (File 7) - In Progress
+(7, 20, 'Completed', '2024-02-10 09:00:00', '2024-02-11 10:00:00', 'Documents requested from client', 1),
+(7, 21, 'Completed', '2024-02-12 08:00:00', '2024-02-14 15:00:00', 'Documents drafted, appointment set', 1),
+(7, 22, 'Completed', '2024-02-15 10:00:00', '2024-02-15 11:30:00', 'All parties signed documents', 1),
+(7, 23, 'In Progress', '2024-02-16 09:00:00', NULL, 'MOT submitted to developer, awaiting confirmation', 1),
+
+-- POC-2024-001 (File 9) - Completed
+(9, 20, 'Completed', '2024-01-25 10:00:00', '2024-01-26 11:00:00', 'Documents requested', 1),
+(9, 21, 'Completed', '2024-01-27 09:00:00', '2024-01-28 14:00:00', 'Docs drafted', 1),
+(9, 22, 'Completed', '2024-01-29 10:00:00', '2024-01-29 11:00:00', 'Signed', 1),
+(9, 24, 'Completed', '2024-01-30 09:00:00', '2024-02-05 10:00:00', 'MOC submitted to bank', 1),
+(9, 27, 'Completed', '2024-02-10 08:00:00', '2024-03-15 15:00:00', 'Forms stamped by LHDN', 1),
+(9, 29, 'Completed', '2024-03-20 09:00:00', '2024-05-05 14:00:00', 'Presented to Land Office', 1),
+(9, 30, 'Completed', '2024-05-08 10:00:00', '2024-05-10 11:00:00', 'Documents in safekeeping', 1),
+(9, 31, 'Completed', '2024-05-10 15:00:00', '2024-05-10 15:00:00', 'File completed', 1),
+
+-- LIT-2024-001 (File 14) - Litigation
+(14, 40, 'Completed', '2024-03-05 08:00:00', '2024-03-07 09:00:00', 'Litigation case registered', 1),
+
+-- ASIAH & HISAM File Stages
+-- SPA-2024-001 (File 19) - Active
+(19, 59, 'Completed', '2024-02-15 09:00:00', '2024-02-16 10:00:00', 'File opened by Patricia', 2),
+(19, 60, 'Completed', '2024-02-17 08:00:00', '2024-02-20 14:00:00', 'Consent prep underway', 2),
+(19, 61, 'In Progress', '2024-02-21 09:00:00', NULL, 'Preparing for SPA signing', 2);
 
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;
 
 -- ============================================
--- 1. SUBSCRIPTIONS (5 Modules)
+-- SEED COMPLETE
 -- ============================================
-
-INSERT INTO subscriptions (
-  id, moduleMarketing, moduleConvey, moduleLitigation,
-  moduleAccounts, moduleHR, maxUsers, maxFiles, isActive
-) VALUES
-(1, TRUE, TRUE, TRUE, TRUE, TRUE, 50, 10000, TRUE), -- Enterprise plan (all 5 modules) - Rubix
-(2, TRUE, TRUE, FALSE, TRUE, FALSE, 10, 1000, TRUE); -- Professional plan (Marketing, Conveyancing, Accounts) - Asiah & Hisam
-
--- ============================================
--- 2. COMPANIES
--- ============================================
-
-INSERT INTO companies (id, name, subscriptionId) VALUES
-(1, 'Rubix', 1), -- SuperAdmin company (full access)
-(2, 'Asiah & Hisam', 2); -- Client company for testing
-
--- ============================================
--- 3. DEPARTMENTS
--- ============================================
-
-INSERT INTO departments (id, name, description, headOfDepartment, color, companyId) VALUES
--- Rubix departments (6 departments including Front Desk)
-(1, 'HR', 'Human resources and staff management', 'David HR', 'orange', 1),
-(2, 'Marketing', 'Client acquisition and lead generation', 'Sarah Marketing', 'purple', 1),
-(3, 'Accounts', 'Financial management and billing', 'Carol Finance', 'green', 1),
-(4, 'Conveyancing', 'Property transactions (SPA, LOAN, POT, POC, Developer) + CO TAT compliance', 'Alice Property', 'blue', 1),
-(5, 'Litigation', 'Court cases and legal disputes', 'Bob Lawyer', 'red', 1),
-(6, 'Front Desk', 'Data entry for all file types', 'Front Desk Manager', 'gray', 1),
-
--- Asiah & Hisam departments
-(7, 'HR', 'Human resources', 'Jane HR', 'orange', 2),
-(8, 'Marketing', 'Lead generation', 'Michael Sales', 'purple', 2),
-(9, 'Accounts', 'Billing and payments', 'Robert Money', 'green', 2),
-(10, 'Conveyancing', 'Property transactions + CO TAT', 'Linda Convey', 'blue', 2),
-(11, 'Litigation', 'Legal disputes', 'Tom Lawyer', 'red', 2),
-(12, 'Front Desk', 'Data entry staff', 'Reception Head', 'gray', 2);
-
--- ============================================
--- 4. USERS
--- ============================================
--- Password for all users: "SuperLawyer@2025!" (bcrypt hashed)
--- Hash: $2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S
--- 5 Roles: SuperAdmin, Admin, Manager, PIC, User (Front Desk only)
-
-INSERT INTO users (id, email, password, name, role, departmentId, isActive, companyId) VALUES
--- SuperAdmin (Rubix staff - system-wide access, no company restriction)
-(1, 'superadmin@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Super Admin', 'SuperAdmin', 1, TRUE, NULL),
-
--- Rubix users (Company 1) - ALL roles and departments for full testing
-(2, 'admin@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'John Admin', 'Admin', 1, TRUE, 1),
-
--- Managers for all departments
-(3, 'manager.hr@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Anna HR Manager', 'Manager', 1, TRUE, 1),
-(4, 'manager.marketing@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Sarah Marketing Manager', 'Manager', 2, TRUE, 1),
-(5, 'manager.accounts@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'George Accounts Manager', 'Manager', 3, TRUE, 1),
-(6, 'manager.convey@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Alice Conveyancing Manager', 'Manager', 4, TRUE, 1),
-(7, 'manager.litigation@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Richard Litigation Manager', 'Manager', 5, TRUE, 1),
-
--- PICs for all departments
-(8, 'pic.hr@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Helen HR PIC', 'PIC', 1, TRUE, 1),
-(9, 'pic.marketing@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Mark Marketing PIC', 'PIC', 2, TRUE, 1),
-(10, 'pic.accounts@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Lisa Accounts PIC', 'PIC', 3, TRUE, 1),
-(11, 'pic.convey@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Bob Conveyancing PIC', 'PIC', 4, TRUE, 1),
-(12, 'pic.litigation@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Carol Litigation PIC', 'PIC', 5, TRUE, 1),
-
--- Front Desk User (User role can ONLY be in Front Desk department)
-(13, 'user.frontdesk@rubix.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'David Front Desk User', 'User', 6, TRUE, 1),
-
--- Asiah & Hisam users (Company 2) - ALL roles and departments for full testing
-(14, 'admin@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Michael Admin', 'Admin', 7, TRUE, 2),
-
--- Managers for all departments
-(15, 'manager.hr@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Linda HR Manager', 'Manager', 7, TRUE, 2),
-(16, 'manager.marketing@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Sarah Marketing Manager', 'Manager', 8, TRUE, 2),
-(17, 'manager.accounts@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'James Accounts Manager', 'Manager', 9, TRUE, 2),
-(18, 'manager.convey@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Emily Conveyancing Manager', 'Manager', 10, TRUE, 2),
-(19, 'manager.litigation@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Robert Litigation Manager', 'Manager', 11, TRUE, 2),
-
--- PICs for all departments
-(20, 'pic.hr@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Patricia HR PIC', 'PIC', 7, TRUE, 2),
-(21, 'pic.marketing@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'David Marketing PIC', 'PIC', 8, TRUE, 2),
-(22, 'pic.accounts@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Jennifer Accounts PIC', 'PIC', 9, TRUE, 2),
-(23, 'pic.convey@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Tom Conveyancing PIC', 'PIC', 10, TRUE, 2),
-(24, 'pic.litigation@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Carol Litigation PIC', 'PIC', 11, TRUE, 2),
-
--- Front Desk User (User role can ONLY be in Front Desk department)
-(25, 'user.frontdesk@ahs.com', '$2b$10$5w.X5qHTtC2GwFJVNUtzyOgAVa31yck/fiqmldMKLlBh1m.mON06S', 'Jane Front Desk User', 'User', 12, TRUE, 2);
-
--- ============================================
--- 5. CLIENTS
--- ============================================
-
-INSERT INTO clients (id, name, nric, phone, address, email, companyId) VALUES
--- RUBIX Corporation clients
-(1, 'Ahmad bin Abdullah', '850101-01-1234', '012-3456789', '123 Jalan Bukit, Kuala Lumpur', 'ahmad@email.com', 1),
-(2, 'Siti Nurhaliza binti Hassan', '900505-02-5678', '013-9876543', '456 Taman Melawati, Selangor', 'siti@email.com', 1),
-(3, 'Tan Wei Ming', '880808-10-9876', '014-5555666', '789 Jalan Ipoh, Kuala Lumpur', 'tanwm@email.com', 1),
-(4, 'Rajesh Kumar', '920303-12-3456', '016-7778888', '321 Brickfields, Kuala Lumpur', 'rajesh@email.com', 1),
-
--- Asiah & Hisam clients
-(5, 'Lee Chong Wei', '820612-08-1111', '017-2223333', '100 Jalan Sultan, Petaling Jaya', 'lcw@email.com', 2),
-(6, 'Nurul Izzah binti Ismail', '950201-11-2222', '018-4445555', '200 Damansara Heights, Selangor', 'nurul@email.com', 2);
-
--- ============================================
--- 6. PROPERTIES
--- ============================================
-
-INSERT INTO properties (
-  id, propertyAddress, propertyType, developerName, unitNo,
-  purchasePrice, loanAmount, projectName, title, titleType
-) VALUES
-(1, 'Lot 123, Jalan Tun Razak, KL', 'Condominium', 'Sunway Property', 'A-12-05', 650000.00, 520000.00, 'Sunway Velocity', 'Strata Title', 'Individual'),
-(2, 'No 45, Taman Desa, Selangor', 'Terrace House', 'SP Setia', NULL, 850000.00, 680000.00, 'Setia Alam', 'Master Title', 'Landed'),
-(3, 'Unit 10-3, KLCC Residences', 'Apartment', 'KLCC Holdings', '10-3', 1200000.00, 960000.00, 'KLCC Residences', 'Strata Title', 'High-rise'),
-(4, 'Lot 88, Jalan Bangsar', 'Bungalow', 'Mah Sing Group', NULL, 2500000.00, 0.00, 'Bangsar Heights', 'Individual Title', 'Landed'),
-(5, 'B-5-12, The Gardens', 'Serviced Apartment', 'UEM Sunrise', 'B-5-12', 950000.00, 760000.00, 'The Gardens', 'Strata Title', 'Serviced');
-
--- ============================================
--- 7. FINANCIALS
--- ============================================
-
-INSERT INTO financials (
-  id, totalQuotation, legalFees, subsidiaryFees, disbursement,
-  sst, stampDuty, paidToDate, balanceUnpaid, statusPayment
-) VALUES
-(1, 15000.00, 8000.00, 2000.00, 1500.00, 600.00, 2900.00, 10000.00, 5000.00, 'Partial'),
-(2, 20000.00, 10000.00, 3000.00, 2000.00, 800.00, 4200.00, 20000.00, 0.00, 'Paid'),
-(3, 25000.00, 12000.00, 4000.00, 2500.00, 1000.00, 5500.00, 15000.00, 10000.00, 'Partial'),
-(4, 30000.00, 15000.00, 5000.00, 3000.00, 1200.00, 5800.00, 0.00, 30000.00, 'Unpaid'),
-(5, 18000.00, 9000.00, 2500.00, 1800.00, 720.00, 3980.00, 18000.00, 0.00, 'Paid');
-
--- ============================================
--- 8. FILES
--- ============================================
-
-INSERT INTO files (
-  id, refNumber, pic, fileType, dof, handoverDate, fileStatus,
-  fileFrom, internalIntroducer, year, department,
-  actingFor, bank, spaDate, completionDate,
-  clientId, propertyId, financialId
-) VALUES
--- RUBIX Corporation files
-(1, 'SPA-2024-001', 'Bob Conveyancing PIC', 'SPA', '2024-01-15', '2024-01-20', 'Active', 'Walk-in', 'Sarah Marketing Manager', 2024, 'Conveyancing', 'P', NULL, '2024-01-18', NULL, 1, 1, 1),
-(2, 'LOAN-2024-002', 'Bob Conveyancing PIC', 'LOAN', '2024-02-10', '2024-02-12', 'Completed', 'Referral', 'Alice Conveyancing Manager', 2024, 'Conveyancing', 'P', 'Maybank', NULL, '2024-03-01', 2, 2, 2),
-(3, 'POT-2024-003', 'Bob Conveyancing PIC', 'POT', '2024-03-05', '2024-03-08', 'Active', 'Agent', 'Alice Conveyancing Manager', 2024, 'Conveyancing', 'P&V', NULL, NULL, NULL, 3, 3, 3),
-(4, 'LIT-2024-004', 'Carol Litigation PIC', 'Litigation', '2024-04-01', NULL, 'Pending', 'Walk-in', NULL, 2024, 'Litigation', NULL, NULL, NULL, NULL, 4, 4, 4),
-
--- Asiah & Hisam files
-(5, 'SPA-2024-005', 'Tom Conveyancing PIC', 'SPA', '2024-05-01', '2024-05-05', 'Active', 'Online', 'Michael Admin', 2024, 'Conveyancing', 'V', NULL, '2024-05-03', NULL, 5, 5, 5);
-
--- ============================================
--- 9. STAGE MASTERS & FILE STAGES
--- ============================================
--- NOTE: Stage masters and file stages are loaded separately
--- Run these commands in order:
--- 1. mysql -u root super_lawyer -e "source database/seed.sql"
--- 2. mysql -u root super_lawyer -e "source database/seed-stages.sql"
--- 3. mysql -u root super_lawyer -e "source database/seed-file-stages.sql"
-
--- ============================================
--- SUMMARY
--- ============================================
-
-SELECT '✅ Seed data inserted successfully!' AS Status;
-
-SELECT 'SUMMARY' as Info,
-  (SELECT COUNT(*) FROM subscriptions) as Subscriptions,
-  (SELECT COUNT(*) FROM companies) as Companies,
-  (SELECT COUNT(*) FROM departments) as Departments,
-  (SELECT COUNT(*) FROM users) as Users,
-  (SELECT COUNT(*) FROM clients) as Clients,
-  (SELECT COUNT(*) FROM properties) as Properties,
-  (SELECT COUNT(*) FROM financials) as Financials,
-  (SELECT COUNT(*) FROM files) as Files,
-  (SELECT COUNT(*) FROM stage_masters) as 'Stage Masters',
-  (SELECT COUNT(*) FROM file_stages) as 'File Stages';
-
--- Show login credentials
-SELECT '=== LOGIN CREDENTIALS ===' AS Info;
+SELECT 'Seed data inserted successfully!' AS message;
 SELECT
-  name as Name,
-  email as Email,
-  'SuperLawyer@2025!' as Password,
-  role as Role,
-  CASE
-    WHEN companyId IS NULL THEN 'Rubix (SuperAdmin)'
-    ELSE (SELECT name FROM companies WHERE id = users.companyId)
-  END as Company
-FROM users
-ORDER BY id;
+    'Users created: 27 (1 SuperAdmin, 2 Admins, 11 Managers, 11 PICs, 2 Front Desk)' AS summary
+UNION ALL
+SELECT 'Companies: 2 (Rubix, Asiah & Hisam)'
+UNION ALL
+SELECT 'Departments: 12 (6 per company - STANDARDIZED: HR, Marketing, Conveyancing, Litigation, Accounts, Front Desk)'
+UNION ALL
+SELECT 'Stage Masters: 116 (58 per company) - Following docs/stage.md'
+UNION ALL
+SELECT 'Clients: 25 (15 Rubix, 10 Asiah & Hisam)'
+UNION ALL
+SELECT 'Properties: 20 (15 Rubix, 5 Asiah & Hisam)'
+UNION ALL
+SELECT 'Financials: 25 records'
+UNION ALL
+SELECT 'Files: 25 TOTAL (18 Rubix, 7 Asiah & Hisam) - All file types with PICs assigned:'
+UNION ALL
+SELECT '  - SPA: 6 files (4 Rubix, 2 AHS)'
+UNION ALL
+SELECT '  - LOAN: 4 files (3 Rubix, 1 AHS)'
+UNION ALL
+SELECT '  - POT: 4 files (3 Rubix, 1 AHS)'
+UNION ALL
+SELECT '  - POC: 3 files (2 Rubix, 1 AHS)'
+UNION ALL
+SELECT '  - Developer: 4 files (3 Rubix, 1 AHS)'
+UNION ALL
+SELECT '  - Litigation: 4 files (3 Rubix, 1 AHS)'
+UNION ALL
+SELECT 'File Stages: Sample progress tracking for testing'
+UNION ALL
+SELECT 'Login credentials: email / SuperLawyer@2025!';

@@ -285,6 +285,40 @@ export function canUpdateStages(session: Session | null): boolean {
 }
 
 /**
+ * Check if user can view the stage list (read-only access)
+ * PICs can view stages but cannot create/edit/delete them
+ */
+export function canViewStageList(session: Session | null): boolean {
+  if (!session) return false
+
+  // SuperAdmin, Admin, Manager can view and manage
+  if (isSuperAdmin(session) || isAdmin(session) || isManager(session)) return true
+
+  // PIC can VIEW stage list (read-only)
+  if (isPIC(session)) return true
+
+  // Regular users (Front Desk) cannot view stage management
+  return false
+}
+
+/**
+ * Check if user can manage stages (create/edit/delete)
+ * Only Admin and Manager have this permission
+ */
+export function canManageStages(session: Session | null): boolean {
+  if (!session) return false
+
+  // SuperAdmin and Admin can manage all stages
+  if (isSuperAdmin(session) || isAdmin(session)) return true
+
+  // Managers can manage their department's stages
+  if (isManager(session)) return true
+
+  // PICs and Users cannot manage stages (only view/update on files)
+  return false
+}
+
+/**
  * Get stage categories user can update based on department
  */
 export function getAllowedStageCategories(session: Session | null): string[] {

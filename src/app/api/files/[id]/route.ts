@@ -78,6 +78,29 @@ export async function GET(
       return errorResponse("Access denied - Department restriction", 403)
     }
 
+    // Fetch file stages
+    const fileStages = await query(`
+      SELECT
+        fs.*,
+        sm.stageName,
+        sm.category,
+        sm.sequenceOrder
+      FROM file_stages fs
+      INNER JOIN stage_masters sm ON fs.stageId = sm.id
+      WHERE fs.fileId = ?
+      ORDER BY fs.createdAt DESC
+    `, [fileId])
+
+    // Add stages to file
+    file.fileStages = fileStages.map((stage: any) => ({
+      ...stage,
+      stage: {
+        stageName: stage.stageName,
+        category: stage.category,
+        sequenceOrder: stage.sequenceOrder
+      }
+    }))
+
     return successResponse(file)
   } catch (error: any) {
     return handleApiError(error)
