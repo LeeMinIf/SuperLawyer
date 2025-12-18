@@ -67,13 +67,13 @@ export async function POST(req: NextRequest) {
 
     // For department managers, only allow assigning files from their department
     if (userRole === 'Manager') {
-      const invalidFiles = files.filter(file => file.department !== userDepartment)
+      const invalidFiles = files.filter((file: any) => file.department !== userDepartment)
       if (invalidFiles.length > 0) {
         return NextResponse.json(
           {
             success: false,
             error: 'You can only assign PICs to files in your department',
-            invalidFiles: invalidFiles.map(f => f.refNumber),
+            invalidFiles: invalidFiles.map((f: any) => f.refNumber),
           },
           { status: 403 }
         )
@@ -88,17 +88,18 @@ export async function POST(req: NextRequest) {
       const assignmentResults: Array<{ fileId: number; oldPIC: string; newPIC: string }> = []
 
       for (const file of files) {
-        const oldPIC = file.pic
+        const fileData = file as any
+        const oldPIC = fileData.pic
 
         // Update file with new PIC
         await tx.execute(
           `UPDATE files SET pic = ?, updatedAt = NOW() WHERE id = ?`,
-          [pic, file.id]
+          [pic, fileData.id]
         )
 
         updatedCount++
         assignmentResults.push({
-          fileId: file.id,
+          fileId: fileData.id,
           oldPIC,
           newPIC: pic,
         })
@@ -112,7 +113,7 @@ export async function POST(req: NextRequest) {
         await tx.insert(
           `INSERT INTO activity_logs (userId, action, entityType, entityId, details, companyId, createdAt)
            VALUES (?, ?, ?, ?, ?, ?, NOW())`,
-          [userId, action, 'file', file.id, details, companyId]
+          [userId, action, 'file', fileData.id, details, companyId]
         )
       }
 

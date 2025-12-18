@@ -1,13 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { auth } from "@/lib/auth"
 import { query, insert } from "@/lib/db"
 import { buildSelectQuery, buildInsertQuery } from "@/lib/query-builder"
 
 // GET /api/agents - Get all agents for the current company
 export async function GET(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -49,7 +48,7 @@ export async function GET(req: NextRequest) {
       ORDER BY ag.totalFilesIntroduced DESC
     `
 
-    const params = [companyId]
+    const params: (number | string)[] = [companyId]
     if (search) params.push(`%${search}%`)
     if (departmentId) params.push(parseInt(departmentId))
     if (isActive !== null && isActive !== undefined) params.push(isActive === "true" ? 1 : 0)
@@ -73,7 +72,7 @@ export async function GET(req: NextRequest) {
 // POST /api/agents - Create new agent
 export async function POST(req: NextRequest) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })

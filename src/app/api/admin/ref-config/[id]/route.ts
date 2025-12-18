@@ -6,7 +6,7 @@ import { isAdmin, isSuperAdmin } from '@/lib/rbac';
 // PUT - Update reference number config
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -26,7 +26,8 @@ export async function PUT(
       );
     }
 
-    const configId = parseInt(params.id);
+    const { id } = await params;
+    const configId = parseInt(id);
     const body = await req.json();
     const { prefix, currentYear, currentSequence } = body;
     const companyId = parseInt(session.user.companyId);
@@ -127,7 +128,7 @@ export async function PUT(
 // POST - Reset counter manually
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -147,7 +148,8 @@ export async function POST(
       );
     }
 
-    const configId = parseInt(params.id);
+    const { id } = await params;
+    const configId = parseInt(id);
     const companyId = parseInt(session.user.companyId);
 
     // Check if config exists and belongs to this company

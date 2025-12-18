@@ -177,30 +177,35 @@ export async function POST(
       // Stage exists - UPDATE it instead of inserting
       await execute(`
         UPDATE file_stages
-        SET date = ?, remarks = ?, status = ?, updatedAt = NOW()
+        SET startDate = ?, submittedDate = ?, completedDate = ?, remarks = ?, status = ?, updatedAt = NOW()
         WHERE fileId = ? AND stageId = ?
       `, [
-        date || existingFileStage.date,
+        startDate || existingFileStage.startDate,
+        submittedDate || existingFileStage.submittedDate,
+        completedDate || existingFileStage.completedDate,
         remarks || existingFileStage.remarks,
         status || existingFileStage.status,
         fileId,
         stageId
       ])
 
-    // Create file stage entry
-    const fileStageId = await insert(`
-      INSERT INTO file_stages (fileId, stageId, startDate, submittedDate, completedDate, remarks, status, companyId)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-    `, [
-      fileId,
-      stageId,
-      startDate || new Date().toISOString().slice(0, 19).replace('T', ' '),
-      submittedDate || null,
-      completedDate || null,
-      remarks || null,
-      status || 'Pending',
-      companyId,
-    ])
+      fileStageId = existingFileStage.id
+    } else {
+      // Create file stage entry
+      fileStageId = await insert(`
+        INSERT INTO file_stages (fileId, stageId, startDate, submittedDate, completedDate, remarks, status, companyId)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+      `, [
+        fileId,
+        stageId,
+        startDate || new Date().toISOString().slice(0, 19).replace('T', ' '),
+        submittedDate || null,
+        completedDate || null,
+        remarks || null,
+        status || 'Pending',
+        companyId,
+      ])
+    }
 
     // Update file's current stage
     await execute(`

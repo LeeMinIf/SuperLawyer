@@ -30,7 +30,7 @@ import { isAdmin, isSuperAdmin } from "@/lib/rbac"
 import { Plus, MapPin, Filter } from "lucide-react"
 import { toast } from "sonner"
 
-interface Branch {
+interface BranchResponse {
   id: number
   name: string
   code: string
@@ -44,6 +44,14 @@ interface Branch {
   updatedAt: string
 }
 
+interface BranchFormData {
+  id?: number
+  name: string
+  code: string
+  lawFirmId: number
+  isActive?: boolean
+}
+
 interface LawFirm {
   id: number
   name: string
@@ -52,12 +60,12 @@ interface LawFirm {
 
 export default function BranchesPage() {
   const { data: session, status } = useSession()
-  const [branches, setBranches] = useState<Branch[]>([])
+  const [branches, setBranches] = useState<BranchResponse[]>([])
   const [lawFirms, setLawFirms] = useState<LawFirm[]>([])
   const [selectedLawFirm, setSelectedLawFirm] = useState<string>("all")
   const [loading, setLoading] = useState(true)
   const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingBranch, setEditingBranch] = useState<Branch | null>(null)
+  const [editingBranch, setEditingBranch] = useState<BranchFormData | null>(null)
 
   // RBAC: Only Admin and SuperAdmin can access this page
   useEffect(() => {
@@ -126,7 +134,7 @@ export default function BranchesPage() {
     setDialogOpen(true)
   }
 
-  const handleEdit = (branch: Branch) => {
+  const handleEdit = (branch: BranchResponse) => {
     setEditingBranch({
       id: branch.id,
       name: branch.name,

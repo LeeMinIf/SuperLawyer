@@ -6,7 +6,7 @@ import { isAdmin, isSuperAdmin } from '@/lib/rbac';
 // PUT - Update law firm
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -26,7 +26,8 @@ export async function PUT(
       );
     }
 
-    const lawFirmId = parseInt(params.id);
+    const { id } = await params;
+    const lawFirmId = parseInt(id);
     const body = await req.json();
     const { name, shortName, parentFirmId, isActive } = body;
     const companyId = parseInt(session.user.companyId);
@@ -129,7 +130,7 @@ export async function PUT(
 // DELETE - Soft delete law firm
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -149,7 +150,8 @@ export async function DELETE(
       );
     }
 
-    const lawFirmId = parseInt(params.id);
+    const { id } = await params;
+    const lawFirmId = parseInt(id);
     const companyId = parseInt(session.user.companyId);
 
     // Check if law firm exists and belongs to this company

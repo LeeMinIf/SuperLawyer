@@ -91,29 +91,6 @@ export async function GET(
       }
     }
 
-    // Fetch file stages
-    const fileStages = await query(`
-      SELECT
-        fs.*,
-        sm.stageName,
-        sm.category,
-        sm.sequenceOrder
-      FROM file_stages fs
-      INNER JOIN stage_masters sm ON fs.stageId = sm.id
-      WHERE fs.fileId = ?
-      ORDER BY fs.createdAt DESC
-    `, [fileId])
-
-    // Add stages to file
-    file.fileStages = fileStages.map((stage: any) => ({
-      ...stage,
-      stage: {
-        stageName: stage.stageName,
-        category: stage.category,
-        sequenceOrder: stage.sequenceOrder
-      }
-    }))
-
     // Fetch all file stages for this file
     const fileStagesSQL = `
       SELECT
@@ -125,7 +102,8 @@ export async function GET(
         sm.id as stage_id,
         sm.stageCode,
         sm.stageName,
-        sm.category
+        sm.category,
+        sm.sequenceOrder
       FROM file_stages fs
       INNER JOIN stage_masters sm ON fs.stageId = sm.id
       WHERE fs.fileId = ?
@@ -146,6 +124,7 @@ export async function GET(
         stageCode: stage.stageCode,
         stageName: stage.stageName,
         category: stage.category,
+        sequenceOrder: stage.sequenceOrder,
       }
     }))
 
@@ -171,10 +150,13 @@ export async function GET(
     const allStagesRows = await query(allStagesSQL, [category])
 
     // Add file stages and all stages to file object
-    file.fileStages = fileStages
-    file.allStages = allStagesRows
+    const fileWithStages = {
+      ...file,
+      fileStages,
+      allStages: allStagesRows
+    }
 
-    return successResponse(file)
+    return successResponse(fileWithStages)
   } catch (error: any) {
     return handleApiError(error)
   }

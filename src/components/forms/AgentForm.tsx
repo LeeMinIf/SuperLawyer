@@ -41,7 +41,7 @@ const agentSchema = z.object({
   contact: z.string().optional(),
   email: z.string().email("Invalid email").optional().or(z.literal("")),
   departmentId: z.number().optional(),
-  isActive: z.boolean().default(true),
+  isActive: z.boolean(),
 })
 
 type AgentFormValues = z.infer<typeof agentSchema>

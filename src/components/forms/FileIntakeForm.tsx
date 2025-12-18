@@ -518,7 +518,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                           value: firm.id.toString(),
                           label: `${firm.name} (${firm.shortName})`,
                         }))}
-                        value={field.value}
+                        value={field.value || ""}
                         onChange={field.onChange}
                         onCreateNew={createLawFirm}
                         placeholder={loadingData ? "Loading..." : "Select or type law firm name"}
@@ -547,7 +547,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                           value: branch.id.toString(),
                           label: `${branch.name} (${branch.code})`,
                         }))}
-                        value={field.value}
+                        value={field.value || ""}
                         onChange={field.onChange}
                         onCreateNew={createBranch}
                         placeholder={

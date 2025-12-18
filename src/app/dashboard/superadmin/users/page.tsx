@@ -62,7 +62,7 @@ export default async function SuperAdminUsersPage() {
     department: user.departmentName || null,
     isActive: user.isActive,
     companyId: user.companyId,
-    company: user.companyName ? { name: user.companyName } : null,
+    company: user.companyName ? { id: user.companyId, name: user.companyName } : null,
     createdAt: new Date(user.createdAt).toISOString(),
     updatedAt: new Date(user.updatedAt).toISOString(),
   }))

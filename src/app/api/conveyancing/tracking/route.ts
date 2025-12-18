@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const departmentId = deptResult[0].id
+    const departmentId = (deptResult[0] as any).id
 
     // 1. Fetch PIC progress tracking
     const picProgressSql = `

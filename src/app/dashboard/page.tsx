@@ -36,7 +36,7 @@ export default async function DashboardPage() {
   // Build WHERE clause for SQL based on role
   const buildFileWhereSQL = () => {
     const conditions = ['clients.companyId = ?']
-    const params = [companyId]
+    const params: (number | string)[] = [companyId]
 
     // Manager: Filter by department
     if (userRole === 'Manager' && userDepartment) {

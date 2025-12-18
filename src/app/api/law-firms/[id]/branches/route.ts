@@ -5,7 +5,7 @@ import { query } from '@/lib/db';
 // GET - Get branches for a specific law firm (all authenticated users)
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -18,7 +18,8 @@ export async function GET(
     }
 
     const companyId = parseInt(session.user.companyId);
-    const lawFirmId = parseInt(params.id);
+    const { id } = await params;
+    const lawFirmId = parseInt(id);
 
     // Get only active branches for the selected law firm (lightweight response)
     const branches = await query(`

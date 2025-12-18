@@ -666,7 +666,7 @@ export default function UpdateStagesPage() {
                       if (!currentStage) return "All stages completed!"
 
                       const existingStage = selectedFile.fileStages?.find(
-                        fs => fs.stageName === currentStage.stageName
+                        (fs: any) => fs.stageName === currentStage.stageName
                       )
 
                       return existingStage

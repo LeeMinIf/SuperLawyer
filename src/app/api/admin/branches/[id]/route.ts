@@ -6,7 +6,7 @@ import { isAdmin, isSuperAdmin } from '@/lib/rbac';
 // PUT - Update branch
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -26,7 +26,8 @@ export async function PUT(
       );
     }
 
-    const branchId = parseInt(params.id);
+    const { id } = await params;
+    const branchId = parseInt(id);
     const body = await req.json();
     const { name, code, lawFirmId, isActive } = body;
     const companyId = parseInt(session.user.companyId);
@@ -120,7 +121,7 @@ export async function PUT(
 // PATCH - Partial update (for status toggle)
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -140,7 +141,8 @@ export async function PATCH(
       );
     }
 
-    const branchId = parseInt(params.id);
+    const { id } = await params;
+    const branchId = parseInt(id);
     const body = await req.json();
     const { isActive } = body;
     const companyId = parseInt(session.user.companyId);
@@ -182,7 +184,7 @@ export async function PATCH(
 // DELETE - Delete branch
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth();
@@ -202,7 +204,8 @@ export async function DELETE(
       );
     }
 
-    const branchId = parseInt(params.id);
+    const { id } = await params;
+    const branchId = parseInt(id);
     const companyId = parseInt(session.user.companyId);
 
     // Check if branch exists and belongs to this company

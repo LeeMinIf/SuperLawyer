@@ -1,23 +1,23 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { auth } from "@/lib/auth"
 import { query, queryOne, execute } from "@/lib/db"
 import { buildUpdateQuery } from "@/lib/query-builder"
 
 // GET /api/agents/[id] - Get single agent
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const companyId = parseInt(session.user.companyId as string)
-    const agentId = parseInt(params.id)
+    const { id } = await params
+    const agentId = parseInt(id)
 
     const agent = await queryOne(
       `SELECT ag.*, d.name as departmentName, d.color as departmentColor
@@ -47,10 +47,10 @@ export async function GET(
 // PUT /api/agents/[id] - Update agent
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -62,7 +62,8 @@ export async function PUT(
     }
 
     const companyId = parseInt(session.user.companyId as string)
-    const agentId = parseInt(params.id)
+    const { id } = await params
+    const agentId = parseInt(id)
     const body = await req.json()
 
     // Verify agent exists and belongs to company
@@ -150,10 +151,10 @@ export async function PUT(
 // DELETE /api/agents/[id] - Delete agent
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
@@ -165,7 +166,8 @@ export async function DELETE(
     }
 
     const companyId = parseInt(session.user.companyId as string)
-    const agentId = parseInt(params.id)
+    const { id } = await params
+    const agentId = parseInt(id)
 
     // Verify agent exists and belongs to company
     const existing = await queryOne(

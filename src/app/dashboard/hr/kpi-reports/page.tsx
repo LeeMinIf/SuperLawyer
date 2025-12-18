@@ -302,7 +302,7 @@ export default function KPIReportsPage() {
                   cx="50%"
                   cy="50%"
                   outerRadius={100}
-                  label={(entry) => entry.department}
+                  label={(entry: any) => entry.department}
                 >
                   {data?.departmentDistribution.map((entry, index) => (
                     <Cell key={`cell-${index}`} fill={entry.color} />

@@ -44,7 +44,7 @@ const challengeSchema = z.object({
   targetMetric: z.enum(["totalFiles", "stampingFiles", "revenue"]),
   targetValue: z.number().optional(),
   prizeDetails: z.string().optional(),
-  isActive: z.boolean().default(true),
+  isActive: z.boolean(),
 })
 
 type ChallengeFormValues = z.infer<typeof challengeSchema>

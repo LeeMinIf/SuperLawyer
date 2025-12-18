@@ -1,22 +1,22 @@
 import { NextRequest, NextResponse } from "next/server"
-import { getServerSession } from "next-auth"
-import { authOptions } from "@/lib/auth"
+import { auth } from "@/lib/auth"
 import { query, queryOne } from "@/lib/db"
 
 // GET /api/challenges/[id]/leaderboard - Get challenge leaderboard
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const session = await getServerSession(authOptions)
+    const session = await auth()
 
     if (!session?.user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 })
     }
 
     const companyId = parseInt(session.user.companyId as string)
-    const challengeId = parseInt(params.id)
+    const { id } = await params
+    const challengeId = parseInt(id)
 
     // Verify challenge exists and belongs to company
     const challenge = await queryOne(

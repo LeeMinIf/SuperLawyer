@@ -8,7 +8,10 @@
       "Bash(done)",
       "Bash(mysql:*)",
       "Bash(where:*)",
-      "Bash(test:*)"
+      "Bash(test:*)",
+      "Bash(find:*)",
+      "Bash(npx next build:*)",
+      "Bash(timeout 300 npx next build:*)"
     ],
     "deny": [],
     "ask": []
