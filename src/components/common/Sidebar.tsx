@@ -66,7 +66,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     fileManagement: false,
     dataManagement: false,
     frontDesk: false,
-    teamManagement: false,
+    hrDashboard: false,
+    marketingDashboard: false,
   });
 
   // Auto-expand Front Desk for User role on initial load
@@ -121,9 +122,13 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     if (pathname.startsWith('/dashboard/front-desk')) {
       setExpandedSections(prev => ({ ...prev, frontDesk: true }));
     }
-    // Auto-expand Team Management
-    if (pathname.startsWith('/dashboard/conveyancing/pic-management') || pathname.startsWith('/dashboard/conveyancing/tracking') || pathname.startsWith('/dashboard/conveyancing/tat-compliance')) {
-      setExpandedSections(prev => ({ ...prev, teamManagement: true }));
+    // Auto-expand HR Dashboard
+    if (pathname.startsWith('/dashboard/hr')) {
+      setExpandedSections(prev => ({ ...prev, hrDashboard: true }));
+    }
+    // Auto-expand Marketing Dashboard
+    if (pathname.startsWith('/dashboard/marketing')) {
+      setExpandedSections(prev => ({ ...prev, marketingDashboard: true }));
     }
   }, [pathname]);
 
@@ -768,59 +773,40 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                         ) : (
                           <>
                             {/* Non-PIC Roles - Show All Files, New File (Admin/SuperAdmin only), Stages */}
-                            {matchesSearch('All Files') && (
-                              <Link
-                                href="/dashboard/files"
-                                onClick={handleLinkClick}
-                                className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
-                                  pathname === '/dashboard/files'
-                                    ? 'bg-gray-800/50 text-white'
-                                    : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
-                                }`}
-                              >
-                                <FolderOpen size={16} />
-                                <span>All Files</span>
-                                {stats.files > 0 && (
-                                  <span className="ml-auto px-2 py-0-5 text-xs bg-gray-700 text-gray-300 rounded-full">
-                                    {stats.files}
-                                  </span>
-                                )}
-                              </Link>
-                            )}
-                            {/* New File - Only show for Admin (hide for SuperAdmin and Manager) */}
-                            {userRole === 'Admin' && matchesSearch('New File') && (
-                              <Link
-                                href="/dashboard/new-file"
-                                onClick={handleLinkClick}
-                                className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
-                                  pathname === '/dashboard/new-file'
-                                    ? 'bg-gray-800/50 text-white'
-                                    : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
-                                }`}
-                              >
-                                <FolderOpen size={16} />
-                                <span>New File</span>
-                              </Link>
-                            )}
-                            {matchesSearch('Stages') && (
-                              <Link
-                                href="/dashboard/stages"
-                                onClick={handleLinkClick}
-                                className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
-                                  pathname === '/dashboard/stages'
-                                    ? 'bg-gray-800/50 text-white'
-                                    : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
-                                }`}
-                              >
-                                <ListChecks size={16} />
-                                <span>Stages</span>
-                                {stats.stages > 0 && (
-                                  <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
-                                    {stats.stages}
-                                  </span>
-                                )}
-                              </Link>
-                            )}
+                            <Link
+                              href="/dashboard/files"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/files'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <FolderOpen size={16} />
+                              <span>All Files</span>
+                              {stats.files > 0 && (
+                                <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                                  {stats.files}
+                                </span>
+                              )}
+                            </Link>
+                            <Link
+                              href="/dashboard/stages"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/stages'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <ListChecks size={16} />
+                              <span>Stages</span>
+                              {stats.stages > 0 && (
+                                <span className="ml-auto px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                                  {stats.stages}
+                                </span>
+                              )}
+                            </Link>
                           </>
                         )}
                       </div>
@@ -1164,8 +1150,192 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               </div>
             )}
 
-            {/* Departments - Collapsible Dropdown - Hide for Manager and SuperAdmin roles */}
-            {departmentItems.length > 0 && userRole !== 'Manager' && userRole !== 'SuperAdmin' && (
+            {/* HR Dashboard Section */}
+            {(userRole === 'Admin' || userRole === 'SuperAdmin' || userDepartment === 'HR') && (
+              <div className="mb-6">
+                {!isCollapsed && (
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-orange-500 mb-3 px-3">
+                    👥 HR Dashboard
+                  </h2>
+                )}
+                {isCollapsed && (
+                  <div className="h-px bg-orange-800 my-3"></div>
+                )}
+                <nav className="space-y-1">
+                  <button
+                    onClick={() => !isCollapsed && toggleSection('hrDashboard')}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                      pathname.startsWith('/dashboard/hr')
+                        ? 'bg-orange-900/50 text-white font-medium'
+                        : 'text-gray-400 hover:bg-orange-900/20 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/hr') ? 'text-orange-400' : ''}>
+                      <Users2 size={20} />
+                    </span>
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1 text-left">HR Dashboard</span>
+                        {expandedSections.hrDashboard ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                      </>
+                    )}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-orange-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        HR Dashboard
+                      </div>
+                    )}
+                  </button>
+
+                  {!isCollapsed && expandedSections.hrDashboard && (
+                    <div className="ml-6 space-y-1 border-l border-orange-800/30 pl-3">
+                      <Link
+                        href="/dashboard/hr/overview"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/hr/overview'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <BarChart3 size={16} />
+                        <span>Overview</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/hr/active-staff"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/hr/active-staff'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Users2 size={16} />
+                        <span>Active Staff</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/hr/performance"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/hr/performance'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <TrendingUp size={16} />
+                        <span>Staff Performance</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/hr/activity-logs"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/hr/activity-logs'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <FileText size={16} />
+                        <span>Activity Logs</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/hr/department-performance"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/hr/department-performance'
+                            ? 'bg-orange-900/30 text-white'
+                            : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
+                        }`}
+                      >
+                        <BarChart3 size={16} />
+                        <span>Department Performance</span>
+                      </Link>
+                    </div>
+                  )}
+                </nav>
+              </div>
+            )}
+
+            {/* Marketing Dashboard Section */}
+            {(userRole === 'Admin' || userRole === 'SuperAdmin' || userDepartment === 'Marketing') && (
+              <div className="mb-6">
+                {!isCollapsed && (
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-purple-500 mb-3 px-3">
+                    📊 Marketing Dashboard
+                  </h2>
+                )}
+                {isCollapsed && (
+                  <div className="h-px bg-purple-800 my-3"></div>
+                )}
+                <nav className="space-y-1">
+                  <button
+                    onClick={() => !isCollapsed && toggleSection('marketingDashboard')}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                      pathname.startsWith('/dashboard/marketing')
+                        ? 'bg-purple-900/50 text-white font-medium'
+                        : 'text-gray-400 hover:bg-purple-900/20 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/marketing') ? 'text-purple-400' : ''}>
+                      <Megaphone size={20} />
+                    </span>
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1 text-left">Marketing</span>
+                        {expandedSections.marketingDashboard ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                      </>
+                    )}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-purple-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        Marketing
+                      </div>
+                    )}
+                  </button>
+
+                  {!isCollapsed && expandedSections.marketingDashboard && (
+                    <div className="ml-6 space-y-1 border-l border-purple-800/30 pl-3">
+                      <Link
+                        href="/dashboard/marketing/agencies"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/marketing/agencies'
+                            ? 'bg-purple-900/30 text-white'
+                            : 'text-gray-400 hover:bg-purple-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Building2 size={16} />
+                        <span>Agencies</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/marketing/agents"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/marketing/agents'
+                            ? 'bg-purple-900/30 text-white'
+                            : 'text-gray-400 hover:bg-purple-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Users2 size={16} />
+                        <span>Agents</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/marketing/challenges"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/marketing/challenges'
+                            ? 'bg-purple-900/30 text-white'
+                            : 'text-gray-400 hover:bg-purple-900/10 hover:text-white'
+                        }`}
+                      >
+                        <TrendingUp size={16} />
+                        <span>Challenges</span>
+                      </Link>
+                    </div>
+                  )}
+                </nav>
+              </div>
+            )}
+
+            {/* Departments - Collapsible Dropdown */}
+            {departmentItems.length > 0 && (
               <div className="mb-6">
                 {!isCollapsed && (
                   <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-3 px-3">

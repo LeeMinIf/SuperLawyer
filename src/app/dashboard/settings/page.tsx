@@ -1,33 +1,33 @@
 'use client';
 
-import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { LawFirmsTable } from '@/components/settings/LawFirmsTable';
-import { BranchesTable } from '@/components/settings/BranchesTable';
+import { Settings } from 'lucide-react';
+import { ComingSoon } from '@/components/common/ComingSoon';
 
-export default function SettingsPage() {
+export default function UserSettingsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Settings</h1>
-        <p className="mt-2 text-muted-foreground">
-          Manage law firms, branches, and application preferences
+        <h1 className="text-3xl font-bold tracking-tight text-text-primary">
+          Settings
+        </h1>
+        <p className="mt-2 text-text-secondary">
+          Manage your profile and preferences
         </p>
       </div>
 
-      <Tabs defaultValue="law-firms" className="space-y-6">
-        <TabsList>
-          <TabsTrigger value="law-firms">Law Firms</TabsTrigger>
-          <TabsTrigger value="branches">Branches</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="law-firms" className="space-y-4">
-          <LawFirmsTable />
-        </TabsContent>
-
-        <TabsContent value="branches" className="space-y-4">
-          <BranchesTable />
-        </TabsContent>
-      </Tabs>
+      <ComingSoon
+        title="User Settings"
+        description="We're building a comprehensive settings page where you can customize your profile, notifications, and personal preferences."
+        icon={<Settings className="h-16 w-16 text-primary/60" />}
+        features={[
+          'Profile information and avatar',
+          'Email and notification preferences',
+          'Password change and security',
+          'Theme and display settings',
+          'Language and timezone',
+          'Activity history and sessions',
+        ]}
+      />
     </div>
   );
 }
