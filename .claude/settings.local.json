@@ -6,7 +6,9 @@
       "Bash(npx shadcn@latest add:*)",
       "Bash(npm run build:*)",
       "Bash(done)",
-      "Bash(mysql:*)"
+      "Bash(mysql:*)",
+      "Bash(where:*)",
+      "Bash(test:*)"
     ],
     "deny": [],
     "ask": []

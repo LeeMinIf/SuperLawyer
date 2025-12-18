@@ -733,21 +733,6 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                                 </span>
                               )}
                             </Link>
-                            {/* New File - Only show for Admin and SuperAdmin (hide for Manager) */}
-                            {(userRole === 'Admin' || userRole === 'SuperAdmin') && (
-                              <Link
-                                href="/dashboard/new-file"
-                                onClick={handleLinkClick}
-                                className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
-                                  pathname === '/dashboard/new-file'
-                                    ? 'bg-gray-800/50 text-white'
-                                    : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
-                                }`}
-                              >
-                                <FolderOpen size={16} />
-                                <span>New File</span>
-                              </Link>
-                            )}
                             <Link
                               href="/dashboard/stages"
                               onClick={handleLinkClick}

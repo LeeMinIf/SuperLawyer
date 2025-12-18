@@ -59,7 +59,7 @@ export default function StagesPage() {
     stageName: "",
     stageDescription: "",
     category: "",
-    fileType: "",
+    fileType: "none",
     sequenceOrder: 1,
   })
   const [saving, setSaving] = useState(false)
@@ -109,7 +109,7 @@ export default function StagesPage() {
       stageName: "",
       stageDescription: "",
       category: "",
-      fileType: "",
+      fileType: "none",
       sequenceOrder: stages.length + 1,
     })
     setDialogOpen(true)
@@ -122,7 +122,7 @@ export default function StagesPage() {
       stageName: stage.stageName,
       stageDescription: stage.stageDescription || "",
       category: stage.category,
-      fileType: stage.fileType || "",
+      fileType: stage.fileType || "none",
       sequenceOrder: stage.sequenceOrder,
     })
     setDialogOpen(true)
@@ -140,7 +140,7 @@ export default function StagesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
-          fileType: formData.fileType || null,
+          fileType: formData.fileType && formData.fileType !== "none" ? formData.fileType : null,
           stageDescription: formData.stageDescription || null,
         }),
       })
@@ -366,7 +366,7 @@ export default function StagesPage() {
                   <SelectValue placeholder="All file types" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">All file types</SelectItem>
+                  <SelectItem value="none">All file types</SelectItem>
                   <SelectItem value="SPA">SPA</SelectItem>
                   <SelectItem value="LOAN">LOAN</SelectItem>
                   <SelectItem value="POT">POT</SelectItem>
