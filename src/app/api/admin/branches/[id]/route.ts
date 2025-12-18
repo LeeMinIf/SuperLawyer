@@ -117,6 +117,68 @@ export async function PUT(
   }
 }
 
+// PATCH - Partial update (for status toggle)
+export async function PATCH(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const session = await auth();
+
+    if (!session?.user || !session.user.companyId) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized' },
+        { status: 401 }
+      );
+    }
+
+    // Check if user is Admin or SuperAdmin
+    if (!isAdmin(session) && !isSuperAdmin(session)) {
+      return NextResponse.json(
+        { success: false, error: 'Forbidden - Admin access required' },
+        { status: 403 }
+      );
+    }
+
+    const branchId = parseInt(params.id);
+    const body = await req.json();
+    const { isActive } = body;
+    const companyId = parseInt(session.user.companyId);
+
+    // Check if branch exists and belongs to this company
+    const existing = await query(`
+      SELECT id FROM branches
+      WHERE id = ? AND companyId = ?
+      LIMIT 1
+    `, [branchId, companyId]);
+
+    if (existing.length === 0) {
+      return NextResponse.json(
+        { success: false, error: 'Branch not found' },
+        { status: 404 }
+      );
+    }
+
+    // Update only isActive status
+    await execute(`
+      UPDATE branches
+      SET isActive = ?
+      WHERE id = ? AND companyId = ?
+    `, [isActive, branchId, companyId]);
+
+    return NextResponse.json({
+      success: true,
+      message: 'Branch status updated successfully',
+    });
+  } catch (error) {
+    console.error('Error updating branch status:', error);
+    return NextResponse.json(
+      { success: false, error: 'Failed to update branch status' },
+      { status: 500 }
+    );
+  }
+}
+
 // DELETE - Delete branch
 export async function DELETE(
   req: NextRequest,

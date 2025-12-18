@@ -32,7 +32,8 @@ export async function GET(
     // Require authentication
     const session = await requireAuth()
     const userRole = session.user.role
-    const companyId = parseInt(session.user.companyId as string)
+    const isSuperAdmin = userRole === 'SuperAdmin'
+    const companyId = isSuperAdmin ? null : parseInt(session.user.companyId as string)
     const department = session.user.department as string
 
     const { id } = await params;
@@ -42,17 +43,27 @@ export async function GET(
       return errorResponse("Invalid file ID", 400)
     }
 
-    // Fetch file with company isolation
-    const sql = `
-      SELECT ${fileIncludesSQL()}
-      FROM files
-      ${fileJoinsSQL()}
-      WHERE files.id = ?
-        AND clients.companyId = ?
-      LIMIT 1
-    `
+    // Fetch file with company isolation (skip for SuperAdmin)
+    const sql = isSuperAdmin
+      ? `
+        SELECT ${fileIncludesSQL()}
+        FROM files
+        ${fileJoinsSQL()}
+        WHERE files.id = ?
+        LIMIT 1
+      `
+      : `
+        SELECT ${fileIncludesSQL()}
+        FROM files
+        ${fileJoinsSQL()}
+        WHERE files.id = ?
+          AND clients.companyId = ?
+        LIMIT 1
+      `
 
-    const rows = await query(sql, [fileId, companyId])
+    const rows = isSuperAdmin
+      ? await query(sql, [fileId])
+      : await query(sql, [fileId, companyId])
 
     if (rows.length === 0) {
       return errorResponse("File not found", 404)
@@ -64,18 +75,20 @@ export async function GET(
       return errorResponse("File not found", 404)
     }
 
-    // Check department-based access (RBAC)
-    // Litigation users can only see Litigation files
-    if (department === "Litigation" && file.fileType !== "Litigation") {
-      return errorResponse("Access denied - Department restriction", 403)
-    }
+    // Check department-based access (RBAC) - Skip for SuperAdmin
+    if (!isSuperAdmin) {
+      // Litigation users can only see Litigation files
+      if (department === "Litigation" && file.fileType !== "Litigation") {
+        return errorResponse("Access denied - Department restriction", 403)
+      }
 
-    // Conveyancing users can see all property files (SPA, LOAN, POT, POC, Developer)
-    if (
-      department === "Conveyancing" &&
-      !["SPA", "LOAN", "POT", "POC", "Developer"].includes(file.fileType)
-    ) {
-      return errorResponse("Access denied - Department restriction", 403)
+      // Conveyancing users can see all property files (SPA, LOAN, POT, POC, Developer)
+      if (
+        department === "Conveyancing" &&
+        !["SPA", "LOAN", "POT", "POC", "Developer"].includes(file.fileType)
+      ) {
+        return errorResponse("Access denied - Department restriction", 403)
+      }
     }
 
     // Fetch file stages
@@ -101,6 +114,66 @@ export async function GET(
       }
     }))
 
+    // Fetch all file stages for this file
+    const fileStagesSQL = `
+      SELECT
+        fs.id,
+        fs.startDate,
+        fs.status,
+        fs.remarks,
+        fs.completedDate,
+        sm.id as stage_id,
+        sm.stageCode,
+        sm.stageName,
+        sm.category
+      FROM file_stages fs
+      INNER JOIN stage_masters sm ON fs.stageId = sm.id
+      WHERE fs.fileId = ?
+      ORDER BY sm.stageCode ASC, fs.id ASC
+    `
+
+    const stagesRows = await query(fileStagesSQL, [fileId])
+
+    // Transform stages to nested structure
+    const fileStages = stagesRows.map((stage: any) => ({
+      id: stage.id,
+      startDate: stage.startDate,
+      status: stage.status,
+      remarks: stage.remarks,
+      completedDate: stage.completedDate,
+      stage: {
+        id: stage.stage_id,
+        stageCode: stage.stageCode,
+        stageName: stage.stageName,
+        category: stage.category,
+      }
+    }))
+
+    // Fetch ALL possible stages for this file type (for progress timeline)
+    const category = file.fileType === 'POT' || file.fileType === 'POC' ? 'POT_POC' :
+                     file.fileType === 'SPA' ? 'SPA' :
+                     file.fileType === 'LOAN' ? 'LOAN' :
+                     file.fileType === 'Litigation' ? 'LITIGATION' :
+                     file.fileType === 'Developer' ? 'DEVELOPER' :
+                     'SPA' // default
+
+    const allStagesSQL = `
+      SELECT DISTINCT
+        id,
+        stageCode,
+        stageName,
+        category
+      FROM stage_masters
+      WHERE category = ?
+      ORDER BY stageCode ASC
+    `
+
+    const allStagesRows = await query(allStagesSQL, [category])
+
+    // Add file stages and all stages to file object
+    file.fileStages = fileStages
+    file.allStages = allStagesRows
+
     return successResponse(file)
   } catch (error: any) {
     return handleApiError(error)
@@ -119,7 +192,8 @@ export async function PUT(
     // Require authentication
     const session = await requireAuth()
     const userRole = session.user.role
-    const companyId = parseInt(session.user.companyId as string)
+    const isSuperAdmin = userRole === 'SuperAdmin'
+    const companyId = isSuperAdmin ? null : parseInt(session.user.companyId as string)
 
     const { id } = await params;
     const fileId = parseInt(id)
@@ -134,20 +208,26 @@ export async function PUT(
     // Validate input data (partial schema for updates)
     const validatedData = fileSchema.partial().parse(body)
 
-    // Check if file exists and belongs to user's company
-    const existingFile = await queryOne(`
-      SELECT files.*
-      FROM files
-      INNER JOIN clients ON files.clientId = clients.id
-      WHERE files.id = ? AND clients.companyId = ?
-    `, [fileId, companyId])
+    // Check if file exists and belongs to user's company (skip company check for SuperAdmin)
+    const existingFile = isSuperAdmin
+      ? await queryOne(`
+          SELECT files.*
+          FROM files
+          WHERE files.id = ?
+        `, [fileId])
+      : await queryOne(`
+          SELECT files.*
+          FROM files
+          INNER JOIN clients ON files.clientId = clients.id
+          WHERE files.id = ? AND clients.companyId = ?
+        `, [fileId, companyId])
 
     if (!existingFile) {
       return errorResponse("File not found", 404)
     }
 
-    // If updating clientId, verify new client belongs to same company
-    if (validatedData.clientId) {
+    // If updating clientId, verify new client belongs to same company (skip for SuperAdmin)
+    if (validatedData.clientId && !isSuperAdmin) {
       const newClient = await queryOne(
         'SELECT * FROM clients WHERE id = ? AND companyId = ?',
         [validatedData.clientId, companyId]
@@ -155,6 +235,16 @@ export async function PUT(
 
       if (!newClient) {
         return errorResponse("Client not found or access denied", 404)
+      }
+    } else if (validatedData.clientId && isSuperAdmin) {
+      // SuperAdmin: Just verify client exists
+      const newClient = await queryOne(
+        'SELECT * FROM clients WHERE id = ?',
+        [validatedData.clientId]
+      )
+
+      if (!newClient) {
+        return errorResponse("Client not found", 404)
       }
     }
 
@@ -222,8 +312,9 @@ export async function DELETE(
   try {
     // Require authentication
     const session = await requireAuth()
-    const companyId = parseInt(session.user.companyId as string)
     const role = session.user.role
+    const isSuperAdmin = role === 'SuperAdmin'
+    const companyId = isSuperAdmin ? null : parseInt(session.user.companyId as string)
 
     const { id } = await params;
     const fileId = parseInt(id)
@@ -232,20 +323,26 @@ export async function DELETE(
       return errorResponse("Invalid file ID", 400)
     }
 
-    // Check if file exists and belongs to user's company
-    const existingFile = await queryOne(`
-      SELECT files.*
-      FROM files
-      INNER JOIN clients ON files.clientId = clients.id
-      WHERE files.id = ? AND clients.companyId = ?
-    `, [fileId, companyId])
+    // Check if file exists and belongs to user's company (skip company check for SuperAdmin)
+    const existingFile = isSuperAdmin
+      ? await queryOne(`
+          SELECT files.*
+          FROM files
+          WHERE files.id = ?
+        `, [fileId])
+      : await queryOne(`
+          SELECT files.*
+          FROM files
+          INNER JOIN clients ON files.clientId = clients.id
+          WHERE files.id = ? AND clients.companyId = ?
+        `, [fileId, companyId])
 
     if (!existingFile) {
       return errorResponse("File not found", 404)
     }
 
-    // Hard delete for Admins, soft delete for others
-    if (role === "Admin") {
+    // Hard delete for Admin & SuperAdmin, soft delete for others
+    if (role === "Admin" || isSuperAdmin) {
       // Hard delete: Remove from database
       await execute('DELETE FROM files WHERE id = ?', [fileId])
 

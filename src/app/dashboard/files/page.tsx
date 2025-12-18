@@ -205,8 +205,8 @@ export default function FilesPage() {
             Manage and track all your case files
           </p>
         </div>
-        {/* Only show New File button for Admin and SuperAdmin (hide for Manager) */}
-        {(userRole === 'Admin' || userRole === 'SuperAdmin') && (
+        {/* Only show New File button for Admin (hide for SuperAdmin and Manager) */}
+        {userRole === 'Admin' && (
           <Button asChild>
             <Link href="/dashboard/files/new">
               <Plus className="mr-2 h-4 w-4" />
