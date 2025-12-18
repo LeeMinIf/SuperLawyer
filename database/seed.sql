@@ -254,56 +254,56 @@ INSERT INTO financials (id, totalQuotation, legalFees, disbursement, sst, stampD
 INSERT INTO files (id, refNumber, fileType, pic, dof, handoverDate, fileStatus, department, year, clientId, propertyId, financialId, pairingFile, actingFor, bank, bankBranch, agentBanker, agencyBank, loanSolicitor, purchaserSolicitor, vendorSolicitor, dateReceivedLI, dateClosedFile, spaDate, completionDate, estimatedCompDate, companyId) VALUES
 -- RUBIX FILES (1-18) - All file types with PICs assigned
 -- SPA Files (Conveyancing Department)
-(1, 'SPA-2024-001', 'SPA', 'Bob Conveyancing PIC', '2024-01-15 10:00:00', '2024-01-20 14:00:00', 'Active', 'Conveyancing', 2024, 1, 1, 1, 'LOAN-2024-001', 'Purchaser', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Solicitors', '2024-01-18 09:00:00', NULL, '2024-02-01', '2024-06-01', '2024-05-30', 1),
-(2, 'SPA-2024-002', 'SPA', 'Steven Conveyancing PIC', '2024-02-20 09:00:00', '2024-02-25 10:00:00', 'In Progress', 'Conveyancing', 2024, 6, 6, 6, 'LOAN-2024-002', 'Purchaser', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. ABC Solicitors', '2024-02-22 11:00:00', NULL, '2024-03-15', '2024-07-15', '2024-07-10', 1),
-(3, 'SPA-2024-003', 'SPA', 'Tina Conveyancing PIC', '2024-03-10 08:30:00', '2024-03-15 09:00:00', 'Completed', 'Conveyancing', 2024, 11, 11, 11, NULL, 'Purchaser & Vendor', 'Hong Leong Bank', 'KL Branch', 'David Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. XYZ Lawyers', '2024-03-12 10:00:00', '2024-06-20 14:00:00', '2024-04-01', '2024-06-20', '2024-06-15', 1),
+(1, 'RBX/SPA/2024/01/001', 'SPA', 'Bob Conveyancing PIC', '2024-01-15 10:00:00', '2024-01-20 14:00:00', 'Active', 'Conveyancing', 2024, 1, 1, 1, 'RBX/LOAN/2024/01/001', 'Purchaser', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Solicitors', '2024-01-18 09:00:00', NULL, '2024-02-01', '2024-06-01', '2024-05-30', 1),
+(2, 'RBX/SPA/2024/02/001', 'SPA', 'Steven Conveyancing PIC', '2024-02-20 09:00:00', '2024-02-25 10:00:00', 'In Progress', 'Conveyancing', 2024, 6, 6, 6, 'RBX/LOAN/2024/02/001', 'Purchaser', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. ABC Solicitors', '2024-02-22 11:00:00', NULL, '2024-03-15', '2024-07-15', '2024-07-10', 1),
+(3, 'RBX/SPA/2024/03/001', 'SPA', 'Tina Conveyancing PIC', '2024-03-10 08:30:00', '2024-03-15 09:00:00', 'Completed', 'Conveyancing', 2024, 11, 11, 11, NULL, 'Purchaser & Vendor', 'Hong Leong Bank', 'KL Branch', 'David Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. XYZ Lawyers', '2024-03-12 10:00:00', '2024-06-20 14:00:00', '2024-04-01', '2024-06-20', '2024-06-15', 1),
 
 -- LOAN Files (Conveyancing Department)
-(4, 'LOAN-2024-001', 'LOAN', 'Bob Conveyancing PIC', '2024-01-15 11:00:00', '2024-01-20 15:00:00', 'Active', 'Conveyancing', 2024, 1, 1, 2, 'SPA-2024-001', 'Bank', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', 'Messrs. Bank Panel Solicitors', NULL, NULL, '2024-01-19 10:00:00', NULL, NULL, NULL, NULL, 1),
-(5, 'LOAN-2024-002', 'LOAN', 'Steven Conveyancing PIC', '2024-02-20 10:00:00', '2024-02-25 11:00:00', 'In Progress', 'Conveyancing', 2024, 6, 6, 7, 'SPA-2024-002', 'Bank', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', 'CIMB Islamic', 'Messrs. CIMB Panel', NULL, NULL, '2024-02-23 09:00:00', NULL, NULL, NULL, NULL, 1),
-(6, 'LOAN-2024-003', 'LOAN', 'Tina Conveyancing PIC', '2024-04-05 09:30:00', '2024-04-10 10:00:00', 'Pending', 'Conveyancing', 2024, 14, 14, 14, NULL, 'Bank', 'RHB Bank', 'Bangsar Branch', 'Emily Banker', NULL, 'Messrs. RHB Panel Law', NULL, NULL, '2024-04-08 11:00:00', NULL, NULL, NULL, NULL, 1),
+(4, 'RBX/LOAN/2024/01/001', 'LOAN', 'Bob Conveyancing PIC', '2024-01-15 11:00:00', '2024-01-20 15:00:00', 'Active', 'Conveyancing', 2024, 1, 1, 2, 'RBX/SPA/2024/01/001', 'Bank', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', 'Messrs. Bank Panel Solicitors', NULL, NULL, '2024-01-19 10:00:00', NULL, NULL, NULL, NULL, 1),
+(5, 'RBX/LOAN/2024/02/001', 'LOAN', 'Steven Conveyancing PIC', '2024-02-20 10:00:00', '2024-02-25 11:00:00', 'In Progress', 'Conveyancing', 2024, 6, 6, 7, 'RBX/SPA/2024/02/001', 'Bank', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', 'CIMB Islamic', 'Messrs. CIMB Panel', NULL, NULL, '2024-02-23 09:00:00', NULL, NULL, NULL, NULL, 1),
+(6, 'RBX/LOAN/2024/04/001', 'LOAN', 'Tina Conveyancing PIC', '2024-04-05 09:30:00', '2024-04-10 10:00:00', 'Pending', 'Conveyancing', 2024, 14, 14, 14, NULL, 'Bank', 'RHB Bank', 'Bangsar Branch', 'Emily Banker', NULL, 'Messrs. RHB Panel Law', NULL, NULL, '2024-04-08 11:00:00', NULL, NULL, NULL, NULL, 1),
 
 -- POT Files (Conveyancing Department)
-(7, 'POT-2024-001', 'POT', 'Bob Conveyancing PIC', '2024-02-10 09:00:00', '2024-02-12 10:00:00', 'In Progress', 'Conveyancing', 2024, 2, 2, 3, NULL, 'Purchaser & Vendor', 'CIMB Bank', 'Bangsar Branch', 'Siti Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Law Firm', '2024-02-15 11:00:00', NULL, '2024-03-01', '2024-08-01', '2024-07-30', 1),
-(8, 'POT-2024-002', 'POT', 'Steven Conveyancing PIC', '2024-03-20 08:00:00', '2024-03-25 09:00:00', 'Active', 'Conveyancing', 2024, 7, 7, 8, NULL, 'Purchaser', 'Public Bank', 'Wangsa Maju Branch', 'Kumar Agent', NULL, NULL, 'Messrs. Rubix Legal', NULL, '2024-03-22 10:00:00', NULL, '2024-04-15', '2024-09-15', '2024-09-10', 1),
+(7, 'RBX/POT/2024/02/001', 'POT', 'Bob Conveyancing PIC', '2024-02-10 09:00:00', '2024-02-12 10:00:00', 'In Progress', 'Conveyancing', 2024, 2, 2, 3, NULL, 'Purchaser & Vendor', 'CIMB Bank', 'Bangsar Branch', 'Siti Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Law Firm', '2024-02-15 11:00:00', NULL, '2024-03-01', '2024-08-01', '2024-07-30', 1),
+(8, 'RBX/POT/2024/03/001', 'POT', 'Steven Conveyancing PIC', '2024-03-20 08:00:00', '2024-03-25 09:00:00', 'Active', 'Conveyancing', 2024, 7, 7, 8, NULL, 'Purchaser', 'Public Bank', 'Wangsa Maju Branch', 'Kumar Agent', NULL, NULL, 'Messrs. Rubix Legal', NULL, '2024-03-22 10:00:00', NULL, '2024-04-15', '2024-09-15', '2024-09-10', 1),
 
 -- POC Files (Conveyancing Department)
-(9, 'POC-2024-001', 'POC', 'Tina Conveyancing PIC', '2024-01-25 10:00:00', '2024-01-30 11:00:00', 'Completed', 'Conveyancing', 2024, 3, 3, 4, NULL, 'Bank', 'AmBank', 'Subang Branch', 'Lina Officer', NULL, 'Messrs. AmBank Panel', NULL, NULL, '2024-01-28 09:00:00', '2024-05-10 15:00:00', NULL, '2024-05-10', '2024-05-05', 1),
-(10, 'POC-2024-002', 'POC', 'Bob Conveyancing PIC', '2024-04-15 09:00:00', '2024-04-20 10:00:00', 'Active', 'Conveyancing', 2024, 9, 9, 10, NULL, 'Bank', 'Bank Islam', 'Shah Alam Branch', 'Fatimah Agent', NULL, 'Messrs. Bank Islam Panel', NULL, NULL, '2024-04-18 11:00:00', NULL, NULL, '2024-10-15', '2024-10-10', 1),
+(9, 'RBX/POC/2024/01/001', 'POC', 'Tina Conveyancing PIC', '2024-01-25 10:00:00', '2024-01-30 11:00:00', 'Completed', 'Conveyancing', 2024, 3, 3, 4, NULL, 'Bank', 'AmBank', 'Subang Branch', 'Lina Officer', NULL, 'Messrs. AmBank Panel', NULL, NULL, '2024-01-28 09:00:00', '2024-05-10 15:00:00', NULL, '2024-05-10', '2024-05-05', 1),
+(10, 'RBX/POC/2024/04/001', 'POC', 'Bob Conveyancing PIC', '2024-04-15 09:00:00', '2024-04-20 10:00:00', 'Active', 'Conveyancing', 2024, 9, 9, 10, NULL, 'Bank', 'Bank Islam', 'Shah Alam Branch', 'Fatimah Agent', NULL, 'Messrs. Bank Islam Panel', NULL, NULL, '2024-04-18 11:00:00', NULL, NULL, '2024-10-15', '2024-10-10', 1),
 
 -- Developer Files (Conveyancing Department)
-(11, 'DEV-2024-001', 'Developer', 'Steven Conveyancing PIC', '2024-04-01 10:00:00', '2024-04-03 11:00:00', 'Pending', 'Conveyancing', 2024, 4, 4, 5, NULL, 'Developer', 'Public Bank', 'Mont Kiara Branch', 'Kumar Officer', NULL, NULL, NULL, 'Messrs. Developer Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
-(12, 'DEV-2024-002', 'Developer', 'Tina Conveyancing PIC', '2024-05-10 08:00:00', '2024-05-15 09:00:00', 'Active', 'Conveyancing', 2024, 8, 8, 9, NULL, 'Developer', 'Maybank', 'TTDI Branch', 'Hassan Dev Manager', NULL, NULL, NULL, 'Messrs. EcoWorld Legal', NULL, NULL, NULL, NULL, NULL, 1),
-(13, 'DEV-2024-003', 'Developer', 'Bob Conveyancing PIC', '2024-06-01 09:00:00', '2024-06-05 10:00:00', 'In Progress', 'Conveyancing', 2024, 13, 13, 13, NULL, 'Developer', 'RHB Bank', 'Kota Kemuning Branch', 'Ali Dev Officer', NULL, NULL, NULL, 'Messrs. Gamuda Legal Panel', NULL, NULL, NULL, NULL, NULL, 1),
+(11, 'RBX/DEV/2024/04/001', 'Developer', 'Steven Conveyancing PIC', '2024-04-01 10:00:00', '2024-04-03 11:00:00', 'Pending', 'Conveyancing', 2024, 4, 4, 5, NULL, 'Developer', 'Public Bank', 'Mont Kiara Branch', 'Kumar Officer', NULL, NULL, NULL, 'Messrs. Developer Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
+(12, 'RBX/DEV/2024/05/001', 'Developer', 'Tina Conveyancing PIC', '2024-05-10 08:00:00', '2024-05-15 09:00:00', 'Active', 'Conveyancing', 2024, 8, 8, 9, NULL, 'Developer', 'Maybank', 'TTDI Branch', 'Hassan Dev Manager', NULL, NULL, NULL, 'Messrs. EcoWorld Legal', NULL, NULL, NULL, NULL, NULL, 1),
+(13, 'RBX/DEV/2024/06/001', 'Developer', 'Bob Conveyancing PIC', '2024-06-01 09:00:00', '2024-06-05 10:00:00', 'In Progress', 'Conveyancing', 2024, 13, 13, 13, NULL, 'Developer', 'RHB Bank', 'Kota Kemuning Branch', 'Ali Dev Officer', NULL, NULL, NULL, 'Messrs. Gamuda Legal Panel', NULL, NULL, NULL, NULL, NULL, 1),
 
 -- Litigation Files (Litigation Department)
-(14, 'LIT-2024-001', 'Litigation', 'Carol Litigation PIC', '2024-03-05 08:00:00', '2024-03-07 09:00:00', 'Active', 'Litigation', 2024, 3, NULL, 12, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Opponent Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
-(15, 'LIT-2024-002', 'Litigation', 'Carol Litigation PIC', '2024-04-20 10:00:00', '2024-04-25 11:00:00', 'In Progress', 'Litigation', 2024, 10, NULL, 16, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Defendant Lawyers', NULL, NULL, NULL, NULL, NULL, 1),
-(16, 'LIT-2024-003', 'Litigation', 'Carol Litigation PIC', '2024-05-15 09:00:00', '2024-05-20 10:00:00', 'Pending', 'Litigation', 2024, 12, NULL, 17, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Respondent Attorneys', NULL, NULL, NULL, NULL, NULL, 1),
+(14, 'RBX/LIT/2024/03/001', 'Litigation', 'Carol Litigation PIC', '2024-03-05 08:00:00', '2024-03-07 09:00:00', 'Active', 'Litigation', 2024, 3, NULL, 12, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Opponent Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
+(15, 'RBX/LIT/2024/04/001', 'Litigation', 'Carol Litigation PIC', '2024-04-20 10:00:00', '2024-04-25 11:00:00', 'In Progress', 'Litigation', 2024, 10, NULL, 16, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Defendant Lawyers', NULL, NULL, NULL, NULL, NULL, 1),
+(16, 'RBX/LIT/2024/05/001', 'Litigation', 'Carol Litigation PIC', '2024-05-15 09:00:00', '2024-05-20 10:00:00', 'Pending', 'Litigation', 2024, 12, NULL, 17, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Respondent Attorneys', NULL, NULL, NULL, NULL, NULL, 1),
 
 -- Additional files for variety
-(17, 'SPA-2024-004', 'SPA', 'Bob Conveyancing PIC', '2024-06-10 10:00:00', '2024-06-15 11:00:00', 'Active', 'Conveyancing', 2024, 15, 15, 15, NULL, 'Purchaser', 'Affin Bank', 'Shah Alam Branch', 'Nora Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Seller Solicitors', '2024-06-12 09:00:00', NULL, '2024-07-01', '2024-12-01', '2024-11-25', 1),
-(18, 'POT-2024-003', 'POT', 'Tina Conveyancing PIC', '2024-07-01 09:00:00', '2024-07-05 10:00:00', 'Pending', 'Conveyancing', 2024, 5, 5, 18, NULL, 'Purchaser', 'Bank Muamalat', 'Subang Branch', 'Zainab Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Transfer Lawyers', '2024-07-03 11:00:00', NULL, '2024-08-01', '2025-01-01', '2024-12-25', 1),
+(17, 'RBX/SPA/2024/06/001', 'SPA', 'Bob Conveyancing PIC', '2024-06-10 10:00:00', '2024-06-15 11:00:00', 'Active', 'Conveyancing', 2024, 15, 15, 15, NULL, 'Purchaser', 'Affin Bank', 'Shah Alam Branch', 'Nora Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Seller Solicitors', '2024-06-12 09:00:00', NULL, '2024-07-01', '2024-12-01', '2024-11-25', 1),
+(18, 'RBX/POT/2024/07/001', 'POT', 'Tina Conveyancing PIC', '2024-07-01 09:00:00', '2024-07-05 10:00:00', 'Pending', 'Conveyancing', 2024, 5, 5, 18, NULL, 'Purchaser', 'Bank Muamalat', 'Subang Branch', 'Zainab Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Transfer Lawyers', '2024-07-03 11:00:00', NULL, '2024-08-01', '2025-01-01', '2024-12-25', 1),
 
 -- ASIAH & HISAM FILES (19-25) - All file types
 -- SPA Files
-(19, 'SPA-2024-001', 'SPA', 'Patricia Conveyancing PIC', '2024-02-15 09:00:00', '2024-02-20 10:00:00', 'Active', 'Conveyancing', 2024, 16, 16, 19, 'LOAN-2024-001', 'Purchaser', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Seller Solicitors', '2024-02-18 11:00:00', NULL, '2024-03-10', '2024-07-10', '2024-07-05', 2),
-(20, 'SPA-2024-002', 'SPA', 'Patricia Conveyancing PIC', '2024-03-25 08:00:00', '2024-03-30 09:00:00', 'In Progress', 'Conveyancing', 2024, 20, 17, 20, NULL, 'Purchaser & Vendor', 'RHB Bank', 'PJ Branch', 'Michelle Agent', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Vendor Lawyers', '2024-03-28 10:00:00', NULL, '2024-04-20', '2024-08-20', '2024-08-15', 2),
+(19, 'AHS/SPA/2024/02/001', 'SPA', 'Patricia Conveyancing PIC', '2024-02-15 09:00:00', '2024-02-20 10:00:00', 'Active', 'Conveyancing', 2024, 16, 16, 19, 'AHS/LOAN/2024/02/001', 'Purchaser', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Seller Solicitors', '2024-02-18 11:00:00', NULL, '2024-03-10', '2024-07-10', '2024-07-05', 2),
+(20, 'AHS/SPA/2024/03/001', 'SPA', 'Patricia Conveyancing PIC', '2024-03-25 08:00:00', '2024-03-30 09:00:00', 'In Progress', 'Conveyancing', 2024, 20, 17, 20, NULL, 'Purchaser & Vendor', 'RHB Bank', 'PJ Branch', 'Michelle Agent', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Vendor Lawyers', '2024-03-28 10:00:00', NULL, '2024-04-20', '2024-08-20', '2024-08-15', 2),
 
 -- LOAN Files
-(21, 'LOAN-2024-001', 'LOAN', 'Patricia Conveyancing PIC', '2024-02-15 10:00:00', '2024-02-20 11:00:00', 'Active', 'Conveyancing', 2024, 16, 16, 21, 'SPA-2024-001', 'Bank', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', 'Hong Leong Islamic', 'Messrs. HLB Panel', NULL, NULL, '2024-02-19 09:00:00', NULL, NULL, NULL, NULL, 2),
+(21, 'AHS/LOAN/2024/02/001', 'LOAN', 'Patricia Conveyancing PIC', '2024-02-15 10:00:00', '2024-02-20 11:00:00', 'Active', 'Conveyancing', 2024, 16, 16, 21, 'AHS/SPA/2024/02/001', 'Bank', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', 'Hong Leong Islamic', 'Messrs. HLB Panel', NULL, NULL, '2024-02-19 09:00:00', NULL, NULL, NULL, NULL, 2),
 
 -- POT Files
-(22, 'POT-2024-001', 'POT', 'Patricia Conveyancing PIC', '2024-04-10 09:00:00', '2024-04-15 10:00:00', 'Active', 'Conveyancing', 2024, 18, 18, 22, NULL, 'Purchaser', 'Maybank', 'Kelana Jaya Branch', 'Ahmad Agent', NULL, NULL, 'Messrs. Asiah & Hisam', NULL, '2024-04-12 11:00:00', NULL, '2024-05-05', '2024-10-05', '2024-10-01', 2),
+(22, 'AHS/POT/2024/04/001', 'POT', 'Patricia Conveyancing PIC', '2024-04-10 09:00:00', '2024-04-15 10:00:00', 'Active', 'Conveyancing', 2024, 18, 18, 22, NULL, 'Purchaser', 'Maybank', 'Kelana Jaya Branch', 'Ahmad Agent', NULL, NULL, 'Messrs. Asiah & Hisam', NULL, '2024-04-12 11:00:00', NULL, '2024-05-05', '2024-10-05', '2024-10-01', 2),
 
 -- POC Files
-(23, 'POC-2024-001', 'POC', 'Patricia Conveyancing PIC', '2024-05-20 10:00:00', '2024-05-25 11:00:00', 'Pending', 'Conveyancing', 2024, 22, 19, 23, NULL, 'Bank', 'CIMB Bank', 'Paramount Branch', 'Siti Banker', NULL, 'Messrs. CIMB Panel Law', NULL, NULL, '2024-05-23 09:00:00', NULL, NULL, '2024-11-20', '2024-11-15', 2),
+(23, 'AHS/POC/2024/05/001', 'POC', 'Patricia Conveyancing PIC', '2024-05-20 10:00:00', '2024-05-25 11:00:00', 'Pending', 'Conveyancing', 2024, 22, 19, 23, NULL, 'Bank', 'CIMB Bank', 'Paramount Branch', 'Siti Banker', NULL, 'Messrs. CIMB Panel Law', NULL, NULL, '2024-05-23 09:00:00', NULL, NULL, '2024-11-20', '2024-11-15', 2),
 
 -- Developer Files
-(24, 'DEV-2024-001', 'Developer', 'Patricia Conveyancing PIC', '2024-06-15 08:00:00', '2024-06-20 09:00:00', 'Active', 'Conveyancing', 2024, 25, 20, 24, NULL, 'Developer', 'Public Bank', 'Bandar Utama Branch', 'Kumar Dev Manager', NULL, NULL, NULL, 'Messrs. Developer Panel', NULL, NULL, NULL, NULL, NULL, 2),
+(24, 'AHS/DEV/2024/06/001', 'Developer', 'Patricia Conveyancing PIC', '2024-06-15 08:00:00', '2024-06-20 09:00:00', 'Active', 'Conveyancing', 2024, 25, 20, 24, NULL, 'Developer', 'Public Bank', 'Bandar Utama Branch', 'Kumar Dev Manager', NULL, NULL, NULL, 'Messrs. Developer Panel', NULL, NULL, NULL, NULL, NULL, 2),
 
 -- Litigation Files
-(25, 'LIT-2024-001', 'Litigation', 'Samuel Litigation PIC', '2024-05-10 09:00:00', '2024-05-15 10:00:00', 'Active', 'Litigation', 2024, 19, NULL, 25, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Defense Attorneys', NULL, NULL, NULL, NULL, NULL, 2);
+(25, 'AHS/LIT/2024/05/001', 'Litigation', 'Samuel Litigation PIC', '2024-05-10 09:00:00', '2024-05-15 10:00:00', 'Active', 'Litigation', 2024, 19, NULL, 25, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Defense Attorneys', NULL, NULL, NULL, NULL, NULL, 2);
 
 -- ============================================
 -- 12. STAGE MASTERS (Following docs/stage.md structure)
@@ -329,18 +329,18 @@ INSERT INTO stage_masters (companyId, stageCode, stageName, stageDescription, ca
 (1, 'CONVEY-17', 'Finalization & Vacant Possession', 'The firm arranges for vacant possession (handover of keys) and sends original documents for safekeeping.', 'CONVEYANCING', 17),
 
 -- POT/POC STAGES (13 stages) - For POT and POC files
-(1, 'POT-01', 'REQUEST DOCS (CLIENT)', 'Requesting initial documents from the client to begin the process.', 'POT_POC', 1),
-(1, 'POT-02', 'DRAFTING DOCS & SET APPOINTMENT', 'Preparing all necessary legal documents and scheduling an appointment for signing.', 'POT_POC', 2),
-(1, 'POT-03', 'SIGNING', 'All relevant parties are signing the legal documents.', 'POT_POC', 3),
-(1, 'POT-04', 'SUBMIT EXECUTION MOT (DEV)', 'Submitting the executed Memorandum of Transfer (MOT) to the developer.', 'POT_POC', 4),
-(1, 'POT-05', 'SUBMIT EXECUTION MOC (BANK)', 'Submitting the executed Memorandum of Charge (MOC) to the bank.', 'POT_POC', 5),
-(1, 'POT-06', 'REQUEST ORI TITLE (DEV)', 'Requesting the original title document from the developer.', 'POT_POC', 6),
-(1, 'POT-07', 'REQUEST SETTLEMENT OF LEGAL FEES, QUIT RENT & ASSESEMENT', 'Requesting final payment for legal fees and settlement of quit rent and assessment taxes.', 'POT_POC', 7),
-(1, 'POT-08', 'STAMPING LHDN (14A & 16A)', 'Getting the transfer (14A) and charge (16A) forms stamped by the Inland Revenue Board (LHDN).', 'POT_POC', 8),
-(1, 'POT-09', 'REQUEST ORIGINAL FA (BANK)', 'Requesting the original Facility Agreement from the financing bank.', 'POT_POC', 9),
-(1, 'POT-10', 'PRESENTATION / REGISTRATION LAND OFFICE', 'Presenting all stamped documents to the Land Office for official registration of transfer and charge.', 'POT_POC', 10),
-(1, 'POT-11', 'SAFEKEEPING', 'Placing all original and registered documents into secure storage.', 'POT_POC', 11),
-(1, 'POT-12', 'COMPLETED', 'The entire process is complete and the file is closed.', 'POT_POC', 12),
+(1, 'POT-POC-01', 'REQUEST DOCS (CLIENT)', 'Requesting initial documents from the client to begin the process.', 'POT_POC', 1),
+(1, 'POT-POC-02', 'DRAFTING DOCS & SET APPOINTMENT', 'Preparing all necessary legal documents and scheduling an appointment for signing.', 'POT_POC', 2),
+(1, 'POT-POC-03', 'SIGNING', 'All relevant parties are signing the legal documents.', 'POT_POC', 3),
+(1, 'POT-POC-04', 'SUBMIT EXECUTION MOT (DEV)', 'Submitting the executed Memorandum of Transfer (MOT) to the developer.', 'POT_POC', 4),
+(1, 'POT-POC-05', 'SUBMIT EXECUTION MOC (BANK)', 'Submitting the executed Memorandum of Charge (MOC) to the bank.', 'POT_POC', 5),
+(1, 'POT-POC-06', 'REQUEST ORI TITLE (DEV)', 'Requesting the original title document from the developer.', 'POT_POC', 6),
+(1, 'POT-POC-07', 'REQUEST SETTLEMENT OF LEGAL FEES, QUIT RENT & ASSESEMENT', 'Requesting final payment for legal fees and settlement of quit rent and assessment taxes.', 'POT_POC', 7),
+(1, 'POT-POC-08', 'STAMPING LHDN (14A & 16A)', 'Getting the transfer (14A) and charge (16A) forms stamped by the Inland Revenue Board (LHDN).', 'POT_POC', 8),
+(1, 'POT-POC-09', 'REQUEST ORIGINAL FA (BANK)', 'Requesting the original Facility Agreement from the financing bank.', 'POT_POC', 9),
+(1, 'POT-POC-10', 'PRESENTATION / REGISTRATION LAND OFFICE', 'Presenting all stamped documents to the Land Office for official registration of transfer and charge.', 'POT_POC', 10),
+(1, 'POT-POC-11', 'SAFEKEEPING', 'Placing all original and registered documents into secure storage.', 'POT_POC', 11),
+(1, 'POT-POC-12', 'COMPLETED', 'The entire process is complete and the file is closed.', 'POT_POC', 12),
 
 -- CIVIL/SYARIAH/LITIGATION STAGES (15 comprehensive stages)
 (1, 'LIT-01', 'First Meeting & Case Assessment', 'Initial consultation with client to understand the case, review facts, and determine legal strategy.', 'CIVIL_SYARIAH', 1),
@@ -451,34 +451,34 @@ INSERT INTO file_stages (fileId, stageId, status, startDate, submittedDate, comp
 -- FILE 6: LOAN-2024-003 (Pending - 1 stage)
 (6, 1, 'Pending', '2024-04-05 09:30:00', NULL, NULL, 'Awaiting client documents', 1),
 
--- FILE 7: POT-2024-001 (In Progress - 4 stages)
-(7, 20, 'Completed', '2024-02-10 09:00:00', '2024-02-11 10:00:00', '2024-02-11 11:00:00', 'Documents requested from client', 1),
-(7, 21, 'Completed', '2024-02-12 08:00:00', '2024-02-14 15:00:00', '2024-02-14 16:00:00', 'Documents drafted, appointment set', 1),
-(7, 22, 'Completed', '2024-02-15 10:00:00', '2024-02-15 11:30:00', '2024-02-15 12:00:00', 'All parties signed documents', 1),
-(7, 23, 'In Progress', '2024-02-16 09:00:00', '2024-02-17 10:00:00', NULL, 'MOT submitted to developer, awaiting confirmation', 1),
+-- FILE 7: POT-2024-001 (In Progress - 4 stages starting from stage 1)
+(7, 18, 'Completed', '2024-02-10 09:00:00', '2024-02-11 10:00:00', '2024-02-11 11:00:00', 'Documents requested from client', 1),
+(7, 19, 'Completed', '2024-02-12 08:00:00', '2024-02-14 15:00:00', '2024-02-14 16:00:00', 'Documents drafted, appointment set', 1),
+(7, 20, 'Completed', '2024-02-15 10:00:00', '2024-02-15 11:30:00', '2024-02-15 12:00:00', 'All parties signed documents', 1),
+(7, 21, 'In Progress', '2024-02-16 09:00:00', '2024-02-17 10:00:00', NULL, 'MOT submitted to developer, awaiting confirmation', 1),
 
--- FILE 8: POT-2024-002 (Active - 3 stages)
-(8, 20, 'Completed', '2024-03-20 08:00:00', '2024-03-21 09:00:00', '2024-03-21 10:00:00', 'Docs requested', 1),
-(8, 21, 'Completed', '2024-03-22 10:00:00', '2024-03-24 11:00:00', '2024-03-24 12:00:00', 'Docs drafted', 1),
-(8, 22, 'In Progress', '2024-03-25 09:00:00', '2024-03-26 10:00:00', NULL, 'Arranging signing appointment', 1),
+-- FILE 8: POT-2024-002 (Active - 3 stages starting from stage 1)
+(8, 18, 'Completed', '2024-03-20 08:00:00', '2024-03-21 09:00:00', '2024-03-21 10:00:00', 'Docs requested', 1),
+(8, 19, 'Completed', '2024-03-22 10:00:00', '2024-03-24 11:00:00', '2024-03-24 12:00:00', 'Docs drafted', 1),
+(8, 20, 'In Progress', '2024-03-25 09:00:00', '2024-03-26 10:00:00', NULL, 'Arranging signing appointment', 1),
 
--- FILE 9: POC-2024-001 (Completed - All 12 POT/POC stages sequential 20-31)
-(9, 20, 'Completed', '2024-01-25 10:00:00', '2024-01-26 11:00:00', '2024-01-26 12:00:00', 'Documents requested', 1),
-(9, 21, 'Completed', '2024-01-27 09:00:00', '2024-01-28 14:00:00', '2024-01-28 15:00:00', 'Docs drafted', 1),
-(9, 22, 'Completed', '2024-01-29 10:00:00', '2024-01-29 11:00:00', '2024-01-29 11:30:00', 'Signed', 1),
-(9, 23, 'Completed', '2024-01-30 09:00:00', '2024-02-04 14:00:00', '2024-02-05 10:00:00', 'MOT submitted to developer', 1),
-(9, 24, 'Completed', '2024-02-06 08:00:00', '2024-02-14 15:00:00', '2024-02-15 10:00:00', 'MOC submitted to bank', 1),
-(9, 25, 'Completed', '2024-02-16 09:00:00', '2024-02-27 14:00:00', '2024-02-28 11:00:00', 'Original title requested', 1),
-(9, 26, 'Completed', '2024-03-01 08:00:00', '2024-03-14 15:00:00', '2024-03-15 15:00:00', 'Forms stamped by LHDN', 1),
-(9, 27, 'Completed', '2024-03-16 09:00:00', '2024-03-17 14:00:00', '2024-03-18 10:00:00', 'Redemption statement obtained', 1),
-(9, 28, 'Completed', '2024-03-19 09:00:00', '2024-03-20 14:00:00', '2024-03-21 10:00:00', 'Original FA received', 1),
-(9, 29, 'Completed', '2024-03-22 09:00:00', '2024-05-04 16:00:00', '2024-05-05 14:00:00', 'Presented to Land Office', 1),
-(9, 30, 'Completed', '2024-05-08 10:00:00', '2024-05-09 15:00:00', '2024-05-10 11:00:00', 'Documents in safekeeping', 1),
-(9, 31, 'Completed', '2024-05-10 15:00:00', '2024-05-10 15:00:00', '2024-05-10 15:30:00', 'File completed', 1),
+-- FILE 9: POC-2024-001 (Completed - All 12 POT/POC stages sequential 18-29)
+(9, 18, 'Completed', '2024-01-25 10:00:00', '2024-01-26 11:00:00', '2024-01-26 12:00:00', 'Documents requested', 1),
+(9, 19, 'Completed', '2024-01-27 09:00:00', '2024-01-28 14:00:00', '2024-01-28 15:00:00', 'Docs drafted', 1),
+(9, 20, 'Completed', '2024-01-29 10:00:00', '2024-01-29 11:00:00', '2024-01-29 11:30:00', 'Signed', 1),
+(9, 21, 'Completed', '2024-01-30 09:00:00', '2024-02-04 14:00:00', '2024-02-05 10:00:00', 'MOT submitted to developer', 1),
+(9, 22, 'Completed', '2024-02-06 08:00:00', '2024-02-14 15:00:00', '2024-02-15 10:00:00', 'MOC submitted to bank', 1),
+(9, 23, 'Completed', '2024-02-16 09:00:00', '2024-02-27 14:00:00', '2024-02-28 11:00:00', 'Original title requested', 1),
+(9, 24, 'Completed', '2024-03-01 08:00:00', '2024-03-14 15:00:00', '2024-03-15 15:00:00', 'Forms stamped by LHDN', 1),
+(9, 25, 'Completed', '2024-03-16 09:00:00', '2024-03-17 14:00:00', '2024-03-18 10:00:00', 'Redemption statement obtained', 1),
+(9, 26, 'Completed', '2024-03-19 09:00:00', '2024-03-20 14:00:00', '2024-03-21 10:00:00', 'Original FA received', 1),
+(9, 27, 'Completed', '2024-03-22 09:00:00', '2024-05-04 16:00:00', '2024-05-05 14:00:00', 'Presented to Land Office', 1),
+(9, 28, 'Completed', '2024-05-08 10:00:00', '2024-05-09 15:00:00', '2024-05-10 11:00:00', 'Documents in safekeeping', 1),
+(9, 29, 'Completed', '2024-05-10 15:00:00', '2024-05-10 15:00:00', '2024-05-10 15:30:00', 'File completed', 1),
 
 -- FILE 10: POC-2024-002 (Active - 2 stages)
-(10, 20, 'Completed', '2024-04-15 09:00:00', '2024-04-16 10:00:00', '2024-04-16 11:00:00', 'Initial docs collected', 1),
-(10, 21, 'In Progress', '2024-04-17 08:00:00', '2024-04-18 10:00:00', NULL, 'Drafting in progress', 1),
+(10, 18, 'Completed', '2024-04-15 09:00:00', '2024-04-16 10:00:00', '2024-04-16 11:00:00', 'Initial docs collected', 1),
+(10, 19, 'In Progress', '2024-04-17 08:00:00', '2024-04-18 10:00:00', NULL, 'Drafting in progress', 1),
 
 -- FILE 11: DEV-2024-001 (Pending - 1 stage)
 (11, 1, 'Pending', '2024-04-01 10:00:00', NULL, NULL, 'Developer file initiated', 1),
@@ -493,70 +493,70 @@ INSERT INTO file_stages (fileId, stageId, status, startDate, submittedDate, comp
 (13, 3, 'In Progress', '2024-06-06 09:00:00', '2024-06-07 10:00:00', NULL, 'Preparing agreements', 1),
 
 -- FILE 14: LIT-2024-001 (Active - 7 stages completed, currently at stage 8)
-(14, 40, 'Completed', '2024-03-05 08:00:00', '2024-03-06 09:00:00', '2024-03-07 09:00:00', 'First meeting completed', 1),
-(14, 41, 'Completed', '2024-03-08 09:00:00', '2024-03-12 14:00:00', '2024-03-13 10:00:00', 'All documents collected', 1),
-(14, 42, 'Completed', '2024-03-14 08:00:00', '2024-03-20 15:00:00', '2024-03-21 11:00:00', 'Legal research completed', 1),
-(14, 43, 'Completed', '2024-03-22 09:00:00', '2024-03-28 16:00:00', '2024-03-29 10:00:00', 'Statement of Claim drafted', 1),
-(14, 44, 'Completed', '2024-04-01 08:00:00', '2024-04-03 14:00:00', '2024-04-04 09:00:00', 'Documents filed and served', 1),
-(14, 45, 'Completed', '2024-04-15 09:00:00', '2024-04-15 10:00:00', '2024-04-15 10:30:00', 'Case management attended', 1),
-(14, 46, 'Completed', '2024-04-20 08:00:00', '2024-05-10 15:00:00', '2024-05-11 11:00:00', 'Discovery completed', 1),
-(14, 47, 'In Progress', '2024-05-12 09:00:00', '2024-05-20 14:00:00', NULL, 'Preparing witness statements', 1),
+(14, 30, 'Completed', '2024-03-05 08:00:00', '2024-03-06 09:00:00', '2024-03-07 09:00:00', 'First meeting completed', 1),
+(14, 31, 'Completed', '2024-03-08 09:00:00', '2024-03-12 14:00:00', '2024-03-13 10:00:00', 'All documents collected', 1),
+(14, 32, 'Completed', '2024-03-14 08:00:00', '2024-03-20 15:00:00', '2024-03-21 11:00:00', 'Legal research completed', 1),
+(14, 33, 'Completed', '2024-03-22 09:00:00', '2024-03-28 16:00:00', '2024-03-29 10:00:00', 'Statement of Claim drafted', 1),
+(14, 34, 'Completed', '2024-04-01 08:00:00', '2024-04-03 14:00:00', '2024-04-04 09:00:00', 'Documents filed and served', 1),
+(14, 35, 'Completed', '2024-04-15 09:00:00', '2024-04-15 10:00:00', '2024-04-15 10:30:00', 'Case management attended', 1),
+(14, 36, 'Completed', '2024-04-20 08:00:00', '2024-05-10 15:00:00', '2024-05-11 11:00:00', 'Discovery completed', 1),
+(14, 37, 'In Progress', '2024-05-12 09:00:00', '2024-05-20 14:00:00', NULL, 'Preparing witness statements', 1),
 
 -- FILE 15: LIT-2024-002 (In Progress - 4 stages completed, currently at stage 5)
-(15, 40, 'Completed', '2024-04-20 10:00:00', '2024-04-21 11:00:00', '2024-04-22 09:00:00', 'Initial meeting done', 1),
-(15, 41, 'Completed', '2024-04-23 08:00:00', '2024-04-28 14:00:00', '2024-04-29 10:00:00', 'Documents gathered', 1),
-(15, 42, 'Completed', '2024-04-30 09:00:00', '2024-05-08 15:00:00', '2024-05-09 11:00:00', 'Research completed', 1),
-(15, 43, 'Completed', '2024-05-10 08:00:00', '2024-05-18 16:00:00', '2024-05-19 10:00:00', 'Defence drafted', 1),
-(15, 44, 'In Progress', '2024-05-20 09:00:00', '2024-05-25 14:00:00', NULL, 'Filing documents with court', 1),
+(15, 30, 'Completed', '2024-04-20 10:00:00', '2024-04-21 11:00:00', '2024-04-22 09:00:00', 'Initial meeting done', 1),
+(15, 31, 'Completed', '2024-04-23 08:00:00', '2024-04-28 14:00:00', '2024-04-29 10:00:00', 'Documents gathered', 1),
+(15, 32, 'Completed', '2024-04-30 09:00:00', '2024-05-08 15:00:00', '2024-05-09 11:00:00', 'Research completed', 1),
+(15, 33, 'Completed', '2024-05-10 08:00:00', '2024-05-18 16:00:00', '2024-05-19 10:00:00', 'Defence drafted', 1),
+(15, 34, 'In Progress', '2024-05-20 09:00:00', '2024-05-25 14:00:00', NULL, 'Filing documents with court', 1),
 
 -- FILE 16: LIT-2024-003 (Pending - 1 stage)
-(16, 40, 'Pending', '2024-05-15 09:00:00', NULL, NULL, 'Awaiting client instructions', 1),
+(16, 30, 'Pending', '2024-05-15 09:00:00', NULL, NULL, 'Awaiting client instructions', 1),
 
 -- FILE 17: SPA-2024-004 (Active - 2 stages)
 (17, 1, 'Completed', '2024-06-10 10:00:00', '2024-06-11 11:00:00', '2024-06-11 12:00:00', 'File initiated', 1),
 (17, 2, 'In Progress', '2024-06-12 09:00:00', '2024-06-13 10:00:00', NULL, 'Processing consents', 1),
 
 -- FILE 18: POT-2024-003 (Pending - 1 stage)
-(18, 20, 'Pending', '2024-07-01 09:00:00', NULL, NULL, 'Awaiting client documents', 1),
+(18, 18, 'Pending', '2024-07-01 09:00:00', NULL, NULL, 'Awaiting client documents', 1),
 
 -- ==========================================
 -- ASIAH & HISAM FILE STAGES (Company 2)
 -- ==========================================
 
--- FILE 19: SPA-2024-001 (Active - 3 stages) - Stage IDs 59-75 (company 2)
-(19, 59, 'Completed', '2024-02-15 09:00:00', '2024-02-16 10:00:00', '2024-02-16 11:00:00', 'File opened by Patricia', 2),
-(19, 60, 'Completed', '2024-02-17 08:00:00', '2024-02-20 14:00:00', '2024-02-20 15:00:00', 'Consent prep underway', 2),
-(19, 61, 'In Progress', '2024-02-21 09:00:00', '2024-02-22 10:00:00', NULL, 'Preparing for SPA signing', 2),
+-- FILE 19: SPA-2024-001 (Active - 3 stages) - Stage IDs 72-88 (company 2 CONVEYANCING)
+(19, 72, 'Completed', '2024-02-15 09:00:00', '2024-02-16 10:00:00', '2024-02-16 11:00:00', 'File opened by Patricia', 2),
+(19, 73, 'Completed', '2024-02-17 08:00:00', '2024-02-20 14:00:00', '2024-02-20 15:00:00', 'Consent prep underway', 2),
+(19, 74, 'In Progress', '2024-02-21 09:00:00', '2024-02-22 10:00:00', NULL, 'Preparing for SPA signing', 2),
 
 -- FILE 20: SPA-2024-002 (In Progress - 2 stages)
-(20, 59, 'Completed', '2024-03-25 08:00:00', '2024-03-26 09:00:00', '2024-03-26 10:00:00', 'File setup complete', 2),
-(20, 60, 'In Progress', '2024-03-27 10:00:00', '2024-03-28 11:00:00', NULL, 'Working on MOT prep', 2),
+(20, 72, 'Completed', '2024-03-25 08:00:00', '2024-03-26 09:00:00', '2024-03-26 10:00:00', 'File setup complete', 2),
+(20, 73, 'In Progress', '2024-03-27 10:00:00', '2024-03-28 11:00:00', NULL, 'Working on MOT prep', 2),
 
--- FILE 21: LOAN-2024-001 (Active - 6 stages sequential 59-64)
-(21, 59, 'Completed', '2024-02-15 10:00:00', '2024-02-16 11:00:00', '2024-02-16 12:00:00', 'Loan file opened', 2),
-(21, 60, 'Completed', '2024-02-17 09:00:00', '2024-02-18 14:00:00', '2024-02-18 15:00:00', 'Consent processed', 2),
-(21, 61, 'Completed', '2024-02-19 08:00:00', '2024-02-20 10:00:00', '2024-02-20 11:00:00', 'SPA and LA signed', 2),
-(21, 62, 'Completed', '2024-02-21 09:00:00', '2024-02-22 10:00:00', '2024-02-22 11:00:00', 'LONO sent to developer', 2),
-(21, 63, 'Completed', '2024-02-23 08:00:00', '2024-02-24 14:00:00', '2024-02-24 15:00:00', 'LA executed', 2),
-(21, 64, 'In Progress', '2024-02-25 08:00:00', '2024-02-26 10:00:00', NULL, 'FA stamping in progress', 2),
+-- FILE 21: LOAN-2024-001 (Active - 6 stages sequential 72-77)
+(21, 72, 'Completed', '2024-02-15 10:00:00', '2024-02-16 11:00:00', '2024-02-16 12:00:00', 'Loan file opened', 2),
+(21, 73, 'Completed', '2024-02-17 09:00:00', '2024-02-18 14:00:00', '2024-02-18 15:00:00', 'Consent processed', 2),
+(21, 74, 'Completed', '2024-02-19 08:00:00', '2024-02-20 10:00:00', '2024-02-20 11:00:00', 'SPA and LA signed', 2),
+(21, 75, 'Completed', '2024-02-21 09:00:00', '2024-02-22 10:00:00', '2024-02-22 11:00:00', 'LONO sent to developer', 2),
+(21, 76, 'Completed', '2024-02-23 08:00:00', '2024-02-24 14:00:00', '2024-02-24 15:00:00', 'LA executed', 2),
+(21, 77, 'In Progress', '2024-02-25 08:00:00', '2024-02-26 10:00:00', NULL, 'FA stamping in progress', 2),
 
--- FILE 22: POT-2024-001 (Active - 3 stages)
-(22, 78, 'Completed', '2024-04-10 09:00:00', '2024-04-11 10:00:00', '2024-04-11 11:00:00', 'Documents requested', 2),
-(22, 79, 'Completed', '2024-04-12 08:00:00', '2024-04-14 11:00:00', '2024-04-14 12:00:00', 'Docs drafted and appointment set', 2),
-(22, 80, 'In Progress', '2024-04-15 10:00:00', '2024-04-16 11:00:00', NULL, 'Signing in progress', 2),
+-- FILE 22: POT-2024-001 (Active - 3 stages) - Stage IDs 89-100 (company 2 POT_POC)
+(22, 89, 'Completed', '2024-04-10 09:00:00', '2024-04-11 10:00:00', '2024-04-11 11:00:00', 'Documents requested', 2),
+(22, 90, 'Completed', '2024-04-12 08:00:00', '2024-04-14 11:00:00', '2024-04-14 12:00:00', 'Docs drafted and appointment set', 2),
+(22, 91, 'In Progress', '2024-04-15 10:00:00', '2024-04-16 11:00:00', NULL, 'Signing in progress', 2),
 
 -- FILE 23: POC-2024-001 (Pending - 1 stage)
-(23, 78, 'Pending', '2024-05-20 10:00:00', NULL, NULL, 'Awaiting initial documents', 2),
+(23, 89, 'Pending', '2024-05-20 10:00:00', NULL, NULL, 'Awaiting initial documents', 2),
 
 -- FILE 24: DEV-2024-001 (Active - 2 stages)
-(24, 59, 'Completed', '2024-06-15 08:00:00', '2024-06-16 09:00:00', '2024-06-16 10:00:00', 'Developer file opened', 2),
-(24, 60, 'In Progress', '2024-06-17 10:00:00', '2024-06-18 11:00:00', NULL, 'Processing developer consents', 2),
+(24, 72, 'Completed', '2024-06-15 08:00:00', '2024-06-16 09:00:00', '2024-06-16 10:00:00', 'Developer file opened', 2),
+(24, 73, 'In Progress', '2024-06-17 10:00:00', '2024-06-18 11:00:00', NULL, 'Processing developer consents', 2),
 
--- FILE 25: LIT-2024-001 (Active - 3 stages, currently at stage 4) - Stage IDs 98-112 (company 2)
-(25, 98, 'Completed', '2024-05-10 09:00:00', '2024-05-11 10:00:00', '2024-05-12 11:00:00', 'First meeting completed', 2),
-(25, 99, 'Completed', '2024-05-13 08:00:00', '2024-05-18 14:00:00', '2024-05-19 10:00:00', 'Documents collected', 2),
-(25, 100, 'Completed', '2024-05-20 09:00:00', '2024-05-28 15:00:00', '2024-05-29 11:00:00', 'Legal research done', 2),
-(25, 101, 'In Progress', '2024-05-30 08:00:00', '2024-06-05 14:00:00', NULL, 'Drafting court documents', 2);
+-- FILE 25: LIT-2024-001 (Active - 3 stages, currently at stage 4) - Stage IDs 101-115 (company 2 CIVIL_SYARIAH)
+(25, 101, 'Completed', '2024-05-10 09:00:00', '2024-05-11 10:00:00', '2024-05-12 11:00:00', 'First meeting completed', 2),
+(25, 102, 'Completed', '2024-05-13 08:00:00', '2024-05-18 14:00:00', '2024-05-19 10:00:00', 'Documents collected', 2),
+(25, 103, 'Completed', '2024-05-20 09:00:00', '2024-05-28 15:00:00', '2024-05-29 11:00:00', 'Legal research done', 2),
+(25, 104, 'In Progress', '2024-05-30 08:00:00', '2024-06-05 14:00:00', NULL, 'Drafting court documents', 2);
 
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;
