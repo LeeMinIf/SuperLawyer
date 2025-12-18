@@ -117,7 +117,7 @@ CREATE TABLE IF NOT EXISTS challenge_results (
   totalRevenue DECIMAL(15, 2) DEFAULT 0,
 
   -- Ranking
-  rank INT,
+  ranking INT COMMENT 'Position in the challenge leaderboard',
   score DECIMAL(15, 2) COMMENT 'Score based on challenge metric',
 
   lastUpdated DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -128,7 +128,7 @@ CREATE TABLE IF NOT EXISTS challenge_results (
 
   UNIQUE KEY unique_challenge_result (challengeId, participantType, agencyId, agentId),
   INDEX idx_challengeId (challengeId),
-  INDEX idx_rank (rank),
+  INDEX idx_ranking (ranking),
   INDEX idx_score (score)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
