@@ -241,6 +241,8 @@ export async function PUT(
     const fileId = parseInt(id)
     const companyId = Number(session.user.companyId)
 
+    console.log('🔧 [PUT /api/files/:id/stages] Request received:', { fileId, companyId })
+
     // Verify file belongs to user's company
     const file = await queryOne(`
       SELECT files.*, files.fileType
@@ -250,13 +252,17 @@ export async function PUT(
     `, [fileId, companyId])
 
     if (!file) {
+      console.log('❌ [PUT /api/files/:id/stages] File not found')
       return NextResponse.json({ success: false, error: "File not found" }, { status: 404 })
     }
 
     const body = await req.json()
     const { fileStageId, startDate, submittedDate, completedDate, remarks, status } = body
 
+    console.log('📥 [PUT /api/files/:id/stages] Request body:', body)
+
     if (!fileStageId) {
+      console.log('❌ [PUT /api/files/:id/stages] fileStageId is missing')
       return NextResponse.json({ success: false, error: "fileStageId is required" }, { status: 400 })
     }
 
@@ -268,7 +274,10 @@ export async function PUT(
       WHERE fs.id = ? AND fs.fileId = ? AND fs.companyId = ?
     `, [fileStageId, fileId, companyId])
 
+    console.log('🔍 [PUT /api/files/:id/stages] Existing file stage:', existingFileStage)
+
     if (!existingFileStage) {
+      console.log('❌ [PUT /api/files/:id/stages] File stage not found')
       return NextResponse.json({ success: false, error: "File stage not found" }, { status: 404 })
     }
 
@@ -277,48 +286,60 @@ export async function PUT(
     // ===================================================================
 
     // Only validate if status is being changed to 'Completed'
+    console.log('🔍 [PUT /api/files/:id/stages] Checking sequential validation:', {
+      newStatus: status,
+      currentStatus: existingFileStage.status,
+      shouldValidate: status === 'Completed' && existingFileStage.status !== 'Completed'
+    })
+
     if (status === 'Completed' && existingFileStage.status !== 'Completed') {
-      // Get all completed stages for this file
-      const completedStages = await query(`
+      // Get all stages for THIS FILE (not all stages in category)
+      const fileStagesWithMaster = await query(`
         SELECT
+          fs.id as fileStageId,
           fs.stageId,
+          fs.status,
           sm.sequenceOrder,
+          sm.stageName,
           sm.category
         FROM file_stages fs
         INNER JOIN stage_masters sm ON fs.stageId = sm.id
         WHERE fs.fileId = ?
-          AND fs.status = 'Completed'
-          AND fs.id != ?
         ORDER BY sm.sequenceOrder ASC
-      `, [fileId, fileStageId])
+      `, [fileId])
 
-      // Get all stages for this category, ordered by sequence
-      const allStagesForCategory = await query(`
-        SELECT *
-        FROM stage_masters
-        WHERE companyId = ?
-          AND category = ?
-        ORDER BY sequenceOrder ASC
-      `, [companyId, existingFileStage.category])
+      console.log('🔍 [PUT /api/files/:id/stages] File stages:', fileStagesWithMaster)
 
-      // Find the position of the current stage in the sequence
-      const currentStageIndex = allStagesForCategory.findIndex(
-        (s: any) => s.sequenceOrder === existingFileStage.sequenceOrder
+      // Find the current stage being updated
+      const currentStageEntry = fileStagesWithMaster.find(
+        (s: any) => s.fileStageId === fileStageId
       )
 
-      // Check if previous stages are completed
-      if (currentStageIndex > 0) {
-        const previousStages = allStagesForCategory.slice(0, currentStageIndex)
-        const completedStageIds = completedStages.map((cs: any) => cs.stageId)
+      if (!currentStageEntry) {
+        return NextResponse.json({
+          success: false,
+          error: "Current stage not found in file stages",
+        }, { status: 400 })
+      }
 
-        for (const prevStage of previousStages) {
-          if (!completedStageIds.includes(prevStage.id)) {
-            return NextResponse.json({
-              success: false,
-              error: `Cannot complete stage "${existingFileStage.stageName}". Please complete stage "${prevStage.stageName}" first (sequence ${prevStage.sequenceOrder}).`,
-            }, { status: 400 })
-          }
-        }
+      // Get all stages that come BEFORE the current stage (in this file only)
+      const previousStagesInFile = fileStagesWithMaster.filter(
+        (s: any) => s.sequenceOrder < currentStageEntry.sequenceOrder
+      )
+
+      console.log('🔍 [PUT /api/files/:id/stages] Previous stages in file:', previousStagesInFile)
+
+      // Check if all previous stages in THIS FILE are completed
+      const incompletePreviousStages = previousStagesInFile.filter(
+        (s: any) => s.status !== 'Completed'
+      )
+
+      if (incompletePreviousStages.length > 0) {
+        const firstIncomplete = incompletePreviousStages[0]
+        return NextResponse.json({
+          success: false,
+          error: `Cannot complete stage "${existingFileStage.stageName}". Please complete stage "${firstIncomplete.stageName}" first (sequence ${firstIncomplete.sequenceOrder}).`,
+        }, { status: 400 })
       }
     }
 
@@ -348,6 +369,7 @@ export async function PUT(
     }
 
     if (updates.length === 0) {
+      console.log('❌ [PUT /api/files/:id/stages] No fields to update')
       return NextResponse.json({ success: false, error: "No fields to update" }, { status: 400 })
     }
 
@@ -355,6 +377,11 @@ export async function PUT(
     values.push(fileStageId)
     values.push(fileId)
     values.push(companyId)
+
+    console.log('💾 [PUT /api/files/:id/stages] Executing update:', {
+      updates: updates.join(', '),
+      values
+    })
 
     // Execute update
     await execute(`
@@ -376,13 +403,15 @@ export async function PUT(
       WHERE fs.id = ?
     `, [fileStageId])
 
+    console.log('✅ [PUT /api/files/:id/stages] Update successful:', updatedFileStage)
+
     return NextResponse.json({
       success: true,
       data: updatedFileStage,
       message: "Stage progress updated successfully",
     })
   } catch (error: any) {
-    console.error("Error updating file stage:", error)
+    console.error("❌ [PUT /api/files/:id/stages] Error:", error)
     return NextResponse.json({ success: false, error: error.message }, { status: 500 })
   }
 }
