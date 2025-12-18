@@ -29,7 +29,8 @@ export async function GET(
   try {
     // Require authentication
     const session = await requireAuth()
-    const companyId = parseInt(session.user.companyId as string)
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
 
     const { id } = await params;
     const clientId = parseInt(id)
@@ -38,15 +39,27 @@ export async function GET(
       return errorResponse("Invalid client ID", 400)
     }
 
-    // Fetch client with company isolation
-    const clientData = await queryOne(`
-      SELECT
-        c.*,
-        comp.name AS company_name
-      FROM clients c
-      LEFT JOIN companies comp ON c.companyId = comp.id
-      WHERE c.id = ? AND c.companyId = ?
-    `, [clientId, companyId])
+    // Fetch client (SuperAdmin can see all, others restricted to their company)
+    let clientData
+    if (userRole === 'SuperAdmin') {
+      clientData = await queryOne(`
+        SELECT
+          c.*,
+          comp.name AS company_name
+        FROM clients c
+        LEFT JOIN companies comp ON c.companyId = comp.id
+        WHERE c.id = ?
+      `, [clientId])
+    } else {
+      clientData = await queryOne(`
+        SELECT
+          c.*,
+          comp.name AS company_name
+        FROM clients c
+        LEFT JOIN companies comp ON c.companyId = comp.id
+        WHERE c.id = ? AND c.companyId = ?
+      `, [clientId, companyId])
+    }
 
     if (!clientData) {
       return errorResponse("Client not found", 404)
@@ -110,7 +123,8 @@ export async function PUT(
   try {
     // Require authentication
     const session = await requireAuth()
-    const companyId = parseInt(session.user.companyId as string)
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
 
     const { id } = await params;
     const clientId = parseInt(id)
@@ -122,28 +136,35 @@ export async function PUT(
     // Parse request body
     const body = await req.json()
 
-    // Ensure companyId cannot be changed
-    body.companyId = companyId
-
-    // Validate input data (partial schema for updates)
-    const validatedData = clientSchema.partial().parse(body)
-
-    // Check if client exists and belongs to user's company
-    const existingClient = await queryOne(`
-      SELECT * FROM clients
-      WHERE id = ? AND companyId = ?
-    `, [clientId, companyId])
+    // Check if client exists (SuperAdmin can edit any, others restricted to their company)
+    let existingClient
+    if (userRole === 'SuperAdmin') {
+      existingClient = await queryOne(`
+        SELECT * FROM clients WHERE id = ?
+      `, [clientId])
+    } else {
+      existingClient = await queryOne(`
+        SELECT * FROM clients
+        WHERE id = ? AND companyId = ?
+      `, [clientId, companyId])
+    }
 
     if (!existingClient) {
       return errorResponse("Client not found", 404)
     }
+
+    // Ensure companyId cannot be changed (keep original company)
+    body.companyId = existingClient.companyId
+
+    // Validate input data (partial schema for updates)
+    const validatedData = clientSchema.partial().parse(body)
 
     // Check for duplicate NRIC (if updating NRIC)
     if (validatedData.nric && validatedData.nric !== existingClient.nric) {
       const duplicate = await queryOne(`
         SELECT id FROM clients
         WHERE companyId = ? AND nric = ? AND id != ?
-      `, [companyId, validatedData.nric, clientId])
+      `, [existingClient.companyId, validatedData.nric, clientId])
 
       if (duplicate) {
         return errorResponse("Client with this NRIC already exists", 409)
@@ -226,8 +247,8 @@ export async function DELETE(
   try {
     // Require authentication
     const session = await requireAuth()
-    const companyId = parseInt(session.user.companyId as string)
-    const role = session.user.role
+    const userRole = session.user.role
+    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
 
     const { id } = await params;
     const clientId = parseInt(id)
@@ -236,16 +257,29 @@ export async function DELETE(
       return errorResponse("Invalid client ID", 400)
     }
 
-    // Check if client exists and belongs to user's company
-    const existingClient = await queryOne(`
-      SELECT
-        c.*,
-        COUNT(f.id) AS file_count
-      FROM clients c
-      LEFT JOIN files f ON c.id = f.clientId
-      WHERE c.id = ? AND c.companyId = ?
-      GROUP BY c.id
-    `, [clientId, companyId])
+    // Check if client exists (SuperAdmin can delete any, others restricted to their company)
+    let existingClient
+    if (userRole === 'SuperAdmin') {
+      existingClient = await queryOne(`
+        SELECT
+          c.*,
+          COUNT(f.id) AS file_count
+        FROM clients c
+        LEFT JOIN files f ON c.id = f.clientId
+        WHERE c.id = ?
+        GROUP BY c.id
+      `, [clientId])
+    } else {
+      existingClient = await queryOne(`
+        SELECT
+          c.*,
+          COUNT(f.id) AS file_count
+        FROM clients c
+        LEFT JOIN files f ON c.id = f.clientId
+        WHERE c.id = ? AND c.companyId = ?
+        GROUP BY c.id
+      `, [clientId, companyId])
+    }
 
     if (!existingClient) {
       return errorResponse("Client not found", 404)
@@ -259,8 +293,8 @@ export async function DELETE(
       )
     }
 
-    // Only Admins and Managers can delete clients
-    if (role !== "Admin" && role !== "Manager") {
+    // Only SuperAdmin, Admins and Managers can delete clients
+    if (userRole !== "SuperAdmin" && userRole !== "Admin" && userRole !== "Manager") {
       return errorResponse("Insufficient permissions to delete clients", 403)
     }
 

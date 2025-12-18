@@ -10,11 +10,19 @@ import { useForm } from "react-hook-form"
 import { zodResolver } from "@hookform/resolvers/zod"
 import { z } from "zod"
 import { useRouter } from "next/navigation"
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import { useSession } from "next-auth/react"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
 
 // Validation schema
 const clientFormSchema = z.object({
@@ -23,9 +31,15 @@ const clientFormSchema = z.object({
   phone: z.string().optional(),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
   address: z.string().optional(),
+  companyId: z.number().optional(), // SuperAdmin must select company
 })
 
 type ClientFormValues = z.infer<typeof clientFormSchema>
+
+interface Company {
+  id: number
+  name: string
+}
 
 interface ClientFormProps {
   clientId?: number
@@ -36,11 +50,33 @@ interface ClientFormProps {
 export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
   const router = useRouter()
   const [loading, setLoading] = useState(false)
+  const { data: session } = useSession()
+  const [companies, setCompanies] = useState<Company[]>([])
+  const [selectedCompanyId, setSelectedCompanyId] = useState<number | undefined>(initialData?.companyId)
+
+  const isSuperAdmin = session?.user?.role === "SuperAdmin"
+
+  // Fetch companies list for SuperAdmin
+  useEffect(() => {
+    if (isSuperAdmin) {
+      fetch("/api/superadmin/companies")
+        .then((res) => res.json())
+        .then((result) => {
+          if (result.success) {
+            setCompanies(result.data)
+          }
+        })
+        .catch((error) => {
+          console.error("Error fetching companies:", error)
+        })
+    }
+  }, [isSuperAdmin])
 
   const {
     register,
     handleSubmit,
     formState: { errors },
+    setValue,
   } = useForm<ClientFormValues>({
     resolver: zodResolver(clientFormSchema),
     defaultValues: initialData,
@@ -50,6 +86,19 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
     try {
       setLoading(true)
 
+      // For SuperAdmin, validate that companyId is selected
+      if (isSuperAdmin && !selectedCompanyId) {
+        alert("Please select a company")
+        setLoading(false)
+        return
+      }
+
+      // Add companyId to the data for SuperAdmin
+      const submitData = {
+        ...data,
+        ...(isSuperAdmin && { companyId: selectedCompanyId }),
+      }
+
       const url = mode === "create" ? "/api/clients" : `/api/clients/${clientId}`
       const method = mode === "create" ? "POST" : "PUT"
 
@@ -58,13 +107,18 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
         headers: {
           "Content-Type": "application/json",
         },
-        body: JSON.stringify(data),
+        body: JSON.stringify(submitData),
       })
 
       const result = await response.json()
 
       if (result.success) {
-        router.push(`/dashboard/clients/${result.data.id}`)
+        // Redirect to clients list page after create, or back to detail page after edit
+        if (mode === "create") {
+          router.push("/dashboard/clients")
+        } else {
+          router.push(`/dashboard/clients/${result.data.id}`)
+        }
         router.refresh()
       } else {
         alert(`Failed to ${mode} client: ${result.error}`)
@@ -86,6 +140,35 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Company Selector - SuperAdmin Only */}
+            {isSuperAdmin && (
+              <div className="md:col-span-2">
+                <Label htmlFor="company">Company *</Label>
+                <Select
+                  value={selectedCompanyId?.toString()}
+                  onValueChange={(value) => {
+                    const companyId = parseInt(value)
+                    setSelectedCompanyId(companyId)
+                    setValue("companyId", companyId)
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select company" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {companies.map((company) => (
+                      <SelectItem key={company.id} value={company.id.toString()}>
+                        {company.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {isSuperAdmin && !selectedCompanyId && (
+                  <p className="text-sm text-red-600 mt-1">Company is required</p>
+                )}
+              </div>
+            )}
+
             <div className="md:col-span-2">
               <Label htmlFor="name">Client Name *</Label>
               <Input

@@ -182,6 +182,7 @@ export default async function DashboardPage() {
           <h1 className="text-3xl font-bold text-foreground">{getDashboardTitle()}</h1>
           <p className="text-muted-foreground">{getDashboardSubtitle()}</p>
         </div>
+        {/* Only show New File button for Admin and Manager (hide for SuperAdmin) */}
         {(userRole === 'Admin' || userRole === 'Manager') && (
           <Link href="/dashboard/new-file">
             <Button className="bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-700 hover:to-indigo-700 text-white shadow-lg">
@@ -346,37 +347,6 @@ export default async function DashboardPage() {
         </Card>
       </div>
 
-      {/* User Information */}
-      <Card>
-        <CardHeader>
-          <CardTitle>User Information</CardTitle>
-          <CardDescription>Your account details</CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-2">
-          <div className="flex justify-between">
-            <span className="font-medium text-foreground">Name:</span>
-            <span className="text-foreground">{session?.user?.name}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="font-medium text-foreground">Email:</span>
-            <span className="text-foreground">{session?.user?.email}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="font-medium text-foreground">Role:</span>
-            <span className="rounded-full bg-blue-100 dark:bg-blue-900 px-3 py-1 text-xs font-medium text-blue-800 dark:text-blue-200">
-              {session?.user?.role}
-            </span>
-          </div>
-          <div className="flex justify-between">
-            <span className="font-medium text-foreground">Department:</span>
-            <span className="text-foreground">{session?.user?.department}</span>
-          </div>
-          <div className="flex justify-between">
-            <span className="font-medium text-foreground">Company:</span>
-            <span className="text-foreground">{session?.user?.companyName}</span>
-          </div>
-        </CardContent>
-      </Card>
     </div>
   )
 }

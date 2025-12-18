@@ -108,15 +108,17 @@ export async function POST(
     // SEQUENTIAL VALIDATION - Cannot skip stages
     // ===================================================================
 
-    // Get all completed stages for this file
-    const completedStages = await query(`
+    // Get all existing stages for this file (any status)
+    // We check if stage EXISTS, not just if it's completed
+    // This allows flexibility: user can add "In Progress" then later add next stage
+    const existingStages = await query(`
       SELECT
         fs.stageId,
         sm.sequenceOrder,
         sm.category
       FROM file_stages fs
       INNER JOIN stage_masters sm ON fs.stageId = sm.id
-      WHERE fs.fileId = ? AND fs.status = 'Completed'
+      WHERE fs.fileId = ?
       ORDER BY sm.sequenceOrder ASC
     `, [fileId])
 
@@ -146,18 +148,18 @@ export async function POST(
       }, { status: 400 })
     }
 
-    // Check if previous stages are completed
+    // Check if previous stages exist (not necessarily completed, just need to exist)
     if (newStageIndex > 0) {
       // Get all previous stages in sequence
       const previousStages = allStagesForType.slice(0, newStageIndex)
-      const completedStageIds = completedStages.map((cs: any) => cs.stageId)
+      const existingStageIds = existingStages.map((es: any) => es.stageId)
 
-      // Check if all previous stages are completed
+      // Check if all previous stages have been added
       for (const prevStage of previousStages) {
-        if (!completedStageIds.includes(prevStage.id)) {
+        if (!existingStageIds.includes(prevStage.id)) {
           return NextResponse.json({
             success: false,
-            error: `Cannot skip to stage "${newStage.stageName}". Please complete stage "${prevStage.stageName}" first (sequence ${prevStage.sequenceOrder}).`,
+            error: `Cannot skip to stage "${newStage.stageName}". Please add stage "${prevStage.stageName}" first (sequence ${prevStage.sequenceOrder}).`,
           }, { status: 400 })
         }
       }
@@ -169,12 +171,21 @@ export async function POST(
       WHERE fileId = ? AND stageId = ?
     `, [fileId, stageId])
 
+    let fileStageId: number
+
     if (existingFileStage) {
-      return NextResponse.json({
-        success: false,
-        error: "This stage has already been added to the file",
-      }, { status: 400 })
-    }
+      // Stage exists - UPDATE it instead of inserting
+      await execute(`
+        UPDATE file_stages
+        SET date = ?, remarks = ?, status = ?, updatedAt = NOW()
+        WHERE fileId = ? AND stageId = ?
+      `, [
+        date || existingFileStage.date,
+        remarks || existingFileStage.remarks,
+        status || existingFileStage.status,
+        fileId,
+        stageId
+      ])
 
     // Create file stage entry
     const fileStageId = await insert(`
@@ -192,14 +203,41 @@ export async function POST(
     ])
 
     // Update file's current stage
-    await query(`
+    await execute(`
       UPDATE files
       SET currentStageId = ?
       WHERE id = ?
     `, [stageId, fileId])
 
-    // Fetch created file stage with stage details
-    const createdFileStage = await queryOne(`
+    // ===================================================================
+    // AUTO-CREATE NEXT STAGE AS "IN PROGRESS" (if current stage is "Completed")
+    // ===================================================================
+    if (status === 'Completed') {
+      // Find the next stage in sequence
+      const nextStageIndex = newStageIndex + 1
+      if (nextStageIndex < allStagesForType.length) {
+        const nextStage = allStagesForType[nextStageIndex]
+
+        // Check if next stage already exists
+        const nextStageExists = await queryOne(`
+          SELECT * FROM file_stages
+          WHERE fileId = ? AND stageId = ?
+        `, [fileId, nextStage.id])
+
+        if (!nextStageExists) {
+          // Auto-create next stage as "In Progress"
+          await insert(`
+            INSERT INTO file_stages (fileId, stageId, date, remarks, status)
+            VALUES (?, ?, NULL, NULL, 'In Progress')
+          `, [fileId, nextStage.id])
+
+          console.log(`✅ Auto-created next stage "${nextStage.stageName}" as "In Progress"`)
+        }
+      }
+    }
+
+    // Fetch updated/created file stage with stage details
+    const updatedFileStage = await queryOne(`
       SELECT
         fs.*,
         sm.stageCode,
@@ -213,8 +251,10 @@ export async function POST(
 
     return NextResponse.json({
       success: true,
-      data: createdFileStage,
-      message: "Stage progress added successfully",
+      data: updatedFileStage,
+      message: existingFileStage
+        ? "Stage updated successfully"
+        : "Stage added successfully",
     })
   } catch (error: any) {
     console.error("Error creating file stage:", error)

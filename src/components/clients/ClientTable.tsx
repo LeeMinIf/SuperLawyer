@@ -6,6 +6,7 @@
  * Follows DRY principles from FileTable component
  */
 
+import { useState } from "react"
 import Link from "next/link"
 import {
   DropdownMenu,
@@ -15,6 +16,7 @@ import {
 } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { MoreHorizontal, Eye, Edit, Trash2 } from "lucide-react"
+import { DeleteClientDialog } from "./DeleteClientDialog"
 
 interface ClientData {
   id: number
@@ -35,6 +37,22 @@ interface ClientTableProps {
 }
 
 export function ClientTable({ clients, onDelete, userRole }: ClientTableProps) {
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
+  const [clientToDelete, setClientToDelete] = useState<{ id: number; name: string } | null>(null)
+
+  const handleDeleteClick = (client: ClientData) => {
+    setClientToDelete({ id: client.id, name: client.name })
+    setDeleteDialogOpen(true)
+  }
+
+  const handleDeleteConfirm = () => {
+    if (clientToDelete && onDelete) {
+      onDelete(clientToDelete.id)
+    }
+    setDeleteDialogOpen(false)
+    setClientToDelete(null)
+  }
+
   if (clients.length === 0) {
     return (
       <div className="text-center py-12">
@@ -105,7 +123,7 @@ export function ClientTable({ clients, onDelete, userRole }: ClientTableProps) {
                         </DropdownMenuItem>
                         {onDelete && (
                           <DropdownMenuItem
-                            onClick={() => onDelete(client.id)}
+                            onClick={() => handleDeleteClick(client)}
                             className="text-red-600 cursor-pointer"
                           >
                             <Trash2 className="mr-2 h-4 w-4" />
@@ -121,6 +139,14 @@ export function ClientTable({ clients, onDelete, userRole }: ClientTableProps) {
           ))}
         </tbody>
       </table>
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteClientDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        onConfirm={handleDeleteConfirm}
+        clientName={clientToDelete?.name}
+      />
     </div>
   )
 }
