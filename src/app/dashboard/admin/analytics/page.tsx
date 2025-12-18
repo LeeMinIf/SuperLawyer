@@ -1,29 +1,33 @@
 'use client';
 
 import { BarChart3 } from 'lucide-react';
-import { Card, CardContent } from '@/components/ui/card';
+import { ComingSoon } from '@/components/common/ComingSoon';
 
 export default function AnalyticsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight">Analytics</h1>
-        <p className="mt-2 text-muted-foreground">
+        <h1 className="text-3xl font-bold tracking-tight text-text-primary">
+          Analytics & Reports
+        </h1>
+        <p className="mt-2 text-text-secondary">
           View system usage and performance metrics
         </p>
       </div>
 
-      <Card>
-        <CardContent className="flex h-96 items-center justify-center">
-          <div className="text-center">
-            <BarChart3 className="mx-auto h-12 w-12 text-muted-foreground" />
-            <h3 className="mt-4 text-lg font-semibold">Coming Soon</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Analytics dashboard will be available soon.
-            </p>
-          </div>
-        </CardContent>
-      </Card>
+      <ComingSoon
+        title="Analytics Dashboard"
+        description="We're developing a powerful analytics system to help you track performance, user activity, and business insights in real-time."
+        icon={<BarChart3 className="h-16 w-16 text-primary/60" />}
+        features={[
+          'Real-time file processing metrics',
+          'User activity and productivity tracking',
+          'Department performance analytics',
+          'Revenue and financial reports',
+          'Custom report builder',
+          'Data export and visualization',
+        ]}
+      />
     </div>
   );
 }
