@@ -125,9 +125,17 @@ export async function GET(
       }))
     }
 
+    // Determine category based on file type
+    const category = file.fileType === 'POT' || file.fileType === 'POC' ? 'POT_POC' :
+                     file.fileType === 'SPA' ? 'SPA' :
+                     file.fileType === 'LOAN' ? 'LOAN' :
+                     file.fileType === 'Litigation' ? 'LITIGATION' :
+                     file.fileType === 'Developer' ? 'DEVELOPER' :
+                     'SPA' // default
+
     // Get all stages for complete timeline
     const allStages = await query(`
-      SELECT
+      SELECT DISTINCT
         id,
         stageCode,
         stageName,
@@ -135,9 +143,9 @@ export async function GET(
         sequenceOrder
       FROM stage_masters
       WHERE companyId = ?
-        AND (category = ? OR fileType = ?)
+        AND category = ?
       ORDER BY sequenceOrder ASC
-    `, [file.client.companyId || 1, file.fileType, file.fileType])
+    `, [file.client.companyId || 1, category])
 
     const stageMap = new Map(
       file.fileStages.map((fs: any) => [fs.stage.id, fs])

@@ -130,17 +130,24 @@ export async function POST(req: NextRequest) {
     // (based on the stages it's already gone through)
     let allStages = []
 
+    // Determine category based on file type
+    const category = file.fileType === 'POT' || file.fileType === 'POC' ? 'POT_POC' :
+                     file.fileType === 'SPA' || file.fileType === 'LOAN' ? 'CONVEYANCING' :
+                     file.fileType === 'Litigation' ? 'CIVIL_SYARIAH' :
+                     file.fileType === 'Developer' ? 'SMALL_ESTATE' :
+                     'CONVEYANCING' // default
+
     if (usedStageIds.length > 0) {
       // Get the first stage this file used
       const firstStage = file.fileStages
         .sort((a: any, b: any) => a.stage.sequenceOrder - b.stage.sequenceOrder)[0]
 
       // Get all stages in the same workflow (same stageCode prefix)
-      // For example: LOD01, LOD02, etc. all have "LOD" prefix
-      const workflowPrefix = firstStage.stage.stageCode.match(/^[A-Z]+/)?.[0] || ''
+      // For example: POT-01, POT-02, etc. all have "POT" prefix
+      const workflowPrefix = firstStage.stage.stageCode.match(/^[A-Z-]+/)?.[0] || ''
 
       allStages = await query(`
-        SELECT
+        SELECT DISTINCT
           id,
           stageCode,
           stageName,
@@ -148,14 +155,14 @@ export async function POST(req: NextRequest) {
           sequenceOrder
         FROM stage_masters
         WHERE companyId = ?
-          AND fileType = ?
+          AND category = ?
           AND stageCode LIKE ?
         ORDER BY sequenceOrder ASC
-      `, [file.client.companyId || 1, file.fileType, `${workflowPrefix}%`])
+      `, [file.client.companyId || 1, category, `${workflowPrefix}%`])
     } else {
-      // No stages yet - show stages for the current file type
+      // No stages yet - show all stages for the category
       allStages = await query(`
-        SELECT
+        SELECT DISTINCT
           id,
           stageCode,
           stageName,
@@ -163,10 +170,9 @@ export async function POST(req: NextRequest) {
           sequenceOrder
         FROM stage_masters
         WHERE companyId = ?
-          AND fileType = ?
+          AND category = ?
         ORDER BY sequenceOrder ASC
-        LIMIT 10
-      `, [file.client.companyId || 1, file.fileType])
+      `, [file.client.companyId || 1, category])
     }
 
     // Map file stages to complete timeline
@@ -184,7 +190,9 @@ export async function POST(req: NextRequest) {
         stageDescription: stage.stageDescription,
         sequenceOrder: stage.sequenceOrder,
         status: fileStage?.status || 'Pending',
-        date: fileStage?.date || null,
+        startDate: fileStage?.startDate || null,
+        submittedDate: fileStage?.submittedDate || null,
+        completedDate: fileStage?.completedDate || null,
         remarks: fileStage?.remarks || null,
         isCompleted: fileStage?.status === 'Completed',
         isCurrent: fileStage?.status === 'In Progress', // Only "In Progress" is current

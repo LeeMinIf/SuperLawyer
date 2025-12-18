@@ -24,7 +24,6 @@ interface Stage {
   stageName: string
   stageDescription?: string | null
   category: string
-  fileType?: string | null
   sequenceOrder: number
 }
 
@@ -36,14 +35,24 @@ interface StageTableProps {
   readOnly?: boolean
 }
 
-// File type badge colors
-const fileTypeColors: Record<string, string> = {
-  SPA: "bg-blue-100 text-blue-800",
-  LOAN: "bg-green-100 text-green-800",
-  POT: "bg-purple-100 text-purple-800",
-  POC: "bg-pink-100 text-pink-800",
-  Litigation: "bg-red-100 text-red-800",
-  Developer: "bg-orange-100 text-orange-800",
+// Category badge colors
+const categoryColors: Record<string, string> = {
+  CONVEYANCING: "bg-blue-100 text-blue-800",
+  POT_POC: "bg-purple-100 text-purple-800",
+  CIVIL_SYARIAH: "bg-red-100 text-red-800",
+  SMALL_ESTATE: "bg-green-100 text-green-800",
+  ORDER_FOR_SALE: "bg-orange-100 text-orange-800",
+  LETTER_OF_DEMAND: "bg-yellow-100 text-yellow-800",
+}
+
+// Category display names
+const categoryNames: Record<string, string> = {
+  CONVEYANCING: "Conveyancing",
+  POT_POC: "POT/POC",
+  CIVIL_SYARIAH: "Civil/Syariah",
+  SMALL_ESTATE: "Small Estate",
+  ORDER_FOR_SALE: "Order for Sale",
+  LETTER_OF_DEMAND: "Letter of Demand",
 }
 
 export function StageTable({ stages, onEdit, onDelete, isAdmin = false, readOnly = false }: StageTableProps) {
@@ -63,9 +72,8 @@ export function StageTable({ stages, onEdit, onDelete, isAdmin = false, readOnly
         <TableHeader>
           <TableRow>
             <TableHead className="w-[100px]">Code</TableHead>
-            <TableHead className="w-[120px]">File Type</TableHead>
+            <TableHead className="w-[150px]">Category</TableHead>
             <TableHead>Stage Name</TableHead>
-            <TableHead className="hidden md:table-cell">Category</TableHead>
             <TableHead className="w-[80px] text-center">Order</TableHead>
             {!readOnly && <TableHead className="w-[120px] text-right">Actions</TableHead>}
           </TableRow>
@@ -75,16 +83,12 @@ export function StageTable({ stages, onEdit, onDelete, isAdmin = false, readOnly
             <TableRow key={stage.id}>
               <TableCell className="font-mono text-sm">{stage.stageCode}</TableCell>
               <TableCell>
-                {stage.fileType ? (
-                  <Badge
-                    variant="secondary"
-                    className={fileTypeColors[stage.fileType] || "bg-gray-100 text-gray-800"}
-                  >
-                    {stage.fileType}
-                  </Badge>
-                ) : (
-                  <span className="text-muted-foreground text-sm">All</span>
-                )}
+                <Badge
+                  variant="secondary"
+                  className={categoryColors[stage.category] || "bg-gray-100 text-gray-800"}
+                >
+                  {categoryNames[stage.category] || stage.category}
+                </Badge>
               </TableCell>
               <TableCell>
                 <div>
@@ -95,9 +99,6 @@ export function StageTable({ stages, onEdit, onDelete, isAdmin = false, readOnly
                     </p>
                   )}
                 </div>
-              </TableCell>
-              <TableCell className="hidden md:table-cell">
-                <Badge variant="outline">{stage.category}</Badge>
               </TableCell>
               <TableCell className="text-center">{stage.sequenceOrder}</TableCell>
               {!readOnly && (

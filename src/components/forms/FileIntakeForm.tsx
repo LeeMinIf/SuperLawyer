@@ -37,6 +37,7 @@ import {
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
+import { Combobox } from "@/components/ui/combobox"
 import { Plus, Trash2, Loader2 } from "lucide-react"
 
 // Form validation schema
@@ -340,6 +341,76 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
   // Filter branches by selected law firm
   const filteredBranches = branches.filter(b => b.lawFirmId === parseInt(lawFirmId || '0'))
 
+  // Helper: Create new law firm
+  const createLawFirm = async (name: string) => {
+    try {
+      const response = await fetch('/api/law-firms/quick-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to create law firm')
+      }
+
+      if (result.success && result.data) {
+        // Add to local state
+        setLawFirms([...lawFirms, result.data])
+        // Update form value with new ID
+        form.setValue('lawFirmId', result.data.id.toString())
+      }
+    } catch (error: any) {
+      console.error('Error creating law firm:', error)
+      setError(error.message || 'Failed to create law firm')
+      throw error
+    }
+  }
+
+  // Helper: Create new branch
+  const createBranch = async (name: string) => {
+    if (!lawFirmId) {
+      setError('Please select a law firm first')
+      return
+    }
+
+    try {
+      const response = await fetch('/api/admin/branches/quick-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          lawFirmId: parseInt(lawFirmId),
+        }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to create branch')
+      }
+
+      if (result.success && result.data) {
+        // Add to local state
+        const newBranch = {
+          id: result.data.id,
+          name: result.data.name,
+          code: result.data.code,
+          lawFirmId: result.data.lawFirmId,
+        }
+        setBranches([...branches, newBranch])
+        // Update form value with new ID
+        form.setValue('branchId', result.data.id.toString())
+      }
+    } catch (error: any) {
+      console.error('Error creating branch:', error)
+      setError(error.message || 'Failed to create branch')
+      throw error
+    }
+  }
+
   // Get project names based on file type
   const getProjectNames = () => {
     if (fileType === "POT&POC") return PROJECT_NAMES["POT&POC"]
@@ -376,7 +447,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
 
       if (result.success) {
         // Redirect to the new file
-        router.push(`/dashboard/files/${result.data.id}`)
+        router.push(`/dashboard/files/${result.data.fileId}`)
         if (onSuccess) onSuccess()
       } else {
         throw new Error(result.error || "Failed to create file")
@@ -441,20 +512,23 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Company / Law Firm / Project*</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value} disabled={loadingData}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder={loadingData ? "Loading..." : "Select law firm"} />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {lawFirms.map((firm) => (
-                          <SelectItem key={firm.id} value={firm.id.toString()}>
-                            {firm.name} ({firm.shortName})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <Combobox
+                        options={lawFirms.map((firm) => ({
+                          value: firm.id.toString(),
+                          label: `${firm.name} (${firm.shortName})`,
+                        }))}
+                        value={field.value}
+                        onChange={field.onChange}
+                        onCreateNew={createLawFirm}
+                        placeholder={loadingData ? "Loading..." : "Select or type law firm name"}
+                        searchPlaceholder="Search law firms..."
+                        emptyMessage="No law firms found. Type to create new."
+                        allowCustom={true}
+                        disabled={loadingData}
+                        isLoading={loadingData}
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -467,32 +541,29 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>Branch *</FormLabel>
-                    <Select
-                      onValueChange={field.onChange}
-                      value={field.value}
-                      disabled={!lawFirmId || loadingData}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue
-                            placeholder={
-                              !lawFirmId
-                                ? "Select law firm first"
-                                : loadingData
-                                ? "Loading..."
-                                : "Select branch"
-                            }
-                          />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        {filteredBranches.map((branch) => (
-                          <SelectItem key={branch.id} value={branch.id.toString()}>
-                            {branch.name} ({branch.code})
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                    <FormControl>
+                      <Combobox
+                        options={filteredBranches.map((branch) => ({
+                          value: branch.id.toString(),
+                          label: `${branch.name} (${branch.code})`,
+                        }))}
+                        value={field.value}
+                        onChange={field.onChange}
+                        onCreateNew={createBranch}
+                        placeholder={
+                          !lawFirmId
+                            ? "Select law firm first"
+                            : loadingData
+                            ? "Loading..."
+                            : "Select or type branch name"
+                        }
+                        searchPlaceholder="Search branches..."
+                        emptyMessage="No branches found. Type to create new."
+                        allowCustom={true}
+                        disabled={!lawFirmId || loadingData}
+                        isLoading={loadingData}
+                      />
+                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}
@@ -629,21 +700,6 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                         <SelectItem value="Cancelled">Cancelled</SelectItem>
                       </SelectContent>
                     </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Branch Name */}
-              <FormField
-                control={form.control}
-                name="branchName"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Branch Name</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter branch name" {...field} />
-                    </FormControl>
                     <FormMessage />
                   </FormItem>
                 )}

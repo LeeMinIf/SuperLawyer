@@ -64,7 +64,9 @@ interface TrackingData {
     stageDescription: string
     sequenceOrder: number
     status: string
-    date: string | null
+    startDate: string | null
+    submittedDate: string | null
+    completedDate: string | null
     remarks: string | null
     isCompleted: boolean
     isCurrent: boolean
@@ -422,13 +424,38 @@ export default function PublicTrackerPage() {
                               </p>
                             )}
                           </div>
-                          {stage.date && (
-                            <div className="text-right flex-shrink-0">
-                              <p className={`text-sm font-medium ${stage.isCurrent ? 'text-blue-200' : 'text-foreground'}`}>
-                                {formatDate(stage.date)}
-                              </p>
-                            </div>
-                          )}
+                          <div className="text-right flex-shrink-0 space-y-1">
+                            {stage.startDate && (
+                              <div>
+                                <p className={`text-xs ${stage.isCurrent ? 'text-blue-300' : 'text-muted-foreground'}`}>
+                                  Started
+                                </p>
+                                <p className={`text-sm font-medium ${stage.isCurrent ? 'text-blue-200' : 'text-foreground'}`}>
+                                  {formatDate(stage.startDate)}
+                                </p>
+                              </div>
+                            )}
+                            {stage.submittedDate && (
+                              <div>
+                                <p className={`text-xs ${stage.isCurrent ? 'text-blue-300' : 'text-muted-foreground'}`}>
+                                  Submitted
+                                </p>
+                                <p className={`text-sm font-medium ${stage.isCurrent ? 'text-blue-200' : 'text-foreground'}`}>
+                                  {formatDate(stage.submittedDate)}
+                                </p>
+                              </div>
+                            )}
+                            {stage.completedDate && (
+                              <div>
+                                <p className={`text-xs ${stage.isCurrent ? 'text-blue-300' : 'text-muted-foreground'}`}>
+                                  Completed
+                                </p>
+                                <p className={`text-sm font-medium ${stage.isCurrent ? 'text-blue-200' : 'text-foreground'}`}>
+                                  {formatDate(stage.completedDate)}
+                                </p>
+                              </div>
+                            )}
+                          </div>
                         </div>
                       </div>
                     </div>

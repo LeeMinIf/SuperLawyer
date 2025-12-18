@@ -114,6 +114,66 @@ export async function GET(
       }
     }))
 
+    // Fetch all file stages for this file
+    const fileStagesSQL = `
+      SELECT
+        fs.id,
+        fs.startDate,
+        fs.status,
+        fs.remarks,
+        fs.completedDate,
+        sm.id as stage_id,
+        sm.stageCode,
+        sm.stageName,
+        sm.category
+      FROM file_stages fs
+      INNER JOIN stage_masters sm ON fs.stageId = sm.id
+      WHERE fs.fileId = ?
+      ORDER BY sm.stageCode ASC, fs.id ASC
+    `
+
+    const stagesRows = await query(fileStagesSQL, [fileId])
+
+    // Transform stages to nested structure
+    const fileStages = stagesRows.map((stage: any) => ({
+      id: stage.id,
+      startDate: stage.startDate,
+      status: stage.status,
+      remarks: stage.remarks,
+      completedDate: stage.completedDate,
+      stage: {
+        id: stage.stage_id,
+        stageCode: stage.stageCode,
+        stageName: stage.stageName,
+        category: stage.category,
+      }
+    }))
+
+    // Fetch ALL possible stages for this file type (for progress timeline)
+    const category = file.fileType === 'POT' || file.fileType === 'POC' ? 'POT_POC' :
+                     file.fileType === 'SPA' ? 'SPA' :
+                     file.fileType === 'LOAN' ? 'LOAN' :
+                     file.fileType === 'Litigation' ? 'LITIGATION' :
+                     file.fileType === 'Developer' ? 'DEVELOPER' :
+                     'SPA' // default
+
+    const allStagesSQL = `
+      SELECT DISTINCT
+        id,
+        stageCode,
+        stageName,
+        category
+      FROM stage_masters
+      WHERE category = ?
+      ORDER BY stageCode ASC
+    `
+
+    const allStagesRows = await query(allStagesSQL, [category])
+
+    // Add file stages and all stages to file object
+    file.fileStages = fileStages
+    file.allStages = allStagesRows
+
     return successResponse(file)
   } catch (error: any) {
     return handleApiError(error)

@@ -49,7 +49,7 @@ export async function GET(
 /**
  * PUT /api/stages/[id]
  * Update a stage
- * Body: { stageName?, stageDescription?, category?, fileType?, sequenceOrder? }
+ * Body: { stageName?, stageDescription?, category?, sequenceOrder? }
  */
 export async function PUT(
   req: NextRequest,
@@ -88,13 +88,12 @@ export async function PUT(
     }
 
     // Update stage (stageCode and companyId cannot be changed)
-    const { stageName, stageDescription, category, fileType, sequenceOrder } = body
+    const { stageName, stageDescription, category, sequenceOrder } = body
 
     const updateData: any = {}
     if (stageName) updateData.stageName = stageName
     if (stageDescription !== undefined) updateData.stageDescription = stageDescription
     if (category) updateData.category = category
-    if (fileType !== undefined) updateData.fileType = fileType
     if (sequenceOrder !== undefined) updateData.sequenceOrder = sequenceOrder
 
     const { sql, params: queryParams } = buildUpdateQuery('stage_masters', updateData, { id: stageId })
