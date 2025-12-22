@@ -151,8 +151,8 @@ export async function GET(req: NextRequest) {
       params.push(searchTerm, searchTerm, searchTerm)
     }
 
-    // PIC filter - For PIC role users, only show files assigned to them
-    if (picOnly && userRole === 'PIC' && session.user.name) {
+    // PIC filter - For PIC role users, ALWAYS only show files assigned to them
+    if (userRole === 'PIC' && session.user.name) {
       whereParts.push('files.pic = ?')
       params.push(session.user.name)
     }
@@ -218,7 +218,14 @@ export async function GET(req: NextRequest) {
       const fileIds = files.map((f: any) => f.id)
       const fileStages = await query(`
         SELECT
-          fs.*,
+          fs.id,
+          fs.fileId,
+          fs.startDate,
+          fs.completedDate,
+          fs.status,
+          fs.remarks,
+          sm.id as stage_id,
+          sm.stageCode,
           sm.stageName,
           sm.category
         FROM file_stages fs
@@ -227,12 +234,24 @@ export async function GET(req: NextRequest) {
         ORDER BY fs.createdAt DESC
       `, fileIds)
 
-      // Group stages by fileId
+      // Group stages by fileId with nested structure
       fileStages.forEach((stage: any) => {
         if (!fileStagesMap[stage.fileId]) {
           fileStagesMap[stage.fileId] = []
         }
-        fileStagesMap[stage.fileId].push(stage)
+        fileStagesMap[stage.fileId].push({
+          id: stage.id,
+          startDate: stage.startDate,
+          completedDate: stage.completedDate,
+          status: stage.status,
+          remarks: stage.remarks,
+          stage: {
+            id: stage.stage_id,
+            stageCode: stage.stageCode,
+            stageName: stage.stageName,
+            category: stage.category,
+          }
+        })
       })
     }
 

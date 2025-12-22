@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import { Plus, Search, Pencil, BellOff, Trash2, Bell } from 'lucide-react';
+import { Plus, Search, Pencil, Trash2, CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -21,6 +21,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -29,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useToast } from '@/hooks/use-toast';
 import { formatDistanceToNow } from 'date-fns';
 
 interface Department {
@@ -48,6 +59,7 @@ interface User {
 }
 
 export default function UserManagementPage() {
+  const { toast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [departments, setDepartments] = useState<Department[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
@@ -57,13 +69,14 @@ export default function UserManagementPage() {
   const [showAddDialog, setShowAddDialog] = useState(false);
   const [showEditDialog, setShowEditDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const [showToggleDialog, setShowToggleDialog] = useState(false);
   const [selectedUser, setSelectedUser] = useState<User | null>(null);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
     role: 'User',
-    departmentId: '',
+    departmentId: 'none',
   });
   const [formErrors, setFormErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -79,9 +92,20 @@ export default function UserManagementPage() {
       const data = await response.json();
       if (data.success) {
         setUsers(data.data);
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: data.error || 'Failed to fetch users',
+        });
       }
     } catch (error) {
       console.error('Error fetching users:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to fetch users',
+      });
     } finally {
       setLoading(false);
     }
@@ -158,11 +182,25 @@ export default function UserManagementPage() {
           departmentId: '',
         });
         fetchUsers();
+        toast({
+          title: 'Success',
+          description: 'User created successfully',
+        });
       } else {
         setFormErrors({ submit: data.error });
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: data.error || 'Failed to create user',
+        });
       }
     } catch (error) {
       setFormErrors({ submit: 'Failed to create user' });
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to create user',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -201,11 +239,25 @@ export default function UserManagementPage() {
           departmentId: '',
         });
         fetchUsers();
+        toast({
+          title: 'Success',
+          description: 'User updated successfully',
+        });
       } else {
         setFormErrors({ submit: data.error });
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: data.error || 'Failed to update user',
+        });
       }
     } catch (error) {
       setFormErrors({ submit: 'Failed to update user' });
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to update user',
+      });
     } finally {
       setSubmitting(false);
     }
@@ -226,33 +278,67 @@ export default function UserManagementPage() {
         setShowDeleteDialog(false);
         setSelectedUser(null);
         fetchUsers();
+        toast({
+          title: 'Success',
+          description: 'User deleted successfully',
+        });
       } else {
-        alert(data.error);
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: data.error || 'Failed to delete user',
+        });
       }
     } catch (error) {
-      alert('Failed to delete user');
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to delete user',
+      });
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleToggleActive = async (user: User) => {
+  const handleToggleActive = async () => {
+    if (!selectedUser) return;
+
+    setSubmitting(true);
     try {
-      const response = await fetch(`/api/admin/users/${user.id}`, {
+      const response = await fetch(`/api/admin/users/${selectedUser.id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          isActive: !user.isActive,
+          isActive: !selectedUser.isActive,
         }),
       });
 
       const data = await response.json();
 
       if (data.success) {
+        setShowToggleDialog(false);
+        setSelectedUser(null);
         fetchUsers();
+        toast({
+          title: 'Success',
+          description: `User ${!selectedUser.isActive ? 'activated' : 'deactivated'} successfully`,
+        });
+      } else {
+        toast({
+          variant: 'destructive',
+          title: 'Error',
+          description: data.error || 'Failed to update user status',
+        });
       }
     } catch (error) {
       console.error('Error toggling user status:', error);
+      toast({
+        variant: 'destructive',
+        title: 'Error',
+        description: 'Failed to update user status',
+      });
+    } finally {
+      setSubmitting(false);
     }
   };
 
@@ -274,6 +360,11 @@ export default function UserManagementPage() {
     setShowDeleteDialog(true);
   };
 
+  const openToggleDialog = (user: User) => {
+    setSelectedUser(user);
+    setShowToggleDialog(true);
+  };
+
   const openAddDialog = () => {
     setFormData({
       name: '',
@@ -293,24 +384,24 @@ export default function UserManagementPage() {
       user.department?.name.toLowerCase().includes(searchQuery.toLowerCase())
   );
 
-  const getRoleBadgeColor = (role: string) => {
-    switch (role.toLowerCase()) {
-      case 'admin':
-      case 'superadmin':
-        return 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-300';
-      case 'manager':
-        return 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-300';
-      case 'user':
-        return 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-300';
-      default:
-        return 'bg-gray-100 text-gray-700 dark:bg-gray-900/30 dark:text-gray-300';
+  const getRoleBadgeClasses = (role: string) => {
+    const normalizedRole = role.toLowerCase();
+
+    if (normalizedRole === 'admin' || normalizedRole === 'superadmin') {
+      return 'bg-badge-admin-bg text-badge-admin-text border-badge-admin-border';
+    } else if (normalizedRole === 'manager') {
+      return 'bg-badge-manager-bg text-badge-manager-text border-badge-manager-border';
+    } else if (normalizedRole === 'pic') {
+      return 'bg-badge-pic-bg text-badge-pic-text border-badge-pic-border';
+    } else {
+      return 'bg-badge-user-bg text-badge-user-text border-badge-user-border';
     }
   };
 
-  const getStatusBadgeColor = (isActive: boolean) => {
+  const getStatusBadgeClasses = (isActive: boolean) => {
     return isActive
-      ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-      : 'bg-gray-100 text-gray-500 dark:bg-gray-900/30 dark:text-gray-400';
+      ? 'bg-badge-active-bg text-badge-active-text border-badge-active-border'
+      : 'bg-badge-inactive-bg text-badge-inactive-text border-badge-inactive-border';
   };
 
   const formatLastActivity = (date: string | null) => {
@@ -327,8 +418,8 @@ export default function UserManagementPage() {
       {/* Header */}
       <div className="flex items-start justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">User Management</h1>
-          <p className="mt-2 text-muted-foreground">
+          <h1 className="text-3xl font-bold tracking-tight text-text-primary">User Management</h1>
+          <p className="mt-2 text-text-secondary">
             Manage your team members and permissions
           </p>
         </div>
@@ -340,7 +431,7 @@ export default function UserManagementPage() {
 
       {/* Search */}
       <div className="relative">
-        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+        <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-text-tertiary" />
         <Input
           placeholder="Search users..."
           value={searchQuery}
@@ -350,61 +441,61 @@ export default function UserManagementPage() {
       </div>
 
       {/* Table */}
-      <div className="rounded-lg border bg-card">
+      <div className="rounded-lg border border-table-border bg-card overflow-hidden">
         <Table>
           <TableHeader>
-            <TableRow className="hover:bg-transparent">
-              <TableHead>Name</TableHead>
-              <TableHead>Email</TableHead>
-              <TableHead>Department</TableHead>
-              <TableHead>Role</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead>Last Activity</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+            <TableRow className="hover:bg-transparent bg-table-header-bg">
+              <TableHead className="text-table-header-text font-semibold">Name</TableHead>
+              <TableHead className="text-table-header-text font-semibold">Email</TableHead>
+              <TableHead className="text-table-header-text font-semibold">Department</TableHead>
+              <TableHead className="text-table-header-text font-semibold">Role</TableHead>
+              <TableHead className="text-table-header-text font-semibold">Status</TableHead>
+              <TableHead className="text-table-header-text font-semibold">Last Activity</TableHead>
+              <TableHead className="text-right text-table-header-text font-semibold">Actions</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {loading ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
+                <TableCell colSpan={7} className="h-24 text-center text-text-secondary">
                   Loading users...
                 </TableCell>
               </TableRow>
             ) : filteredUsers.length === 0 ? (
               <TableRow>
-                <TableCell colSpan={7} className="h-24 text-center">
+                <TableCell colSpan={7} className="h-24 text-center text-text-secondary">
                   No users found.
                 </TableCell>
               </TableRow>
             ) : (
               filteredUsers.map((user) => (
-                <TableRow key={user.id}>
-                  <TableCell className="font-medium">{user.name}</TableCell>
-                  <TableCell className="text-muted-foreground">
+                <TableRow key={user.id} className="hover:bg-table-row-hover">
+                  <TableCell className="font-medium text-table-text">{user.name}</TableCell>
+                  <TableCell className="text-text-secondary">
                     {user.email}
                   </TableCell>
-                  <TableCell>
+                  <TableCell className="text-table-text">
                     {user.department?.name || (
-                      <span className="text-muted-foreground">-</span>
+                      <span className="text-text-tertiary">-</span>
                     )}
                   </TableCell>
                   <TableCell>
                     <Badge
-                      variant="secondary"
-                      className={getRoleBadgeColor(user.role)}
+                      variant="outline"
+                      className={`${getRoleBadgeClasses(user.role)} border`}
                     >
                       {user.role}
                     </Badge>
                   </TableCell>
                   <TableCell>
                     <Badge
-                      variant="secondary"
-                      className={getStatusBadgeColor(user.isActive)}
+                      variant="outline"
+                      className={`${getStatusBadgeClasses(user.isActive)} border`}
                     >
-                      {user.isActive ? 'active' : 'inactive'}
+                      {user.isActive ? 'Active' : 'Inactive'}
                     </Badge>
                   </TableCell>
-                  <TableCell className="text-muted-foreground">
+                  <TableCell className="text-text-secondary">
                     {formatLastActivity(user.lastActivity)}
                   </TableCell>
                   <TableCell>
@@ -412,28 +503,35 @@ export default function UserManagementPage() {
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8"
+                        className="h-8 w-8 text-icon-edit hover:text-icon-edit/80"
                         onClick={() => openEditDialog(user)}
+                        title="Edit user"
                       >
                         <Pencil className="h-4 w-4" />
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-orange-500 hover:text-orange-600"
-                        onClick={() => handleToggleActive(user)}
+                        className={`h-8 w-8 ${
+                          user.isActive
+                            ? 'text-icon-inactive hover:text-icon-inactive/80'
+                            : 'text-icon-active hover:text-icon-active/80'
+                        }`}
+                        onClick={() => openToggleDialog(user)}
+                        title={user.isActive ? 'Deactivate user' : 'Activate user'}
                       >
                         {user.isActive ? (
-                          <BellOff className="h-4 w-4" />
+                          <XCircle className="h-4 w-4" />
                         ) : (
-                          <Bell className="h-4 w-4" />
+                          <CheckCircle2 className="h-4 w-4" />
                         )}
                       </Button>
                       <Button
                         variant="ghost"
                         size="icon"
-                        className="h-8 w-8 text-destructive hover:text-destructive"
+                        className="h-8 w-8 text-icon-delete hover:text-icon-delete/80"
                         onClick={() => openDeleteDialog(user)}
+                        title="Delete user"
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -523,9 +621,9 @@ export default function UserManagementPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="User">User</SelectItem>
+                  <SelectItem value="PIC">PIC</SelectItem>
                   <SelectItem value="Manager">Manager</SelectItem>
                   <SelectItem value="Admin">Admin</SelectItem>
-                  <SelectItem value="SuperAdmin">Super Admin</SelectItem>
                 </SelectContent>
               </Select>
               {formErrors.role && (
@@ -649,9 +747,9 @@ export default function UserManagementPage() {
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="User">User</SelectItem>
+                  <SelectItem value="PIC">PIC</SelectItem>
                   <SelectItem value="Manager">Manager</SelectItem>
                   <SelectItem value="Admin">Admin</SelectItem>
-                  <SelectItem value="SuperAdmin">Super Admin</SelectItem>
                 </SelectContent>
               </Select>
             </div>
@@ -668,11 +766,11 @@ export default function UserManagementPage() {
                   <SelectValue placeholder="Select department (optional)" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">None</SelectItem>
+                  <SelectItem value="none">None</SelectItem>
                   {departments.map((dept) => (
                     <SelectItem key={dept.id} value={dept.id.toString()}>
                       {dept.name}
-                    </SelectItem>
+                </SelectItem>
                   ))}
                 </SelectContent>
               </Select>
@@ -698,35 +796,67 @@ export default function UserManagementPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Delete Confirmation Dialog */}
-      <Dialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
-        <DialogContent className="sm:max-w-[425px]">
-          <DialogHeader>
-            <DialogTitle>Delete User</DialogTitle>
-            <DialogDescription>
-              Are you sure you want to delete {selectedUser?.name}? This action
-              cannot be undone.
-            </DialogDescription>
-          </DialogHeader>
-
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => setShowDeleteDialog(false)}
+      {/* Toggle Status Confirmation Dialog */}
+      <AlertDialog open={showToggleDialog} onOpenChange={setShowToggleDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-warning" />
+              {selectedUser?.isActive ? 'Deactivate' : 'Activate'} User
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to {selectedUser?.isActive ? 'deactivate' : 'activate'}{' '}
+              <span className="font-semibold">{selectedUser?.name}</span>?
+              {selectedUser?.isActive && (
+                <span className="block mt-2 text-warning">
+                  Deactivating this user will prevent them from logging in.
+                </span>
+              )}
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={submitting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={handleToggleActive}
               disabled={submitting}
+              className={selectedUser?.isActive ? 'bg-warning hover:bg-warning/90' : 'bg-success hover:bg-success/90'}
             >
-              Cancel
-            </Button>
-            <Button
-              variant="destructive"
+              {submitting
+                ? 'Processing...'
+                : selectedUser?.isActive
+                ? 'Deactivate'
+                : 'Activate'}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <AlertTriangle className="h-5 w-5 text-destructive" />
+              Delete User
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Are you sure you want to delete{' '}
+              <span className="font-semibold">{selectedUser?.name}</span>? This action
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={submitting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
               onClick={handleDeleteUser}
               disabled={submitting}
+              className="bg-destructive hover:bg-destructive/90"
             >
               {submitting ? 'Deleting...' : 'Delete User'}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }

@@ -8,14 +8,15 @@ export async function GET(req: NextRequest) {
   try {
     const session = await auth();
 
-    if (!session?.user || !session.user.companyId) {
+    if (!session?.user) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized' },
         { status: 401 }
       );
     }
 
-    const companyId = parseInt(session.user.companyId);
+    const userRole = session.user.role;
+    const companyId = session.user.companyId ? parseInt(session.user.companyId) : null;
     const { searchParams } = new URL(req.url);
     const lawFirmId = searchParams.get('lawFirmId');
 
@@ -33,9 +34,22 @@ export async function GET(req: NextRequest) {
         lf.shortName AS lawFirmShortName
       FROM branches b
       LEFT JOIN law_firms lf ON b.lawFirmId = lf.id
-      WHERE b.companyId = ?
     `;
-    const params: any[] = [companyId];
+    const params: any[] = [];
+
+    // SuperAdmin can see all branches, others restricted to their company
+    if (userRole === 'SuperAdmin') {
+      sql += ` WHERE 1=1`;
+    } else {
+      if (!companyId) {
+        return NextResponse.json(
+          { success: false, error: 'Unauthorized - No company assigned' },
+          { status: 401 }
+        );
+      }
+      sql += ` WHERE b.companyId = ?`;
+      params.push(companyId);
+    }
 
     if (lawFirmId) {
       sql += ` AND b.lawFirmId = ?`;

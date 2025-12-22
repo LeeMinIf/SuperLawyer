@@ -39,7 +39,6 @@ interface Stage {
   stageName: string
   stageDescription?: string | null
   category: string
-  fileType?: string | null
   sequenceOrder: number
 }
 
@@ -49,7 +48,7 @@ export default function StagesPage() {
 
   const [stages, setStages] = useState<Stage[]>([])
   const [loading, setLoading] = useState(true)
-  const [fileTypeFilter, setFileTypeFilter] = useState<string>("all")
+  const [categoryFilter, setCategoryFilter] = useState<string>("all")
 
   // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -59,7 +58,6 @@ export default function StagesPage() {
     stageName: "",
     stageDescription: "",
     category: "",
-    fileType: "",
     sequenceOrder: 1,
   })
   const [saving, setSaving] = useState(false)
@@ -76,15 +74,15 @@ export default function StagesPage() {
     if (status === "authenticated") {
       fetchStages()
     }
-  }, [status, fileTypeFilter])
+  }, [status, categoryFilter])
 
   async function fetchStages() {
     try {
       setLoading(true)
 
       const params = new URLSearchParams()
-      if (fileTypeFilter !== "all") {
-        params.append("fileType", fileTypeFilter)
+      if (categoryFilter !== "all") {
+        params.append("category", categoryFilter)
       }
 
       const response = await fetch(`/api/stages?${params.toString()}`)
@@ -109,7 +107,6 @@ export default function StagesPage() {
       stageName: "",
       stageDescription: "",
       category: "",
-      fileType: "",
       sequenceOrder: stages.length + 1,
     })
     setDialogOpen(true)
@@ -122,7 +119,6 @@ export default function StagesPage() {
       stageName: stage.stageName,
       stageDescription: stage.stageDescription || "",
       category: stage.category,
-      fileType: stage.fileType || "",
       sequenceOrder: stage.sequenceOrder,
     })
     setDialogOpen(true)
@@ -140,7 +136,6 @@ export default function StagesPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           ...formData,
-          fileType: formData.fileType || null,
           stageDescription: formData.stageDescription || null,
         }),
       })
@@ -278,22 +273,22 @@ export default function StagesPage() {
         <CardHeader>
           <CardTitle className="text-lg flex items-center">
             <Filter className="mr-2 h-5 w-5" />
-            Filter by File Type
+            Filter by Category
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <Select value={fileTypeFilter} onValueChange={setFileTypeFilter}>
-            <SelectTrigger className="w-[200px]">
-              <SelectValue placeholder="All File Types" />
+          <Select value={categoryFilter} onValueChange={setCategoryFilter}>
+            <SelectTrigger className="w-[250px]">
+              <SelectValue placeholder="All Categories" />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value="all">All File Types</SelectItem>
-              <SelectItem value="SPA">SPA</SelectItem>
-              <SelectItem value="LOAN">LOAN</SelectItem>
-              <SelectItem value="POT">POT</SelectItem>
-              <SelectItem value="POC">POC</SelectItem>
-              <SelectItem value="Litigation">Litigation</SelectItem>
-              <SelectItem value="Developer">Developer</SelectItem>
+              <SelectItem value="all">All Categories</SelectItem>
+              <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
+              <SelectItem value="POT_POC">POT/POC</SelectItem>
+              <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
+              <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
+              <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
+              <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
             </SelectContent>
           </Select>
         </CardContent>
@@ -349,32 +344,10 @@ export default function StagesPage() {
               </Label>
               <Input
                 id="stageName"
-                placeholder="e.g., SPA Draft Prepared"
+                placeholder="e.g., Initial File Opening & Setup"
                 value={formData.stageName}
                 onChange={(e) => setFormData({ ...formData, stageName: e.target.value })}
               />
-            </div>
-
-            {/* File Type */}
-            <div className="grid gap-2">
-              <Label htmlFor="fileType">File Type</Label>
-              <Select
-                value={formData.fileType}
-                onValueChange={(value) => setFormData({ ...formData, fileType: value })}
-              >
-                <SelectTrigger id="fileType">
-                  <SelectValue placeholder="All file types" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="">All file types</SelectItem>
-                  <SelectItem value="SPA">SPA</SelectItem>
-                  <SelectItem value="LOAN">LOAN</SelectItem>
-                  <SelectItem value="POT">POT</SelectItem>
-                  <SelectItem value="POC">POC</SelectItem>
-                  <SelectItem value="Litigation">Litigation</SelectItem>
-                  <SelectItem value="Developer">Developer</SelectItem>
-                </SelectContent>
-              </Select>
             </div>
 
             {/* Category */}
@@ -382,12 +355,25 @@ export default function StagesPage() {
               <Label htmlFor="category">
                 Category <span className="text-destructive">*</span>
               </Label>
-              <Input
-                id="category"
-                placeholder="e.g., SPA, LOAN, POT"
+              <Select
                 value={formData.category}
-                onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-              />
+                onValueChange={(value) => setFormData({ ...formData, category: value })}
+              >
+                <SelectTrigger id="category">
+                  <SelectValue placeholder="Select category" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
+                  <SelectItem value="POT_POC">POT/POC</SelectItem>
+                  <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
+                  <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
+                  <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
+                  <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                Workflow category that this stage belongs to
+              </p>
             </div>
 
             {/* Sequence Order */}

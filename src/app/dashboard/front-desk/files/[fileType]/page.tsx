@@ -4,12 +4,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import Link from "next/link"
 import { ArrowLeft, FileText, Calendar, User, Building2, Phone, Mail } from "lucide-react"
-import { prisma } from "@/lib/prisma"
+import { query } from "@/lib/db"
+import { fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
 
 interface PageProps {
-  params: {
+  params: Promise<{
     fileType: string
-  }
+  }>
 }
 
 export default async function FileTypeListPage({ params }: PageProps) {
@@ -26,7 +27,8 @@ export default async function FileTypeListPage({ params }: PageProps) {
   }
 
   const companyId = Number(session.user.companyId)
-  const fileType = decodeURIComponent(params.fileType)
+  const { fileType } = await params
+  const decodedFileType = decodeURIComponent(fileType)
 
   // Validate file type
   const validFileTypes = [
@@ -42,49 +44,21 @@ export default async function FileTypeListPage({ params }: PageProps) {
     "SANCO"
   ]
 
-  if (!validFileTypes.includes(fileType)) {
+  if (!validFileTypes.includes(decodedFileType)) {
     redirect("/dashboard/front-desk")
   }
 
   // Fetch files of this type for the company
-  const files = await prisma.files.findMany({
-    where: {
-      fileType: fileType,
-      clients: {
-        companyId: companyId
-      }
-    },
-    include: {
-      clients: {
-        select: {
-          id: true,
-          name: true,
-          nric: true,
-          phone: true,
-          email: true,
-          address: true
-        }
-      },
-      properties: {
-        select: {
-          propertyAddress: true,
-          propertyType: true,
-          projectName: true
-        }
-      },
-      financials: {
-        select: {
-          totalQuotation: true,
-          paidToDate: true,
-          balanceUnpaid: true,
-          statusPayment: true
-        }
-      }
-    },
-    orderBy: {
-      createdAt: 'desc'
-    }
-  })
+  const filesRows = await query(`
+    SELECT ${fileIncludesSQL()}
+    FROM files
+    ${fileJoinsSQL()}
+    WHERE files.fileType = ?
+      AND clients.companyId = ?
+    ORDER BY files.createdAt DESC
+  `, [decodedFileType, companyId])
+
+  const files = transformFileRows(filesRows).filter(Boolean)
 
   // Get file type label
   const fileTypeLabels: Record<string, string> = {
@@ -113,7 +87,7 @@ export default async function FileTypeListPage({ params }: PageProps) {
           </Link>
           <div>
             <h1 className="text-3xl font-bold text-foreground">
-              {fileTypeLabels[fileType] || fileType}
+              {fileTypeLabels[decodedFileType] || decodedFileType}
             </h1>
             <p className="text-muted-foreground mt-1">
               {files.length} file{files.length !== 1 ? 's' : ''} found
@@ -135,7 +109,7 @@ export default async function FileTypeListPage({ params }: PageProps) {
             <FileText className="w-16 h-16 mx-auto text-muted-foreground mb-4" />
             <h3 className="text-xl font-semibold text-foreground mb-2">No Files Found</h3>
             <p className="text-muted-foreground mb-4">
-              No {fileTypeLabels[fileType]?.toLowerCase() || fileType} have been created yet.
+              No {fileTypeLabels[decodedFileType]?.toLowerCase() || decodedFileType} have been created yet.
             </p>
             <Link href="/dashboard/front-desk-intake">
               <Button>
@@ -147,7 +121,7 @@ export default async function FileTypeListPage({ params }: PageProps) {
         </Card>
       ) : (
         <div className="grid gap-4">
-          {files.map((file) => (
+          {files.map((file) => file && (
             <Card key={file.id} className="hover:shadow-lg transition-shadow">
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between">
@@ -189,48 +163,47 @@ export default async function FileTypeListPage({ params }: PageProps) {
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {/* Client Information */}
-                  <div className="space-y-2">
-                    <h4 className="font-semibold text-sm text-foreground flex items-center gap-1">
-                      <User className="w-4 h-4" />
-                      Client Information
-                    </h4>
-                    <div className="text-sm space-y-1">
-                      <p className="font-medium text-foreground">{file.clients.name}</p>
-                      {file.clients.nric && (
-                        <p className="text-muted-foreground">NRIC: {file.clients.nric}</p>
-                      )}
-                      {file.clients.phone && (
-                        <p className="text-muted-foreground flex items-center gap-1">
-                          <Phone className="w-3 h-3" />
-                          {file.clients.phone}
-                        </p>
-                      )}
-                      {file.clients.email && (
-                        <p className="text-muted-foreground flex items-center gap-1">
-                          <Mail className="w-3 h-3" />
-                          {file.clients.email}
-                        </p>
-                      )}
+                  {file.client && (
+                    <div className="space-y-2">
+                      <h4 className="font-semibold text-sm text-foreground flex items-center gap-1">
+                        <User className="w-4 h-4" />
+                        Client Information
+                      </h4>
+                      <div className="text-sm space-y-1">
+                        <p className="font-medium text-foreground">{file.client.name}</p>
+                        {file.client.nric && (
+                          <p className="text-muted-foreground">NRIC: {file.client.nric}</p>
+                        )}
+                        {file.client.phone && (
+                          <p className="text-muted-foreground flex items-center gap-1">
+                            <Phone className="w-3 h-3" />
+                            {file.client.phone}
+                          </p>
+                        )}
+                        {file.client.email && (
+                          <p className="text-muted-foreground flex items-center gap-1">
+                            <Mail className="w-3 h-3" />
+                            {file.client.email}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                  </div>
+                  )}
 
                   {/* Property Information */}
-                  {file.properties && (
+                  {file.property && (
                     <div className="space-y-2">
                       <h4 className="font-semibold text-sm text-foreground flex items-center gap-1">
                         <Building2 className="w-4 h-4" />
                         Property Details
                       </h4>
                       <div className="text-sm space-y-1">
-                        {file.properties.projectName && (
-                          <p className="font-medium text-foreground">{file.properties.projectName}</p>
+                        {file.property.propertyType && (
+                          <p className="font-medium text-foreground">{file.property.propertyType}</p>
                         )}
-                        {file.properties.propertyType && (
-                          <p className="text-muted-foreground">{file.properties.propertyType}</p>
-                        )}
-                        {file.properties.propertyAddress && (
+                        {file.property.propertyAddress && (
                           <p className="text-muted-foreground text-xs line-clamp-2">
-                            {file.properties.propertyAddress}
+                            {file.property.propertyAddress}
                           </p>
                         )}
                       </div>
@@ -238,37 +211,29 @@ export default async function FileTypeListPage({ params }: PageProps) {
                   )}
 
                   {/* Financial Information */}
-                  {file.financials && (
+                  {file.financial && (
                     <div className="space-y-2">
                       <h4 className="font-semibold text-sm text-foreground">Financial Status</h4>
                       <div className="text-sm space-y-1">
-                        {file.financials.totalQuotation && (
+                        {file.financial.totalQuotation && (
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Quotation:</span>
                             <span className="font-medium text-foreground">
-                              RM {Number(file.financials.totalQuotation).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+                              RM {Number(file.financial.totalQuotation).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
                             </span>
                           </div>
                         )}
-                        {file.financials.paidToDate !== null && (
-                          <div className="flex justify-between">
-                            <span className="text-muted-foreground">Paid:</span>
-                            <span className="font-medium text-green-600">
-                              RM {Number(file.financials.paidToDate).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
-                            </span>
-                          </div>
-                        )}
-                        {file.financials.balanceUnpaid !== null && (
+                        {file.financial.balanceUnpaid !== null && (
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Balance:</span>
                             <span className="font-medium text-orange-600">
-                              RM {Number(file.financials.balanceUnpaid).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+                              RM {Number(file.financial.balanceUnpaid).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
                             </span>
                           </div>
                         )}
-                        {file.financials.statusPayment && (
+                        {file.financial.statusPayment && (
                           <p className="text-xs text-muted-foreground mt-1">
-                            Status: {file.financials.statusPayment}
+                            Status: {file.financial.statusPayment}
                           </p>
                         )}
                       </div>
@@ -282,18 +247,6 @@ export default async function FileTypeListPage({ params }: PageProps) {
                         <div>
                           <span className="text-muted-foreground">Type of Case: </span>
                           <span className="font-medium text-foreground">{file.typeOfCase}</span>
-                        </div>
-                      )}
-                      {file.typeOfMatter && (
-                        <div>
-                          <span className="text-muted-foreground">Type of Matter: </span>
-                          <span className="font-medium text-foreground">{file.typeOfMatter}</span>
-                        </div>
-                      )}
-                      {file.sancoFileType && (
-                        <div>
-                          <span className="text-muted-foreground">SANCO Type: </span>
-                          <span className="font-medium text-foreground">{file.sancoFileType}</span>
                         </div>
                       )}
                       {file.fileFrom && (

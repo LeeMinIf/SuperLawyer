@@ -7,7 +7,6 @@ import { buildSelectQuery, buildInsertQuery } from "@/lib/query-builder"
  * GET /api/stages
  * Get all stages for the current company
  * Query params:
- *   - fileType: Filter by file type (SPA, LOAN, POT, POC, Litigation, Developer)
  *   - category: Filter by category
  */
 export async function GET(req: NextRequest) {
@@ -27,10 +26,6 @@ export async function GET(req: NextRequest) {
       companyId: companyId,
     }
 
-    if (fileType) {
-      where.fileType = fileType
-    }
-
     if (category) {
       where.category = category
     }
@@ -39,7 +34,7 @@ export async function GET(req: NextRequest) {
     const { sql, params } = buildSelectQuery('stage_masters', {
       where,
       orderBy: {
-        fileType: 'asc',
+        category: 'asc',
         sequenceOrder: 'asc',
       },
     })
@@ -62,7 +57,7 @@ export async function GET(req: NextRequest) {
 /**
  * POST /api/stages
  * Create a new stage
- * Body: { stageCode, stageName, stageDescription?, category, fileType?, sequenceOrder }
+ * Body: { stageCode, stageName, stageDescription?, category, sequenceOrder }
  */
 export async function POST(req: NextRequest) {
   try {
@@ -80,7 +75,7 @@ export async function POST(req: NextRequest) {
     }
 
     const body = await req.json()
-    const { stageCode, stageName, stageDescription, category, fileType, sequenceOrder } = body
+    const { stageCode, stageName, stageDescription, category, sequenceOrder } = body
     const companyId = Number(session.user.companyId)
 
     // Validation
@@ -111,7 +106,6 @@ export async function POST(req: NextRequest) {
       stageName,
       stageDescription: stageDescription || null,
       category,
-      fileType: fileType || null,
       sequenceOrder,
     })
 

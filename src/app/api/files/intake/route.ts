@@ -174,17 +174,30 @@ export async function POST(req: NextRequest) {
     try {
       // 1. Create or find client (purchaser for SPA, client for others)
       let client = null
-      if (clientNric) {
+
+      // Handle both array format (from FileIntakeForm) and single client format
+      const firstClient = clients && clients.length > 0 ? clients[0] : null
+      const finalClientName = firstClient ? firstClient.name : clientName
+      const finalClientNric = firstClient ? firstClient.nric : clientNric
+      const finalClientPhone = firstClient ? firstClient.phone : clientPhone
+      const finalClientAddress = firstClient ? firstClient.address : clientAddress
+
+      // Validate that client name exists
+      if (!finalClientName) {
+        throw new Error('Client name is required')
+      }
+
+      if (finalClientNric) {
         client = await tx.queryOne(
           'SELECT * FROM clients WHERE nric = ? AND companyId = ?',
-          [clientNric, user.companyId]
+          [finalClientNric, user.companyId]
         )
       }
 
       if (!client) {
         const clientId = await tx.insert(
           'INSERT INTO clients (name, nric, phone, address, companyId) VALUES (?, ?, ?, ?, ?)',
-          [clientName, clientNric || null, clientPhone || null, clientAddress || null, user.companyId]
+          [finalClientName, finalClientNric || null, finalClientPhone || null, finalClientAddress || null, user.companyId]
         )
         client = { id: clientId }
       }
@@ -212,16 +225,16 @@ export async function POST(req: NextRequest) {
       let property = null
       if (propertyAddress || propertyType) {
         const propertyId = await tx.insert(
-          'INSERT INTO properties (propertyAddress, propertyType, purchasePrice, loanAmount) VALUES (?, ?, ?, ?)',
-          [propertyAddress || null, propertyType || null, purchasePrice ? parseFloat(purchasePrice) : null, loanAmount ? parseFloat(loanAmount) : null]
+          'INSERT INTO properties (propertyAddress, propertyType, purchasePrice, loanAmount, companyId) VALUES (?, ?, ?, ?, ?)',
+          [propertyAddress || null, propertyType || null, purchasePrice ? parseFloat(purchasePrice) : null, loanAmount ? parseFloat(loanAmount) : null, user.companyId]
         )
         property = { id: propertyId }
       }
 
       // 4. Create financial record
       const financialId = await tx.insert(
-        'INSERT INTO financials (remarks) VALUES (?)',
-        [remarks || null]
+        'INSERT INTO financials (remarks, companyId) VALUES (?, ?)',
+        [remarks || null, user.companyId]
       )
       const financial = { id: financialId }
 

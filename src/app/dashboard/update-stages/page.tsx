@@ -30,10 +30,16 @@ interface File {
 
 interface FileStage {
   id: number
-  stageName: string
-  date: string | null
+  startDate: string | null
+  completedDate: string | null
   status: string
   remarks: string | null
+  stage: {
+    id: number
+    stageCode: string
+    stageName: string
+    category: string
+  }
 }
 
 interface StageMaster {
@@ -195,19 +201,22 @@ export default function UpdateStagesPage() {
 
     // Sort file stages by sequence order
     const sortedFileStages = [...fileStages].sort((a, b) => {
-      const stageA = stageMasters.find(sm => sm.stageName === a.stageName)
-      const stageB = stageMasters.find(sm => sm.stageName === b.stageName)
+      const stageA = stageMasters.find(sm => sm.stageName === a.stage?.stageName)
+      const stageB = stageMasters.find(sm => sm.stageName === b.stage?.stageName)
       return (stageA?.sequenceOrder || 0) - (stageB?.sequenceOrder || 0)
     })
 
     const latestStage = sortedFileStages[sortedFileStages.length - 1]
+
+    // Safety check: make sure latestStage and its nested stage exist
+    if (!latestStage || !latestStage.stage) return null
 
     // Always return the latest stage that's "In Progress" (for completion)
     // If latest stage is already completed, return next stage in sequence
     if (latestStage.status === 'Completed') {
       // Find next stage in sequence
       const currentStageIndex = availableStages.findIndex(
-        stage => stage.stageName === latestStage.stageName
+        stage => stage.stageName === latestStage.stage.stageName
       )
 
       if (currentStageIndex === -1) return null
@@ -217,7 +226,7 @@ export default function UpdateStagesPage() {
     }
 
     // Latest stage is still "In Progress" - return it for completion
-    const currentStage = stageMasters.find(sm => sm.stageName === latestStage.stageName)
+    const currentStage = stageMasters.find(sm => sm.stageName === latestStage.stage.stageName)
     return currentStage || null
   }
 
@@ -278,6 +287,7 @@ export default function UpdateStagesPage() {
   }, [selectedFile, stageMasters, setFiles])
 
   async function handleUpdateStage(e: React.FormEvent) {
+    console.log('🚀 [Complete Stage] Button clicked! Starting stage completion...')
     e.preventDefault()
 
     if (!selectedFile || !formData.stageId) {
@@ -292,25 +302,80 @@ export default function UpdateStagesPage() {
     try {
       setSubmitting(true)
 
-      const response = await fetch(`/api/files/${selectedFile.id}/stages`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify({
-          stageId: parseInt(formData.stageId),
-          date: formData.date,
-          status: formData.status,
-          remarks: formData.remarks || null
-        })
+      // Check if this stage already exists for the file
+      const existingStage = selectedFile.fileStages?.find(
+        fs => {
+          const stageMaster = stageMasters.find(sm => sm.id.toString() === formData.stageId)
+          return stageMaster && fs.stage?.stageName === stageMaster.stageName
+        }
+      )
+
+      console.log('🔍 [Complete Stage] Debug Info:', {
+        selectedFile: selectedFile.id,
+        formData,
+        existingStage,
+        fileStages: selectedFile.fileStages,
+        stageMasters: stageMasters.length
       })
 
+      let response
+      let requestBody
+
+      if (existingStage) {
+        // UPDATE existing stage (mark as completed)
+        requestBody = {
+          fileStageId: existingStage.id,
+          completedDate: formData.date,
+          status: formData.status,
+          remarks: formData.remarks || null
+        }
+
+        console.log('📤 [Complete Stage] Sending PUT request:', {
+          url: `/api/files/${selectedFile.id}/stages`,
+          body: requestBody
+        })
+
+        response = await fetch(`/api/files/${selectedFile.id}/stages`, {
+          method: 'PUT',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(requestBody)
+        })
+      } else {
+        // CREATE new stage entry
+        requestBody = {
+          stageId: parseInt(formData.stageId),
+          startDate: formData.date,
+          completedDate: formData.status === 'Completed' ? formData.date : null,
+          status: formData.status,
+          remarks: formData.remarks || null
+        }
+
+        console.log('📤 [Complete Stage] Sending POST request:', {
+          url: `/api/files/${selectedFile.id}/stages`,
+          body: requestBody
+        })
+
+        response = await fetch(`/api/files/${selectedFile.id}/stages`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(requestBody)
+        })
+      }
+
+      console.log('📥 [Complete Stage] Response status:', response.status)
+
       const data = await response.json()
+
+      console.log('📥 [Complete Stage] Response data:', data)
 
       if (data.success) {
         toast({
           title: "Success",
-          description: "Stage updated successfully",
+          description: "Stage completed successfully",
         })
 
         // Reset form
@@ -534,7 +599,7 @@ export default function UpdateStagesPage() {
                           <div className="pt-2 border-t border-border">
                             <p className="text-xs text-muted-foreground">Latest:</p>
                             <p className="text-sm font-medium text-foreground truncate">
-                              {file.fileStages[0]?.stageName || 'N/A'}
+                              {file.fileStages[0]?.stage?.stageName || 'N/A'}
                             </p>
                           </div>
                         )}
@@ -601,7 +666,7 @@ export default function UpdateStagesPage() {
                       if (!currentStage) return "All stages completed!"
 
                       const existingStage = selectedFile.fileStages?.find(
-                        fs => fs.stageName === currentStage.stageName
+                        (fs: any) => fs.stageName === currentStage.stageName
                       )
 
                       return existingStage
@@ -633,7 +698,7 @@ export default function UpdateStagesPage() {
 
                     const categoryInfo = getCategoryDisplay(currentStage.category)
                     const existingStage = selectedFile.fileStages?.find(
-                      fs => fs.stageName === currentStage.stageName
+                      fs => fs.stage?.stageName === currentStage.stageName
                     )
 
                     return (
@@ -667,7 +732,7 @@ export default function UpdateStagesPage() {
                                   <div className="pl-8 pt-2 border-t border-border/50">
                                     <p className="text-xs text-muted-foreground">
                                       <strong>Current Status:</strong> {existingStage.status}
-                                      {existingStage.date && ` • ${new Date(existingStage.date).toLocaleDateString('en-MY')}`}
+                                      {existingStage.completedDate && ` • ${new Date(existingStage.completedDate).toLocaleDateString('en-MY')}`}
                                     </p>
                                   </div>
                                 )}
@@ -776,13 +841,15 @@ export default function UpdateStagesPage() {
                           </div>
                           <div className="flex-1">
                             <div className="flex items-start justify-between">
-                              <h4 className="font-medium text-foreground">{stage.stageName}</h4>
+                              <h4 className="font-medium text-foreground">{stage.stage.stageName}</h4>
                               <Badge variant="outline" className="text-xs">
                                 {stage.status}
                               </Badge>
                             </div>
                             <p className="text-xs text-muted-foreground mt-1">
-                              {stage.date ? new Date(stage.date).toLocaleDateString('en-MY') : 'No date'}
+                              {stage.completedDate ? new Date(stage.completedDate).toLocaleDateString('en-MY') :
+                               stage.startDate ? new Date(stage.startDate).toLocaleDateString('en-MY') :
+                               'No date'}
                             </p>
                             {stage.remarks && (
                               <p className="text-sm text-muted-foreground mt-2 italic">

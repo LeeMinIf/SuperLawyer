@@ -225,15 +225,13 @@ CREATE TABLE stage_masters (
   stageName VARCHAR(255) NOT NULL,
   stageDescription TEXT,
   category VARCHAR(100) NOT NULL COMMENT 'SE, OFS, LOD, POT, TAT, Litigation',
-  fileType VARCHAR(100),
   sequenceOrder INT NOT NULL,
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
   UNIQUE KEY unique_company_stage (companyId, stageCode),
   INDEX idx_category (category),
-  INDEX idx_companyId (companyId),
-  INDEX idx_fileType (fileType)
+  INDEX idx_companyId (companyId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- File table (central hub)
@@ -303,6 +301,7 @@ CREATE TABLE file_stages (
   stageId INT NOT NULL,
   startDate DATETIME,
   completedDate DATETIME,
+  submittedDate DATETIME COMMENT 'Date when stage documents/work were submitted',
   remarks TEXT,
   status VARCHAR(100) COMMENT 'Pending, Completed, In Progress, Overdue',
   companyId INT NOT NULL,
@@ -313,7 +312,8 @@ CREATE TABLE file_stages (
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
   INDEX idx_fileId (fileId),
   INDEX idx_stageId (stageId),
-  INDEX idx_companyId (companyId)
+  INDEX idx_companyId (companyId),
+  INDEX idx_submittedDate (submittedDate)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================

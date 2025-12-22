@@ -93,10 +93,10 @@ export async function GET(
 }
 
 /**
- * PUT /api/superadmin/users/[id]
- * Update user role, department, or status
+ * PATCH /api/superadmin/users/[id]
+ * Update user role, department, or status (partial update)
  */
-export async function PUT(
+export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -242,4 +242,15 @@ export async function PUT(
       { status: 500 }
     )
   }
+}
+
+/**
+ * PUT /api/superadmin/users/[id]
+ * Update user role, department, or status (alias for PATCH)
+ */
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: Promise<{ id: string }> }
+) {
+  return PATCH(req, { params })
 }

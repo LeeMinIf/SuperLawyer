@@ -43,7 +43,7 @@ export async function GET(req: NextRequest) {
       )
     }
 
-    const departmentId = deptResult[0].id
+    const departmentId = (deptResult[0] as any).id
 
     // Fetch all PICs in Conveyancing department with file statistics
     const sql = `

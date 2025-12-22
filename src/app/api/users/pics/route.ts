@@ -46,7 +46,7 @@ export async function GET(req: NextRequest) {
     }>>(sql, [companyId])
 
     // Transform for dropdown (include department info)
-    const transformedPics = pics.map((pic) => ({
+    const transformedPics = pics.map((pic: any) => ({
       id: pic.id,
       name: pic.name,
       email: pic.email,

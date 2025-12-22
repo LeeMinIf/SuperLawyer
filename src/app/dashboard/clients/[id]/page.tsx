@@ -23,6 +23,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { DeleteClientDialog } from "@/components/clients/DeleteClientDialog"
 
 interface ClientData {
   id: number
@@ -49,6 +50,7 @@ export default function ClientDetailsPage() {
   const [client, setClient] = useState<ClientData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false)
 
   // Redirect if not authenticated
   useEffect(() => {
@@ -85,11 +87,7 @@ export default function ClientDetailsPage() {
     }
   }
 
-  async function handleDelete() {
-    if (!confirm("Are you sure you want to delete this client? This will also affect associated files.")) {
-      return
-    }
-
+  async function handleDeleteConfirm() {
     try {
       const response = await fetch(`/api/clients/${clientId}`, {
         method: "DELETE",
@@ -105,6 +103,8 @@ export default function ClientDetailsPage() {
     } catch (error) {
       console.error("Error deleting client:", error)
       alert("An error occurred while deleting the client")
+    } finally {
+      setDeleteDialogOpen(false)
     }
   }
 
@@ -203,7 +203,7 @@ export default function ClientDetailsPage() {
                 Edit
               </Link>
             </Button>
-            <Button variant="destructive" onClick={handleDelete}>
+            <Button variant="destructive" onClick={() => setDeleteDialogOpen(true)}>
               <Trash2 className="mr-2 h-4 w-4" />
               Delete
             </Button>
@@ -269,7 +269,7 @@ export default function ClientDetailsPage() {
               <FileText className="mr-2 h-5 w-5" />
               Associated Files ({client.files.length})
             </span>
-            {session.user.role !== 'User' && (
+            {session.user.role !== 'User' && session.user.role !== 'SuperAdmin' && (
               <Button asChild size="sm">
                 <Link href="/dashboard/files/new">
                   Add New File
@@ -316,6 +316,14 @@ export default function ClientDetailsPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Delete Confirmation Dialog */}
+      <DeleteClientDialog
+        open={deleteDialogOpen}
+        onOpenChange={setDeleteDialogOpen}
+        onConfirm={handleDeleteConfirm}
+        clientName={client.name}
+      />
     </div>
   )
 }
