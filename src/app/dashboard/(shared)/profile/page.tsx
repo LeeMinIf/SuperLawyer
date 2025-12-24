@@ -1,51 +1,271 @@
+"use client"
+
 /**
  * User Profile Page
  * Shows User Information for all roles
  * Shows System Information for SuperAdmin only
+ * Allows editing of full name and profile picture
  */
 
-import { auth } from "@/lib/auth"
-import { redirect } from "next/navigation"
+import { useState, useEffect, useRef } from "react"
+import { useSession } from "next-auth/react"
+import { useRouter } from "next/navigation"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { Avatar, AvatarFallback } from "@/components/ui/avatar"
-import { isSuperAdmin } from "@/lib/rbac"
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar"
+import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
-import { User, Mail, Briefcase, Building2, Shield, Calendar, Info } from "lucide-react"
+import { User, Mail, Briefcase, Building2, Shield, Calendar, Info, Edit, Save, X, Camera, Trash2 } from "lucide-react"
+import { isSuperAdmin } from "@/lib/rbac"
 
-export default async function ProfilePage() {
-  const session = await auth()
+export default function ProfilePage() {
+  const { data: session, status, update } = useSession()
+  const router = useRouter()
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const [isEditing, setIsEditing] = useState(false)
+  const [editedName, setEditedName] = useState("")
+  const [selectedImage, setSelectedImage] = useState<File | null>(null)
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null)
+  const [removeImageFlag, setRemoveImageFlag] = useState(false)
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (status === "unauthenticated") {
+      router.push("/login")
+    }
+  }, [status, router])
+
+  useEffect(() => {
+    if (session?.user?.name) {
+      setEditedName(session.user.name)
+    }
+  }, [session?.user?.name])
+
+  // Show loading state while session is being fetched
+  if (status === "loading") {
+    return (
+      <div className="flex items-center justify-center min-h-screen">
+        <div className="text-center">
+          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
+          <p className="text-muted-foreground">Loading profile...</p>
+        </div>
+      </div>
+    )
+  }
 
   if (!session?.user) {
-    redirect("/login")
+    return null
   }
 
   const isSuper = isSuperAdmin(session)
 
-  // Get user initials for avatar
+  // Get user initials for avatar (first letter of first name and first letter of last name)
   const getUserInitials = () => {
     if (!session?.user?.name) return 'U'
-    return session.user.name.split(' ').map(n => n[0]).join('').toUpperCase()
+    const nameParts = session.user.name.trim().split(' ').filter(n => n.length > 0)
+    if (nameParts.length === 0) return 'U'
+    if (nameParts.length === 1) return nameParts[0][0].toUpperCase()
+
+    const firstInitial = nameParts[0][0]
+    const lastInitial = nameParts[nameParts.length - 1][0]
+    return (firstInitial + lastInitial).toUpperCase()
+  }
+
+  const handleImageSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      // Validate file type
+      const validTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"]
+      if (!validTypes.includes(file.type)) {
+        setError("Invalid file type. Only JPEG, PNG, and WebP are allowed.")
+        return
+      }
+
+      // Validate file size (max 5MB)
+      if (file.size > 5 * 1024 * 1024) {
+        setError("File size too large. Maximum size is 5MB.")
+        return
+      }
+
+      setSelectedImage(file)
+      setRemoveImageFlag(false) // Reset remove flag when new image is selected
+      setError(null)
+
+      // Create preview URL
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setPreviewUrl(reader.result as string)
+      }
+      reader.readAsDataURL(file)
+    }
+  }
+
+  const handleRemoveImage = () => {
+    setSelectedImage(null)
+    setPreviewUrl(null)
+    setRemoveImageFlag(true)
+    if (fileInputRef.current) {
+      fileInputRef.current.value = ""
+    }
+  }
+
+  const handleSave = async () => {
+    try {
+      setLoading(true)
+      setError(null)
+
+      const formData = new FormData()
+      formData.append("name", editedName)
+
+      if (removeImageFlag) {
+        formData.append("removeImage", "true")
+      } else if (selectedImage) {
+        formData.append("profilePicture", selectedImage)
+      }
+
+      const response = await fetch("/api/profile", {
+        method: "PUT",
+        body: formData,
+      })
+
+      const data = await response.json()
+
+      if (!data.success) {
+        setError(data.error || "Failed to update profile")
+        return
+      }
+
+      // Update session with new data
+      const updatedSession = {
+        ...session,
+        user: {
+          ...session.user,
+          name: data.data.name,
+          profilePicture: data.data.profilePicture,
+        },
+      }
+
+      await update(updatedSession)
+
+      setIsEditing(false)
+      setSelectedImage(null)
+      setPreviewUrl(null)
+      setRemoveImageFlag(false)
+
+      // Reload page to ensure navbar sees the updated session
+      setTimeout(() => {
+        window.location.reload()
+      }, 100)
+    } catch (error) {
+      console.error("Error updating profile:", error)
+      setError("An error occurred while updating profile")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleCancel = () => {
+    setIsEditing(false)
+    setEditedName(session.user.name || "")
+    setSelectedImage(null)
+    setPreviewUrl(null)
+    setRemoveImageFlag(false)
+    setError(null)
   }
 
   return (
     <div className="space-y-6 max-w-4xl mx-auto">
       {/* Page Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Profile</h1>
-        <p className="text-muted-foreground">View your account information and settings</p>
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold text-foreground">Profile</h1>
+          <p className="text-muted-foreground">View your account information and settings</p>
+        </div>
+        {!isEditing ? (
+          <Button onClick={() => setIsEditing(true)}>
+            <Edit className="mr-2 h-4 w-4" />
+            Edit Profile
+          </Button>
+        ) : (
+          <div className="flex gap-2">
+            <Button
+              variant="outline"
+              onClick={handleCancel}
+              disabled={loading}
+              className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+            >
+              <X className="mr-2 h-4 w-4" />
+              Cancel
+            </Button>
+            <Button onClick={handleSave} disabled={loading}>
+              <Save className="mr-2 h-4 w-4" />
+              {loading ? "Saving..." : "Save Changes"}
+            </Button>
+          </div>
+        )}
       </div>
+
+      {/* Error Message */}
+      {error && (
+        <div className="bg-red-50 dark:bg-red-900/20 border border-red-200 dark:border-red-800 rounded-lg p-4">
+          <p className="text-red-600 dark:text-red-400 text-sm">{error}</p>
+        </div>
+      )}
 
       {/* User Profile Card */}
       <Card>
         <CardHeader>
           <div className="flex items-center space-x-4">
-            <Avatar className="h-20 w-20">
-              <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-2xl font-bold">
-                {getUserInitials()}
-              </AvatarFallback>
-            </Avatar>
-            <div>
-              <CardTitle className="text-2xl">{session.user.name}</CardTitle>
+            <div className="relative">
+              <Avatar className="h-20 w-20">
+                {!removeImageFlag && (previewUrl || session.user.profilePicture) ? (
+                  <AvatarImage src={previewUrl || session.user.profilePicture || ""} alt={session.user.name || ""} />
+                ) : null}
+                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white text-2xl font-bold">
+                  {getUserInitials()}
+                </AvatarFallback>
+              </Avatar>
+              {isEditing && (
+                <>
+                  <button
+                    onClick={() => fileInputRef.current?.click()}
+                    className="absolute bottom-0 right-0 bg-blue-600 hover:bg-blue-700 text-white rounded-full p-2 shadow-lg transition-colors cursor-pointer"
+                    type="button"
+                  >
+                    <Camera className="h-4 w-4" />
+                  </button>
+                  {!removeImageFlag && (previewUrl || session.user.profilePicture) && (
+                    <button
+                      onClick={handleRemoveImage}
+                      className="absolute top-0 right-0 bg-red-600 hover:bg-red-700 text-white rounded-full p-2 shadow-lg transition-colors cursor-pointer"
+                      type="button"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  )}
+                </>
+              )}
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/jpeg,image/jpg,image/png,image/webp"
+                onChange={handleImageSelect}
+                className="hidden"
+              />
+            </div>
+            <div className="flex-1">
+              {isEditing ? (
+                <Input
+                  value={editedName}
+                  onChange={(e) => setEditedName(e.target.value)}
+                  placeholder="Full Name"
+                  className="text-2xl font-bold mb-2"
+                />
+              ) : (
+                <CardTitle className="text-2xl">{session.user.name}</CardTitle>
+              )}
               <CardDescription className="text-base">{session.user.email}</CardDescription>
             </div>
           </div>
@@ -53,17 +273,6 @@ export default async function ProfilePage() {
         <CardContent className="space-y-6">
           {/* User Information Grid */}
           <div className="grid gap-4 md:grid-cols-2">
-            {/* Name */}
-            <div className="flex items-start space-x-3">
-              <div className="p-2 bg-blue-100 dark:bg-blue-900 rounded-lg">
-                <User className="h-5 w-5 text-blue-600 dark:text-blue-400" />
-              </div>
-              <div>
-                <p className="text-sm font-medium text-muted-foreground">Full Name</p>
-                <p className="text-base font-semibold text-foreground">{session.user.name}</p>
-              </div>
-            </div>
-
             {/* Email */}
             <div className="flex items-start space-x-3">
               <div className="p-2 bg-purple-100 dark:bg-purple-900 rounded-lg">

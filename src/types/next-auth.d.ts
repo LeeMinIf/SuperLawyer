@@ -9,6 +9,7 @@ declare module "next-auth" {
       department: string
       companyId: string | null  // Nullable for SuperAdmin
       companyName: string
+      profilePicture?: string | null
     } & DefaultSession["user"]
   }
 
@@ -17,6 +18,7 @@ declare module "next-auth" {
     department: string
     companyId: string | null  // Nullable for SuperAdmin
     companyName: string
+    profilePicture?: string | null
   }
 }
 
@@ -27,5 +29,6 @@ declare module "next-auth/jwt" {
     department: string
     companyId: string | null  // Nullable for SuperAdmin
     companyName: string
+    profilePicture?: string | null
   }
 }

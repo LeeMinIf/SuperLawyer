@@ -38,6 +38,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             u.role,
             u.companyId,
             u.departmentId,
+            u.profilePicture,
             d.name AS departmentName,
             c.name AS companyName,
             s.isActive AS subscriptionActive
@@ -73,28 +74,37 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           department: user.departmentName || null,
           companyId: user.companyId?.toString() || null,
           companyName: user.companyName || "RUBIX",
+          profilePicture: user.profilePicture || null,
         }
       },
     }),
   ],
   callbacks: {
-    async jwt({ token, user }) {
+    async jwt({ token, user, trigger, session }) {
       if (user) {
         token.id = user.id || ""
         token.role = user.role || ""
         token.department = user.department || ""
         token.companyId = user.companyId || ""
         token.companyName = user.companyName || ""
+        token.profilePicture = user.profilePicture || ""
+      }
+      // Handle session update (when profile is edited)
+      if (trigger === "update" && session) {
+        token.name = session.user.name
+        token.profilePicture = session.user.profilePicture
       }
       return token
     },
     async session({ session, token }) {
       if (token) {
         session.user.id = token.id as string
+        session.user.name = token.name as string
         session.user.role = token.role as string
         session.user.department = token.department as string
         session.user.companyId = token.companyId as string
         session.user.companyName = token.companyName as string
+        session.user.profilePicture = token.profilePicture as string
       }
       return session
     },

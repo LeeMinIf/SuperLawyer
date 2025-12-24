@@ -11,7 +11,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { ThemeToggle } from '@/components/theme-toggle';
 
 interface NavbarProps {
@@ -39,7 +39,13 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
 
   const getUserInitials = () => {
     if (!session?.user?.name) return 'U';
-    return session.user.name.split(' ').map(n => n[0]).join('').toUpperCase();
+    const nameParts = session.user.name.trim().split(' ').filter(n => n.length > 0);
+    if (nameParts.length === 0) return 'U';
+    if (nameParts.length === 1) return nameParts[0][0].toUpperCase();
+
+    const firstInitial = nameParts[0][0];
+    const lastInitial = nameParts[nameParts.length - 1][0];
+    return (firstInitial + lastInitial).toUpperCase();
   };
 
   return (
@@ -88,7 +94,10 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
               <DropdownMenuTrigger asChild>
                 <button className="relative h-10 w-10 rounded-full hover:ring-2 hover:ring-gray-700 transition-all">
                   <Avatar className="h-10 w-10">
-                    <AvatarFallback className="bg-white text-black font-semibold">
+                    {session?.user?.profilePicture && (
+                      <AvatarImage src={session.user.profilePicture} alt={session.user.name || 'User'} />
+                    )}
+                    <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
                       {getUserInitials()}
                     </AvatarFallback>
                   </Avatar>

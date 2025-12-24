@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { query, queryOne } from "@/lib/db"
+import { formatNumber } from "@/lib/utils"
 import {
   FolderOpen,
   Users,
@@ -201,8 +202,8 @@ export default async function DashboardPage() {
             <FolderOpen className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{totalFiles}</div>
-            <p className="text-xs text-muted-foreground">{activeFiles} active cases</p>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(totalFiles)}</div>
+            <p className="text-xs text-muted-foreground">{formatNumber(activeFiles)} active cases</p>
           </CardContent>
         </Card>
 
@@ -212,7 +213,7 @@ export default async function DashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{totalClients}</div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(totalClients)}</div>
             <p className="text-xs text-muted-foreground">Registered clients</p>
           </CardContent>
         </Card>
@@ -223,7 +224,7 @@ export default async function DashboardPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{revenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(revenue, true)}</div>
             <p className="text-xs text-muted-foreground">Total collected</p>
           </CardContent>
         </Card>
@@ -234,7 +235,7 @@ export default async function DashboardPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{outstanding.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(outstanding, true)}</div>
             <p className="text-xs text-muted-foreground">Pending payment</p>
           </CardContent>
         </Card>
@@ -248,7 +249,7 @@ export default async function DashboardPage() {
             <Clock className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{activeFiles}</div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(activeFiles)}</div>
             <p className="text-xs text-muted-foreground">In progress</p>
           </CardContent>
         </Card>
@@ -259,7 +260,7 @@ export default async function DashboardPage() {
             <CheckCircle2 className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{completedFiles}</div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(completedFiles)}</div>
             <p className="text-xs text-muted-foreground">Successfully closed</p>
           </CardContent>
         </Card>
@@ -299,7 +300,7 @@ export default async function DashboardPage() {
                       <div className="text-sm text-muted-foreground">
                         {((type.count / totalFiles) * 100).toFixed(1)}%
                       </div>
-                      <div className="text-sm font-bold text-foreground">{type.count}</div>
+                      <div className="text-sm font-bold text-foreground">{formatNumber(type.count)}</div>
                     </div>
                   </div>
                 ))}
@@ -323,16 +324,16 @@ export default async function DashboardPage() {
                   <Link
                     key={file.id}
                     href={`/dashboard/files/${file.id}`}
-                    className="block p-2 rounded-lg hover:bg-muted transition-colors"
+                    className="group block p-3 rounded-lg border border-transparent hover:border-gray-300 dark:hover:border-gray-600 hover:bg-gray-50 dark:hover:bg-gray-800 transition-all duration-200 cursor-pointer"
                     suppressHydrationWarning
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">{file.refNumber}</p>
-                        <p className="text-xs text-muted-foreground truncate">{file.clientName}</p>
+                        <p className="text-sm font-medium text-foreground group-hover:text-black dark:group-hover:text-black truncate transition-colors">{file.refNumber}</p>
+                        <p className="text-xs text-muted-foreground group-hover:text-gray-700 dark:group-hover:text-gray-300 truncate transition-colors">{file.clientName}</p>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <span className="text-xs bg-muted px-2 py-1 rounded text-foreground">
+                        <span className="text-xs bg-muted px-2 py-1 rounded text-foreground group-hover:text-black dark:group-hover:text-black transition-colors">
                           {file.fileType}
                         </span>
                       </div>
