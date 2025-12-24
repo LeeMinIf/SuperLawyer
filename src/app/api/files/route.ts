@@ -115,6 +115,9 @@ export async function GET(req: NextRequest) {
     const whereParts: string[] = []
     const params: any[] = []
 
+    // Exclude deleted files (only show active files, not in Recycle Bin)
+    whereParts.push('files.deletedAt IS NULL')
+
     // Company isolation for non-SuperAdmin
     if (userRole !== 'SuperAdmin' && companyId) {
       whereParts.push('clients.companyId = ?')

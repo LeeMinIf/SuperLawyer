@@ -1,42 +1,40 @@
 /**
- * Cron Job: Auto-Delete Old Files from Recycle Bin
+ * Auto-Delete Old Files Cron Job API
  * DELETE /api/cron/auto-delete-old-files
  *
- * This endpoint should be called by a cron job (daily)
- * to automatically delete files that have been in the Recycle Bin for 90+ days
- *
- * Security: Should use API key or internal cron authentication
+ * Automatically deletes files that have been in Recycle Bin for more than 90 days
+ * This endpoint should be called by a cron job scheduler (e.g., Vercel Cron, AWS EventBridge)
  */
 
-import { NextRequest, NextResponse } from "next/server"
-import { query, execute } from "@/lib/db"
-import { successResponse, errorResponse, handleApiError } from "@/lib/api-utils"
+import { execute, query } from "@/lib/db"
+import {
+  successResponse,
+  errorResponse,
+  handleApiError,
+} from "@/lib/api-utils"
+import { NextRequest } from "next/server"
 
 /**
- * POST /api/cron/auto-delete-old-files
- * Permanently delete files that have been deleted for 90+ days
+ * DELETE /api/cron/auto-delete-old-files
+ * Permanently delete files older than 90 days in Recycle Bin
  */
-export async function POST(req: NextRequest) {
+export async function DELETE(req: NextRequest) {
   try {
-    // Simple API key auth for cron jobs
-    // In production, use proper cron authentication
-    const authHeader = req.headers.get("authorization")
-    const cronApiKey = process.env.CRON_API_KEY || "super-lawyer-cron-key-2024"
+    // Verify cron secret (for security)
+    const authHeader = req.headers.get('authorization')
+    const cronSecret = process.env.CRON_SECRET || 'your-secret-key'
 
-    if (authHeader !== `Bearer ${cronApiKey}`) {
-      return errorResponse("Unauthorized - Invalid API key", 401)
+    if (authHeader !== `Bearer ${cronSecret}`) {
+      return errorResponse("Unauthorized - Invalid cron secret", 401)
     }
 
-    // Find files that have been deleted for 90+ days
+    // Find files that have been deleted for more than 90 days
     const filesToDelete = await query(`
-      SELECT
-        id,
-        refNumber,
-        deletedAt,
-        DATEDIFF(NOW(), deletedAt) as daysDeleted
+      SELECT id, refNumber, deletedAt,
+             DATEDIFF(NOW(), deletedAt) as daysInBin
       FROM files
       WHERE deletedAt IS NOT NULL
-        AND DATEDIFF(NOW(), deletedAt) >= 90
+        AND DATEDIFF(NOW(), deletedAt) > 90
     `)
 
     if (filesToDelete.length === 0) {
@@ -46,7 +44,7 @@ export async function POST(req: NextRequest) {
       })
     }
 
-    // Permanently delete these files
+    // Delete files permanently
     const fileIds = filesToDelete.map((f: any) => f.id)
     const placeholders = fileIds.map(() => '?').join(',')
 
@@ -56,57 +54,57 @@ export async function POST(req: NextRequest) {
     )
 
     // Log deleted files
-    const deletedFiles = filesToDelete.map((f: any) => ({
-      id: f.id,
-      refNumber: f.refNumber,
-      deletedAt: f.deletedAt,
-      daysDeleted: f.daysDeleted
-    }))
-
-    console.log(`[Cron] Auto-deleted ${fileIds.length} files:`, deletedFiles)
+    console.log('🗑️ Auto-deleted old files from Recycle Bin:')
+    filesToDelete.forEach((file: any) => {
+      console.log(`  - ${file.refNumber} (deleted ${file.daysInBin} days ago)`)
+    })
 
     return successResponse({
-      deleted: fileIds.length,
-      files: deletedFiles,
-      message: `Successfully auto-deleted ${fileIds.length} file(s) that were in Recycle Bin for 90+ days`
+      deleted: filesToDelete.length,
+      files: filesToDelete.map((f: any) => ({
+        id: f.id,
+        refNumber: f.refNumber,
+        daysInBin: f.daysInBin
+      })),
+      message: `Successfully deleted ${filesToDelete.length} file(s)`
     })
   } catch (error: any) {
-    console.error("[Cron] Auto-delete error:", error)
     return handleApiError(error)
   }
 }
 
 /**
  * GET /api/cron/auto-delete-old-files
- * Check how many files are eligible for auto-delete (dry run)
+ * Preview files that would be deleted (for testing)
  */
 export async function GET(req: NextRequest) {
   try {
-    // Simple API key auth
-    const authHeader = req.headers.get("authorization")
-    const cronApiKey = process.env.CRON_API_KEY || "super-lawyer-cron-key-2024"
+    // Verify cron secret (for security)
+    const authHeader = req.headers.get('authorization')
+    const cronSecret = process.env.CRON_SECRET || 'your-secret-key'
 
-    if (authHeader !== `Bearer ${cronApiKey}`) {
-      return errorResponse("Unauthorized - Invalid API key", 401)
+    if (authHeader !== `Bearer ${cronSecret}`) {
+      return errorResponse("Unauthorized - Invalid cron secret", 401)
     }
 
-    // Find files eligible for auto-delete
-    const eligibleFiles = await query(`
-      SELECT
-        id,
-        refNumber,
-        deletedAt,
-        DATEDIFF(NOW(), deletedAt) as daysDeleted,
-        90 - DATEDIFF(NOW(), deletedAt) as daysRemaining
+    // Find files that have been deleted for more than 90 days
+    const filesToDelete = await query(`
+      SELECT id, refNumber, deletedAt,
+             DATEDIFF(NOW(), deletedAt) as daysInBin
       FROM files
       WHERE deletedAt IS NOT NULL
-        AND DATEDIFF(NOW(), deletedAt) >= 90
+        AND DATEDIFF(NOW(), deletedAt) > 90
     `)
 
     return successResponse({
-      count: eligibleFiles.length,
-      files: eligibleFiles,
-      message: `${eligibleFiles.length} file(s) are eligible for auto-delete`
+      count: filesToDelete.length,
+      files: filesToDelete.map((f: any) => ({
+        id: f.id,
+        refNumber: f.refNumber,
+        daysInBin: f.daysInBin,
+        deletedAt: f.deletedAt
+      })),
+      message: `Found ${filesToDelete.length} file(s) ready for auto-deletion`
     })
   } catch (error: any) {
     return handleApiError(error)

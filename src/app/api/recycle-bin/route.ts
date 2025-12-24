@@ -6,12 +6,10 @@
  * - GET /api/recycle-bin - List deleted files
  */
 
-import { NextRequest, NextResponse } from "next/server"
 import { query } from "@/lib/db"
 import { fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
 import {
   successResponse,
-  errorResponse,
   requireAuth,
   handleApiError,
 } from "@/lib/api-utils"
@@ -21,7 +19,7 @@ import {
  * Fetch all deleted files (in Recycle Bin)
  * Shows days remaining before auto-delete (90 days)
  */
-export async function GET(req: NextRequest) {
+export async function GET() {
   try {
     // Require authentication
     const session = await requireAuth()

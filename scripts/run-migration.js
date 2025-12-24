@@ -1,98 +1,57 @@
 /**
- * Run database migration
+ * Run Database Migration Script
  * Usage: node scripts/run-migration.js <migration-file>
+ * Example: node scripts/run-migration.js 003_add_deleted_at_to_files.sql
  */
 
-const mysql = require('mysql2/promise')
-const fs = require('fs')
-const path = require('path')
+const mysql = require('mysql2/promise');
+const fs = require('fs').promises;
+const path = require('path');
 
 async function runMigration() {
-  const migrationFile = process.argv[2]
+  const migrationFile = process.argv[2];
 
   if (!migrationFile) {
-    console.error('❌ Please provide migration file path')
-    console.log('Usage: node scripts/run-migration.js database/migrations/<filename>.sql')
-    process.exit(1)
+    console.error('❌ Error: Please provide migration file name');
+    console.log('Usage: node scripts/run-migration.js <migration-file>');
+    console.log('Example: node scripts/run-migration.js 003_add_deleted_at_to_files.sql');
+    process.exit(1);
   }
 
-  const migrationPath = path.join(__dirname, '..', migrationFile)
+  const migrationPath = path.join(__dirname, '..', 'database', 'migrations', migrationFile);
 
-  if (!fs.existsSync(migrationPath)) {
-    console.error(`❌ Migration file not found: ${migrationPath}`)
-    process.exit(1)
-  }
-
-  console.log(`📄 Reading migration: ${migrationFile}`)
-  const sql = fs.readFileSync(migrationPath, 'utf8')
-
-  // Remove comments and split into statements
-  const cleanedSQL = sql
-    .split('\n')
-    .filter(line => !line.trim().startsWith('--')) // Remove comment lines
-    .join('\n')
-
-  // Split SQL file into individual statements
-  const statements = cleanedSQL
-    .split(';')
-    .map(s => s.trim())
-    .filter(s => s.length > 0 && !s.toUpperCase().startsWith('USE'))
-
-  if (statements.length === 0) {
-    console.error('❌ No SQL statements found in migration file')
-    process.exit(1)
-  }
-
-  console.log(`📊 Found ${statements.length} SQL statement(s)`)
-
-  let connection
   try {
-    console.log('🔌 Connecting to database...')
-    connection = await mysql.createConnection({
+    // Read migration file
+    console.log(`📖 Reading migration file: ${migrationFile}`);
+    const sql = await fs.readFile(migrationPath, 'utf8');
+
+    // Create database connection
+    console.log('🔌 Connecting to database...');
+    const connection = await mysql.createConnection({
       host: 'localhost',
       user: 'root',
-      password: '',
+      password: '', // Laragon default
       database: 'super_lawyer',
       multipleStatements: true
-    })
+    });
 
-    console.log('✅ Connected to database')
+    console.log('✅ Connected to database');
 
-    // Execute each statement
-    for (let i = 0; i < statements.length; i++) {
-      const statement = statements[i]
-      console.log(`\n⚙️  Executing statement ${i + 1}/${statements.length}...`)
-      console.log(`   ${statement.substring(0, 80)}${statement.length > 80 ? '...' : ''}`)
+    // Execute migration
+    console.log('🚀 Running migration...');
+    await connection.query(sql);
 
-      try {
-        await connection.execute(statement)
-        console.log(`✅ Statement ${i + 1} executed successfully`)
-      } catch (error) {
-        // Check if error is about duplicate column/index (already exists)
-        if (error.code === 'ER_DUP_FIELDNAME' || error.code === 'ER_DUP_KEYNAME') {
-          console.log(`⚠️  Statement ${i + 1} skipped (already exists)`)
-        } else {
-          throw error
-        }
-      }
-    }
+    console.log('✅ Migration executed successfully!');
+    console.log(`✨ ${migrationFile} has been applied to the database`);
 
-    console.log('\n✅ Migration completed successfully!')
-    console.log('🎉 Database schema updated')
+    // Close connection
+    await connection.end();
+    process.exit(0);
 
   } catch (error) {
-    console.error('\n❌ Migration failed!')
-    console.error('Error:', error.message)
-    if (error.sql) {
-      console.error('Failed SQL:', error.sql)
-    }
-    process.exit(1)
-  } finally {
-    if (connection) {
-      await connection.end()
-      console.log('🔌 Database connection closed')
-    }
+    console.error('❌ Migration failed:', error.message);
+    process.exit(1);
   }
 }
 
-runMigration()
+runMigration();

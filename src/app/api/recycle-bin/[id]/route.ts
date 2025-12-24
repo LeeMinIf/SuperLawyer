@@ -3,7 +3,7 @@
  * DELETE /api/recycle-bin/[id]
  */
 
-import { NextRequest, NextResponse } from "next/server"
+import { NextRequest } from "next/server"
 import { execute, queryOne } from "@/lib/db"
 import {
   successResponse,
@@ -18,7 +18,7 @@ import {
  * This action cannot be undone
  */
 export async function DELETE(
-  req: NextRequest,
+  _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
