@@ -100,6 +100,9 @@ export function combineFileFilters(
   const whereParts: string[] = []
   const params: any[] = []
 
+  // Exclude deleted files (files in Recycle Bin)
+  whereParts.push('files.deletedAt IS NULL')
+
   // Company isolation (skip for SuperAdmin)
   if (!isSuperAdmin && companyId) {
     whereParts.push('clients.companyId = ?')

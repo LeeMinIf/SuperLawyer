@@ -284,8 +284,8 @@ export async function PUT(
 
 /**
  * DELETE /api/files/[id]
- * Delete a file (soft delete by updating status)
- * Note: Admins can hard delete, others soft delete
+ * Soft delete a file (move to Recycle Bin)
+ * Sets deletedAt timestamp - file will be auto-deleted after 90 days
  */
 export async function DELETE(
   req: NextRequest,
@@ -310,40 +310,26 @@ export async function DELETE(
       ? await queryOne(`
           SELECT files.*
           FROM files
-          WHERE files.id = ?
+          WHERE files.id = ? AND deletedAt IS NULL
         `, [fileId])
       : await queryOne(`
           SELECT files.*
           FROM files
           INNER JOIN clients ON files.clientId = clients.id
-          WHERE files.id = ? AND clients.companyId = ?
+          WHERE files.id = ? AND clients.companyId = ? AND files.deletedAt IS NULL
         `, [fileId, companyId])
 
     if (!existingFile) {
-      return errorResponse("File not found", 404)
+      return errorResponse("File not found or already deleted", 404)
     }
 
-    // Hard delete for Admin & SuperAdmin, soft delete for others
-    if (role === "Admin" || isSuperAdmin) {
-      // Hard delete: Remove from database
-      await execute('DELETE FROM files WHERE id = ?', [fileId])
+    // Soft delete: Set deletedAt timestamp (move to Recycle Bin)
+    await execute(
+      'UPDATE files SET deletedAt = NOW() WHERE id = ?',
+      [fileId]
+    )
 
-      return successResponse(null, "File permanently deleted")
-    } else {
-      // Soft delete: Update status to Cancelled
-      await execute(
-        'UPDATE files SET fileStatus = ? WHERE id = ?',
-        ["Cancelled", fileId]
-      )
-
-      // Fetch updated file
-      const softDeletedFile = await queryOne(
-        'SELECT * FROM files WHERE id = ?',
-        [fileId]
-      )
-
-      return successResponse(softDeletedFile, "File cancelled successfully")
-    }
+    return successResponse(null, "File moved to Recycle Bin")
   } catch (error: any) {
     return handleApiError(error)
   }

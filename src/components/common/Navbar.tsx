@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, User, ChevronLeft, ChevronRight, Menu, Bell } from 'lucide-react';
+import { LogOut, User, ChevronLeft, ChevronRight, Menu, Bell, Trash2, Settings } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import {
@@ -35,6 +35,14 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
 
   const handleProfileClick = () => {
     router.push('/dashboard/profile');
+  };
+
+  const handleRecycleBinClick = () => {
+    router.push('/dashboard/recycle-bin');
+  };
+
+  const handleSettingsClick = () => {
+    router.push('/dashboard/settings');
   };
 
   const getUserInitials = () => {
@@ -116,6 +124,14 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
                 <DropdownMenuItem onClick={handleProfileClick} className="cursor-pointer hover:bg-gray-100">
                   <User className="mr-2 h-4 w-4" />
                   <span>View Profile</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleRecycleBinClick} className="cursor-pointer hover:bg-gray-100">
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  <span>Recycle Bin</span>
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={handleSettingsClick} className="cursor-pointer hover:bg-gray-100">
+                  <Settings className="mr-2 h-4 w-4" />
+                  <span>Settings</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem onClick={handleLogout} className="cursor-pointer hover:bg-gray-100 text-red-600">
