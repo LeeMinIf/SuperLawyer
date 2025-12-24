@@ -455,6 +455,30 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                           )}
                         </Link>
                         <Link
+                          href="/dashboard/files/assign-pic"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/files/assign-pic'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Users2 size={16} />
+                          <span>Assign PIC</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/files/edit-pic"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/files/edit-pic'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Users2 size={16} className="text-orange-500" />
+                          <span>Edit PIC</span>
+                        </Link>
+                        <Link
                           href="/dashboard/stages"
                           onClick={handleLinkClick}
                           className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${

@@ -95,6 +95,7 @@ export async function GET(req: NextRequest) {
     const baseSelect = `
       SELECT
         files.*,
+        users.name as pic,
         clients.id as client_id,
         clients.name as client_name,
         clients.email as client_email,
@@ -107,6 +108,7 @@ export async function GET(req: NextRequest) {
         financials.balanceUnpaid as financial_balanceUnpaid
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN users ON files.picId = users.id
       LEFT JOIN properties ON files.propertyId = properties.id
       LEFT JOIN financials ON files.financialId = financials.id
     `
@@ -146,15 +148,15 @@ export async function GET(req: NextRequest) {
 
     // Search filter (refNumber, PIC, client name)
     if (filters.search) {
-      whereParts.push('(files.refNumber LIKE ? OR files.pic LIKE ? OR clients.name LIKE ?)')
+      whereParts.push('(files.refNumber LIKE ? OR users.name LIKE ? OR clients.name LIKE ?)')
       const searchTerm = `%${filters.search}%`
       params.push(searchTerm, searchTerm, searchTerm)
     }
 
     // PIC filter - For PIC role users, ALWAYS only show files assigned to them
-    if (userRole === 'PIC' && session.user.name) {
-      whereParts.push('files.pic = ?')
-      params.push(session.user.name)
+    if (userRole === 'PIC' && session.user.id) {
+      whereParts.push('files.picId = ?')
+      params.push(parseInt(session.user.id as string))
     }
 
     const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : ''

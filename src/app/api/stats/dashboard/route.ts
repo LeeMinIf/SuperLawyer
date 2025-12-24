@@ -105,11 +105,12 @@ export async function GET(req: NextRequest) {
           files.fileType,
           files.fileStatus,
           files.dof,
-          files.pic,
+          users.name as pic,
           clients.name as clientName,
           properties.propertyAddress
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
+        LEFT JOIN users ON files.picId = users.id
         LEFT JOIN properties ON files.propertyId = properties.id
         WHERE clients.companyId = ? ${departmentFilter}
         ORDER BY files.createdAt DESC

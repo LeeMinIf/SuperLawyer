@@ -35,17 +35,52 @@ export async function POST(req: NextRequest) {
     const body = await req.json()
     const { fileId, pic, reason } = body
 
+    console.log('[assign-pic] Request:', { fileId, pic, reason, companyId })
+
     // Validate required fields
-    if (!fileId || !pic) {
+    if (!fileId) {
       return NextResponse.json(
-        { success: false, error: 'fileId and pic are required' },
+        { success: false, error: 'fileId is required' },
         { status: 400 }
       )
     }
 
+    // If pic is null or empty, we're unassigning
+    let picUser = null
+    if (pic !== null && pic !== undefined && pic !== '') {
+      // Get PIC user details (pic can be either user ID or name)
+      // Try to parse as number first, if it fails treat as name
+      const picId = !isNaN(parseInt(pic)) && pic.trim() !== '' ? parseInt(pic) : null
+
+      let query_sql: string
+      let query_params: any[]
+
+      if (picId !== null) {
+        // Search by ID
+        query_sql = `SELECT id, name FROM users WHERE id = ? AND role = 'PIC' AND companyId = ? LIMIT 1`
+        query_params = [picId, companyId]
+      } else {
+        // Search by name
+        query_sql = `SELECT id, name FROM users WHERE name = ? AND role = 'PIC' AND companyId = ? LIMIT 1`
+        query_params = [pic, companyId]
+      }
+
+      picUser = await queryOne<any>(query_sql, query_params)
+
+      if (!picUser) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid PIC selected. User not found or not a valid PIC.' },
+          { status: 400 }
+        )
+      }
+    }
+
     // Check if file exists and belongs to the user's company
     const file = await queryOne<any>(
-      `SELECT id, refNumber, pic, department FROM files WHERE id = ? AND companyId = ? LIMIT 1`,
+      `SELECT f.id, f.refNumber, f.picId, f.department, u.name as picName
+       FROM files f
+       LEFT JOIN users u ON f.picId = u.id
+       WHERE f.id = ? AND f.companyId = ? LIMIT 1`,
       [fileId, companyId]
     )
 
@@ -64,41 +99,49 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    const oldPIC = file.pic
+    const oldPIC = file.picName
 
-    // Update file with new PIC
+    // Update file with new PIC (only picId field) - null for unassignment
     await execute(
-      `UPDATE files SET pic = ?, updatedAt = NOW() WHERE id = ?`,
-      [pic, fileId]
+      `UPDATE files SET picId = ?, updatedAt = NOW() WHERE id = ?`,
+      [picUser ? picUser.id : null, fileId]
     )
 
-    // Log the PIC assignment/reassignment in activity_logs
-    const action = oldPIC ? 'PIC_REASSIGNMENT' : 'PIC_ASSIGNMENT'
-    const details = oldPIC
-      ? JSON.stringify({ oldPIC, newPIC: pic, reason: reason || 'Not specified' })
-      : JSON.stringify({ newPIC: pic, reason: reason || 'Initial assignment' })
+    // Log the PIC assignment/reassignment/unassignment in activity_logs
+    const action = picUser === null ? 'PIC_UNASSIGNMENT' : oldPIC ? 'PIC_REASSIGNMENT' : 'PIC_ASSIGNMENT'
+    const details = picUser === null
+      ? JSON.stringify({ oldPIC, newPIC: null, reason: reason || 'PIC removed' })
+      : oldPIC
+      ? JSON.stringify({ oldPIC, newPIC: picUser.name, reason: reason || 'Not specified' })
+      : JSON.stringify({ newPIC: picUser.name, reason: reason || 'Initial assignment' })
 
     await insert(
-      `INSERT INTO activity_logs (userId, action, entityType, entityId, details, companyId, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, NOW())`,
-      [userId, action, 'file', fileId, details, companyId]
+      `INSERT INTO activity_logs (userId, action, entityType, entityId, details, createdAt)
+       VALUES (?, ?, ?, ?, ?, NOW())`,
+      [userId, action, 'file', fileId, details]
     )
+
+    const message = picUser === null
+      ? `PIC removed from file${oldPIC ? ` (was ${oldPIC})` : ''}`
+      : oldPIC
+      ? `PIC reassigned from ${oldPIC} to ${picUser.name}`
+      : `PIC assigned to ${picUser.name}`
 
     return NextResponse.json({
       success: true,
-      message: oldPIC
-        ? `PIC reassigned from ${oldPIC} to ${pic}`
-        : `PIC assigned to ${pic}`,
+      message,
       data: {
         fileId,
         oldPIC,
-        newPIC: pic,
+        newPIC: picUser ? picUser.name : null,
+        newPICId: picUser ? picUser.id : null,
       },
     })
   } catch (error: any) {
-    console.error('Error assigning PIC:', error)
+    console.error('[assign-pic] Error:', error)
+    console.error('[assign-pic] Error stack:', error.stack)
     return NextResponse.json(
-      { success: false, error: error.message || 'Internal server error' },
+      { success: false, error: error.message || 'Internal server error', details: error.toString() },
       { status: 500 }
     )
   }
