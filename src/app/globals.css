@@ -224,13 +224,12 @@
   background: #D1D5DB;
 }
 
-/* Make all asterisks (*) in labels red */
+/* Make all labels inherit color from parent */
 label {
   color: inherit;
 }
 
-/* Target text nodes containing asterisk - using a workaround with CSS */
-/* This uses a simple approach: wrap asterisks with a span via JavaScript */
+/* Optional: Style asterisks in labels if wrapped in span */
 .text-red-asterisk {
   color: #ef4444;
 }

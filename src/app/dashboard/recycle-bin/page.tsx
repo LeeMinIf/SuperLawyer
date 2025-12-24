@@ -81,6 +81,10 @@ export default function RecycleBinPage() {
 
       if (data.success) {
         alert(`File "${refNumber}" has been restored successfully!`)
+
+        // Trigger sidebar stats refresh event
+        window.dispatchEvent(new CustomEvent('refresh-sidebar-stats'))
+
         fetchDeletedFiles() // Refresh list
       } else {
         alert("Failed to restore file: " + data.error)
@@ -106,6 +110,10 @@ export default function RecycleBinPage() {
 
       if (data.success) {
         alert(`File "${refNumber}" has been permanently deleted.`)
+
+        // Trigger sidebar stats refresh event
+        window.dispatchEvent(new CustomEvent('refresh-sidebar-stats'))
+
         fetchDeletedFiles() // Refresh list
       } else {
         alert("Failed to delete file: " + data.error)
@@ -175,33 +183,6 @@ export default function RecycleBinPage() {
         </AlertDescription>
       </Alert>
 
-      {/* Stats Card */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Statistics</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            <div className="text-center p-4 bg-muted rounded-lg">
-              <p className="text-2xl font-bold">{files.length}</p>
-              <p className="text-sm text-muted-foreground">Files in Recycle Bin</p>
-            </div>
-            <div className="text-center p-4 bg-muted rounded-lg">
-              <p className="text-2xl font-bold text-red-600">
-                {files.filter(f => f.daysRemaining <= 7).length}
-              </p>
-              <p className="text-sm text-muted-foreground">Expiring in 7 days</p>
-            </div>
-            <div className="text-center p-4 bg-muted rounded-lg">
-              <p className="text-2xl font-bold text-orange-600">
-                {files.filter(f => f.daysRemaining <= 30 && f.daysRemaining > 7).length}
-              </p>
-              <p className="text-sm text-muted-foreground">Expiring in 30 days</p>
-            </div>
-          </div>
-        </CardContent>
-      </Card>
-
       {/* Deleted Files List */}
       <Card>
         <CardHeader>
@@ -263,23 +244,21 @@ export default function RecycleBinPage() {
                       <Button
                         variant="outline"
                         size="sm"
+                        onClick={() => handlePermanentDelete(file.id, file.refNumber)}
+                        className="flex items-center gap-1 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black dark:hover:text-white"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                        Delete
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
                         onClick={() => handleRestore(file.id, file.refNumber)}
-                        className="flex items-center gap-1"
+                        className="flex items-center gap-1 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black dark:hover:text-white"
                       >
                         <RotateCcw className="h-4 w-4" />
                         Restore
                       </Button>
-                      {canPermanentDelete && (
-                        <Button
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => handlePermanentDelete(file.id, file.refNumber)}
-                          className="flex items-center gap-1"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                          Permanent Delete
-                        </Button>
-                      )}
                     </div>
                   </div>
                 </div>

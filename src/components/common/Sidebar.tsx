@@ -32,7 +32,7 @@ import {
   Download,
   Trash2,
 } from 'lucide-react';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 interface SidebarItem {
   href: string;
@@ -51,12 +51,13 @@ interface SidebarStats {
   files: number;
   clients: number;
   stages: number;
+  recycleBin: number;
 }
 
 export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0 });
+  const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0, recycleBin: 0 });
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Dropdown state management
@@ -140,6 +141,19 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     }
   }, [session]);
 
+  // Listen for refresh events (when files are deleted/restored)
+  useEffect(() => {
+    const handleRefresh = () => {
+      fetchStats();
+    };
+
+    window.addEventListener('refresh-sidebar-stats', handleRefresh);
+
+    return () => {
+      window.removeEventListener('refresh-sidebar-stats', handleRefresh);
+    };
+  }, [session]);
+
   async function fetchStats() {
     try {
       const response = await fetch('/api/stats/sidebar');
@@ -161,7 +175,13 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
   const getUserInitials = () => {
     if (!session?.user?.name) return 'U';
-    return session.user.name.split(' ').map(n => n[0]).join('').toUpperCase();
+    const nameParts = session.user.name.trim().split(' ').filter(n => n.length > 0);
+    if (nameParts.length === 0) return 'U';
+    if (nameParts.length === 1) return nameParts[0][0].toUpperCase();
+
+    const firstInitial = nameParts[0][0];
+    const lastInitial = nameParts[nameParts.length - 1][0];
+    return (firstInitial + lastInitial).toUpperCase();
   };
 
   // Get user role and department
@@ -852,10 +872,19 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                         <span className={pathname.startsWith('/dashboard/recycle-bin') ? 'text-blue-500' : ''}>
                           <Trash2 size={20} />
                         </span>
-                        {!isCollapsed && <span className="flex-1">Recycle Bin</span>}
+                        {!isCollapsed && (
+                          <>
+                            <span className="flex-1">Recycle Bin</span>
+                            {stats.recycleBin > 0 && (
+                              <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                                {stats.recycleBin}
+                              </span>
+                            )}
+                          </>
+                        )}
                         {isCollapsed && (
                           <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                            Recycle Bin
+                            Recycle Bin {stats.recycleBin > 0 ? `(${stats.recycleBin})` : ''}
                           </div>
                         )}
                       </Link>
@@ -1439,10 +1468,19 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   <span className={pathname.startsWith('/dashboard/recycle-bin') ? 'text-blue-500' : ''}>
                     <Trash2 size={20} />
                   </span>
-                  {!isCollapsed && <span className="flex-1">Recycle Bin</span>}
+                  {!isCollapsed && (
+                    <>
+                      <span className="flex-1">Recycle Bin</span>
+                      {stats.recycleBin > 0 && (
+                        <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                          {stats.recycleBin}
+                        </span>
+                      )}
+                    </>
+                  )}
                   {isCollapsed && (
                     <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                      Recycle Bin
+                      Recycle Bin {stats.recycleBin > 0 ? `(${stats.recycleBin})` : ''}
                     </div>
                   )}
                 </Link>
@@ -1485,20 +1523,11 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
           {!isCollapsed && (
             <div className="p-4 border-t border-gray-800">
               <div className="flex items-center space-x-3">
-                <Avatar className={`h-10 w-10 ${
-                  userRole === 'SuperAdmin' ? 'ring-2 ring-purple-500' :
-                  userRole === 'Admin' ? 'ring-2 ring-blue-500' :
-                  userRole === 'Manager' ? 'ring-2 ring-green-500' :
-                  userRole === 'PIC' ? 'ring-2 ring-yellow-500' :
-                  'ring-2 ring-gray-600'
-                }`}>
-                  <AvatarFallback className={`text-white font-semibold ${
-                    userRole === 'SuperAdmin' ? 'bg-purple-600' :
-                    userRole === 'Admin' ? 'bg-blue-600' :
-                    userRole === 'Manager' ? 'bg-green-600' :
-                    userRole === 'PIC' ? 'bg-yellow-600' :
-                    'bg-gray-600'
-                  }`}>
+                <Avatar className="h-10 w-10">
+                  {session?.user?.profilePicture && (
+                    <AvatarImage src={session.user.profilePicture} alt={session.user.name || 'User'} />
+                  )}
+                  <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
                     {getUserInitials()}
                   </AvatarFallback>
                 </Avatar>
@@ -1527,7 +1556,10 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
           {isCollapsed && (
             <div className="p-4 border-t border-gray-800 flex justify-center">
               <Avatar className="h-10 w-10">
-                <AvatarFallback className="bg-blue-500 text-white font-semibold">
+                {session?.user?.profilePicture && (
+                  <AvatarImage src={session.user.profilePicture} alt={session.user.name || 'User'} />
+                )}
+                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
                   {getUserInitials()}
                 </AvatarFallback>
               </Avatar>

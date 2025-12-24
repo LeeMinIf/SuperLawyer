@@ -59,9 +59,9 @@ const fileIntakeSchema = z.object({
   clients: z.array(
     z.object({
       name: z.string().min(1, "Client name is required"),
-      nric: z.string().optional(),
-      phone: z.string().optional(),
-      email: z.string().optional(),
+      nric: z.string().min(1, "NRIC/Registration No. is required"),
+      phone: z.string().min(1, "Phone number is required"),
+      email: z.string().min(1, "Email is required").email("Invalid email format"),
       address: z.string().optional(),
     })
   ).min(1, "At least one client is required"),
@@ -900,7 +900,42 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* Client Name */}
+                  {/* NRIC - Now First */}
+                  <FormField
+                    control={form.control}
+                    name={`clients.${index}.nric`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>NRIC / Registration No. *</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="012110-10-0276"
+                            maxLength={14}
+                            {...field}
+                            onChange={(e) => {
+                              // Auto-format NRIC: YYMMDD-PP-####
+                              let value = e.target.value.replace(/\D/g, '') // Remove non-digits
+
+                              if (value.length > 6) {
+                                value = value.slice(0, 6) + '-' + value.slice(6)
+                              }
+                              if (value.length > 9) {
+                                value = value.slice(0, 9) + '-' + value.slice(9)
+                              }
+                              if (value.length > 14) {
+                                value = value.slice(0, 14)
+                              }
+
+                              field.onChange(value)
+                            }}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Client Name - Now Second */}
                   <FormField
                     control={form.control}
                     name={`clients.${index}.name`}
@@ -915,30 +950,32 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     )}
                   />
 
-                  {/* NRIC */}
-                  <FormField
-                    control={form.control}
-                    name={`clients.${index}.nric`}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>NRIC / Registration No.</FormLabel>
-                        <FormControl>
-                          <Input placeholder="NRIC or company reg no." {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
                   {/* Phone */}
                   <FormField
                     control={form.control}
                     name={`clients.${index}.phone`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Phone Number</FormLabel>
+                        <FormLabel>Phone Number *</FormLabel>
                         <FormControl>
-                          <Input placeholder="+60123456789" {...field} />
+                          <Input
+                            placeholder="018-2041876"
+                            maxLength={12}
+                            {...field}
+                            onChange={(e) => {
+                              // Auto-format phone: XXX-XXXXXXX (max 12 chars with dash)
+                              let value = e.target.value.replace(/\D/g, '') // Remove non-digits
+
+                              if (value.length > 3) {
+                                value = value.slice(0, 3) + '-' + value.slice(3)
+                              }
+                              if (value.length > 12) {
+                                value = value.slice(0, 12)
+                              }
+
+                              field.onChange(value)
+                            }}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -951,7 +988,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     name={`clients.${index}.email`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email</FormLabel>
+                        <FormLabel>Email *</FormLabel>
                         <FormControl>
                           <Input type="email" placeholder="client@example.com" {...field} />
                         </FormControl>

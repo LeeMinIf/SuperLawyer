@@ -135,6 +135,9 @@ export default function FilesPage() {
       const data = await response.json()
 
       if (data.success) {
+        // Trigger sidebar stats refresh event
+        window.dispatchEvent(new CustomEvent('refresh-sidebar-stats'))
+
         // Refresh files list
         fetchFiles()
       } else {

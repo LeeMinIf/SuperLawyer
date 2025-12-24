@@ -142,6 +142,9 @@ export default function FileDetailsPage() {
       const data = await response.json()
 
       if (data.success) {
+        // Trigger sidebar stats refresh event
+        window.dispatchEvent(new CustomEvent('refresh-sidebar-stats'))
+
         router.push("/dashboard/files")
       } else {
         alert("Failed to delete file: " + data.error)
