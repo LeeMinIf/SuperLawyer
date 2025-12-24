@@ -19,6 +19,7 @@ import {
 } from "@/lib/api-utils"
 import { fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
 import { fileSchema } from "@/lib/validations"
+import { getFileCategoryByType } from "@/lib/utils"
 
 /**
  * GET /api/files/[id]
@@ -129,25 +130,22 @@ export async function GET(
     }))
 
     // Fetch ALL possible stages for this file type (for progress timeline)
-    const category = file.fileType === 'POT' || file.fileType === 'POC' ? 'POT_POC' :
-                     file.fileType === 'SPA' ? 'SPA' :
-                     file.fileType === 'LOAN' ? 'LOAN' :
-                     file.fileType === 'Litigation' ? 'LITIGATION' :
-                     file.fileType === 'Developer' ? 'DEVELOPER' :
-                     'SPA' // default
+    // Map fileType to category using utility function
+    const category = getFileCategoryByType(file.fileType)
 
     const allStagesSQL = `
       SELECT DISTINCT
         id,
         stageCode,
         stageName,
-        category
+        category,
+        sequenceOrder
       FROM stage_masters
-      WHERE category = ?
-      ORDER BY stageCode ASC
+      WHERE category = ? AND companyId = ?
+      ORDER BY sequenceOrder ASC
     `
 
-    const allStagesRows = await query(allStagesSQL, [category])
+    const allStagesRows = await query(allStagesSQL, [category, companyId])
 
     // Add file stages and all stages to file object
     const fileWithStages = {

@@ -183,10 +183,8 @@ export default function ClientDetailsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Button variant="outline" size="sm" asChild>
-            <Link href="/dashboard/clients">
-              <ArrowLeft className="h-4 w-4" />
-            </Link>
+          <Button variant="outline" size="sm" onClick={() => router.back()}>
+            <ArrowLeft className="h-4 w-4" />
           </Button>
           <div>
             <h1 className="text-3xl font-bold">{client.name}</h1>
@@ -269,7 +267,7 @@ export default function ClientDetailsPage() {
               <FileText className="mr-2 h-5 w-5" />
               Associated Files ({client.files.length})
             </span>
-            {session.user.role !== 'User' && session.user.role !== 'SuperAdmin' && (
+            {session.user.role !== 'User' && session.user.role !== 'SuperAdmin' && session.user.department !== 'Conveyancing' && (
               <Button asChild size="sm">
                 <Link href="/dashboard/files/new">
                   Add New File
