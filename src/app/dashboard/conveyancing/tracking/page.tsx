@@ -36,6 +36,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import {
   Users2,
   TrendingUp,
@@ -351,75 +352,147 @@ export default function ProgressTrackingPage() {
         </div>
       )}
 
-      {/* Search, Filter, and View Controls */}
-      <Card>
-        <CardContent className="pt-6">
-          <div className="flex flex-col md:flex-row gap-4">
-            {/* Search */}
-            <div className="flex-1 relative">
-              <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search PICs by name..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10"
-              />
-            </div>
+      {/* Tabs Navigation - Vertical Sidebar Layout */}
+      {data && (
+      <Tabs defaultValue="pic-workload" className="flex flex-col md:flex-row gap-4 md:gap-6">
+        {/* Left Sidebar - Tab List */}
+        <div className="md:w-64 shrink-0">
+          <Card className="sticky top-20 md:top-24">
+            <CardHeader>
+              <CardTitle className="text-sm font-medium text-muted-foreground">
+                View Options
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="p-0">
+              <TabsList className="flex flex-col h-auto w-full bg-transparent p-2 space-y-1">
+                <TabsTrigger
+                  value="pic-workload"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md"
+                >
+                  <Users2 className="h-5 w-5" />
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">PIC Workload</span>
+                    <span className="text-xs opacity-80">View team performance</span>
+                  </div>
+                </TabsTrigger>
 
-            {/* Workload Filter */}
-            <Select value={workloadFilter} onValueChange={(v) => setWorkloadFilter(v as WorkloadFilter)}>
-              <SelectTrigger className="w-full md:w-[180px]">
-                <Filter className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Workload" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">All Workloads</SelectItem>
-                <SelectItem value="light">Light (≤5)</SelectItem>
-                <SelectItem value="medium">Medium (6-10)</SelectItem>
-                <SelectItem value="heavy">Heavy (11+)</SelectItem>
-              </SelectContent>
-            </Select>
+                <TabsTrigger
+                  value="file-types"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md"
+                >
+                  <FileText className="h-5 w-5" />
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">File Types</span>
+                    <span className="text-xs opacity-80">Breakdown by type</span>
+                  </div>
+                </TabsTrigger>
 
-            {/* Sort By */}
-            <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
-              <SelectTrigger className="w-full md:w-[180px]">
-                <ArrowUpDown className="h-4 w-4 mr-2" />
-                <SelectValue placeholder="Sort by" />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="workload">Workload (High to Low)</SelectItem>
-                <SelectItem value="name">Name (A-Z)</SelectItem>
-                <SelectItem value="completion">Completion Rate</SelectItem>
-                <SelectItem value="overdue">Overdue Stages</SelectItem>
-              </SelectContent>
-            </Select>
+                <TabsTrigger
+                  value="overdue"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md"
+                >
+                  <AlertTriangle className="h-5 w-5" />
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">Overdue Files</span>
+                    <span className="text-xs opacity-80">
+                      {data?.overdueFiles?.length || 0} file{(data?.overdueFiles?.length || 0) !== 1 ? 's' : ''} overdue
+                    </span>
+                  </div>
+                  {(data?.overdueFiles?.length || 0) > 0 && (
+                    <Badge variant="destructive" className="ml-auto">
+                      {data.overdueFiles.length}
+                    </Badge>
+                  )}
+                </TabsTrigger>
 
-            {/* View Mode Toggle */}
-            <div className="flex gap-2">
-              <Button
-                variant={viewMode === "grid" ? "default" : "outline"}
-                size="icon"
-                onClick={() => setViewMode("grid")}
-              >
-                <LayoutGrid className="h-4 w-4" />
-              </Button>
-              <Button
-                variant={viewMode === "table" ? "default" : "outline"}
-                size="icon"
-                onClick={() => setViewMode("table")}
-              >
-                <LayoutList className="h-4 w-4" />
-              </Button>
-            </div>
-          </div>
+                <TabsTrigger
+                  value="completed"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md"
+                >
+                  <CheckCircle2 className="h-5 w-5" />
+                  <div className="flex flex-col items-start">
+                    <span className="font-medium">Completed</span>
+                    <span className="text-xs opacity-80">Recently finished</span>
+                  </div>
+                </TabsTrigger>
+              </TabsList>
+            </CardContent>
+          </Card>
+        </div>
 
-          {/* Results count */}
-          <div className="mt-4 text-sm text-muted-foreground">
-            Showing {paginatedPics.length} of {filteredAndSortedPics.length} PICs
-            {searchQuery && ` matching "${searchQuery}"`}
-          </div>
-        </CardContent>
-      </Card>
+        {/* Right Content Area */}
+        <div className="flex-1 space-y-4">
+          {/* TAB 1: PIC Workload */}
+          <TabsContent value="pic-workload" className="mt-0 space-y-4">
+          {/* Search, Filter, and View Controls */}
+          <Card>
+            <CardContent className="pt-6">
+              <div className="flex flex-col md:flex-row gap-4">
+                {/* Search */}
+                <div className="flex-1 relative">
+                  <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                  <Input
+                    placeholder="Search PICs by name..."
+                    value={searchQuery}
+                    onChange={(e) => setSearchQuery(e.target.value)}
+                    className="pl-10"
+                  />
+                </div>
+
+                {/* Workload Filter */}
+                <Select value={workloadFilter} onValueChange={(v) => setWorkloadFilter(v as WorkloadFilter)}>
+                  <SelectTrigger className="w-full md:w-[180px]">
+                    <Filter className="h-4 w-4 mr-2" />
+                    <SelectValue placeholder="Workload" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">All Workloads</SelectItem>
+                    <SelectItem value="light">Light (≤5)</SelectItem>
+                    <SelectItem value="medium">Medium (6-10)</SelectItem>
+                    <SelectItem value="heavy">Heavy (11+)</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {/* Sort By */}
+                <Select value={sortBy} onValueChange={(v) => setSortBy(v as SortOption)}>
+                  <SelectTrigger className="w-full md:w-[180px]">
+                    <ArrowUpDown className="h-4 w-4 mr-2" />
+                    <SelectValue placeholder="Sort by" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="workload">Workload (High to Low)</SelectItem>
+                    <SelectItem value="name">Name (A-Z)</SelectItem>
+                    <SelectItem value="completion">Completion Rate</SelectItem>
+                    <SelectItem value="overdue">Overdue Stages</SelectItem>
+                  </SelectContent>
+                </Select>
+
+                {/* View Mode Toggle */}
+                <div className="flex gap-2">
+                  <Button
+                    variant={viewMode === "grid" ? "default" : "outline"}
+                    size="icon"
+                    onClick={() => setViewMode("grid")}
+                  >
+                    <LayoutGrid className="h-4 w-4" />
+                  </Button>
+                  <Button
+                    variant={viewMode === "table" ? "default" : "outline"}
+                    size="icon"
+                    onClick={() => setViewMode("table")}
+                  >
+                    <LayoutList className="h-4 w-4" />
+                  </Button>
+                </div>
+              </div>
+
+              {/* Results count */}
+              <div className="mt-4 text-sm text-muted-foreground">
+                Showing {paginatedPics.length} of {filteredAndSortedPics.length} PICs
+                {searchQuery && ` matching "${searchQuery}"`}
+              </div>
+            </CardContent>
+          </Card>
 
       {/* PIC Progress - Grid View */}
       {viewMode === "grid" && (
@@ -630,24 +703,26 @@ export default function ProgressTrackingPage() {
         </Card>
       )}
 
-      {/* Empty state for PICs */}
-      {filteredAndSortedPics.length === 0 && (
-        <Card>
-          <CardContent className="flex items-center justify-center h-32 text-muted-foreground">
-            <div className="text-center space-y-2">
-              <Users2 className="h-8 w-8 mx-auto" />
-              <p>
-                {searchQuery
-                  ? `No PICs found matching "${searchQuery}"`
-                  : "No PICs with assigned files found"}
-              </p>
-            </div>
-          </CardContent>
-        </Card>
-      )}
+          {/* Empty state for PICs */}
+          {filteredAndSortedPics.length === 0 && (
+            <Card>
+              <CardContent className="flex items-center justify-center h-32 text-muted-foreground">
+                <div className="text-center space-y-2">
+                  <Users2 className="h-8 w-8 mx-auto" />
+                  <p>
+                    {searchQuery
+                      ? `No PICs found matching "${searchQuery}"`
+                      : "No PICs with assigned files found"}
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
 
-      {/* File Type Breakdown */}
-      <Card>
+          {/* TAB 2: File Type Breakdown */}
+          <TabsContent value="file-types" className="mt-0 space-y-4">
+          <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <FileText className="h-5 w-5" />
@@ -683,28 +758,30 @@ export default function ProgressTrackingPage() {
             ))}
           </div>
 
-          {data.fileTypeProgress.length === 0 && (
-            <div className="text-center text-muted-foreground py-8">
-              No file data available
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            {data.fileTypeProgress.length === 0 && (
+              <div className="text-center text-muted-foreground py-8">
+                No file data available
+              </div>
+            )}
+          </CardContent>
+        </Card>
+        </TabsContent>
 
-      {/* Overdue Files Alert */}
-      {data.overdueFiles.length > 0 && (
-        <Alert variant="destructive">
-          <AlertTriangle className="h-4 w-4" />
-          <AlertTitle>Overdue Files Requiring Attention</AlertTitle>
-          <AlertDescription>
-            {data.overdueFiles.length} file{data.overdueFiles.length > 1 ? "s have" : " has"} overdue stages
-          </AlertDescription>
-        </Alert>
-      )}
+          {/* TAB 3: Overdue Files */}
+          <TabsContent value="overdue" className="mt-0 space-y-4">
+          {data.overdueFiles.length > 0 ? (
+            <>
+              {/* Overdue Files Alert */}
+              <Alert variant="destructive">
+                <AlertTriangle className="h-4 w-4" />
+                <AlertTitle>Overdue Files Requiring Attention</AlertTitle>
+                <AlertDescription>
+                  {data.overdueFiles.length} file{data.overdueFiles.length > 1 ? "s have" : " has"} overdue stages
+                </AlertDescription>
+              </Alert>
 
-      {/* Overdue Files Table */}
-      {data.overdueFiles.length > 0 && (
-        <Card>
+              {/* Overdue Files Table */}
+              <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-red-600">
               <AlertTriangle className="h-5 w-5" />
@@ -748,14 +825,26 @@ export default function ProgressTrackingPage() {
                     </TableCell>
                   </TableRow>
                 ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
-      )}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+            </>
+          ) : (
+            <Card>
+              <CardContent className="flex items-center justify-center h-32 text-muted-foreground">
+                <div className="text-center space-y-2">
+                  <CheckCircle2 className="h-8 w-8 mx-auto text-green-600" />
+                  <p>No overdue files - Great job!</p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </TabsContent>
 
-      {/* Recent Completed Files */}
-      <Card>
+          {/* TAB 4: Recently Completed Files */}
+          <TabsContent value="completed" className="mt-0 space-y-4">
+          <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <CheckCircle2 className="h-5 w-5 text-green-600" />
@@ -799,13 +888,17 @@ export default function ProgressTrackingPage() {
                 </div>
               ))}
             </div>
-          ) : (
-            <div className="text-center text-muted-foreground py-8">
-              No completed files yet
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            ) : (
+              <div className="text-center text-muted-foreground py-8">
+                No completed files yet
+              </div>
+            )}
+          </CardContent>
+        </Card>
+          </TabsContent>
+        </div>
+      </Tabs>
+      )}
     </div>
   )
 }
