@@ -31,6 +31,7 @@ import { fileSchema } from "@/lib/validations"
  * - fileStatus: Filter by status
  * - department: Filter by department
  * - search: Search in refNumber, PIC, client name
+ * - pic: Filter by PIC name (exact match)
  */
 export async function GET(req: NextRequest) {
   try {
@@ -51,7 +52,12 @@ export async function GET(req: NextRequest) {
     })
 
     // Parse pagination and filters from URL
+    const fullUrl = req.url
+    console.log('[Files API] Full URL:', fullUrl)
+
     const { searchParams } = new URL(req.url)
+    console.log('[Files API] All search params:', Object.fromEntries(searchParams.entries()))
+
     const { page, limit } = parsePagination(searchParams)
     const filters = parseFilters(searchParams)
     const picOnly = searchParams.get('picOnly') === 'true'
@@ -151,6 +157,13 @@ export async function GET(req: NextRequest) {
       whereParts.push('(files.refNumber LIKE ? OR users.name LIKE ? OR clients.name LIKE ?)')
       const searchTerm = `%${filters.search}%`
       params.push(searchTerm, searchTerm, searchTerm)
+    }
+
+    // PIC filter (exact match by PIC name)
+    if (filters.pic) {
+      console.log('[Files API] PIC filter active:', filters.pic)
+      whereParts.push('users.name = ?')
+      params.push(filters.pic)
     }
 
     // PIC filter - For PIC role users, ALWAYS only show files assigned to them
