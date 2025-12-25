@@ -50,6 +50,7 @@ import {
   LayoutList,
   ArrowUpDown,
   Filter,
+  Eye,
 } from "lucide-react"
 import { toast } from "sonner"
 
@@ -115,11 +116,11 @@ export default function ProgressTrackingPage() {
 
   // UI state
   const [searchQuery, setSearchQuery] = useState("")
-  const [viewMode, setViewMode] = useState<ViewMode>("grid")
+  const [viewMode, setViewMode] = useState<ViewMode>("table") // Default to table for better scalability
   const [sortBy, setSortBy] = useState<SortOption>("workload")
   const [workloadFilter, setWorkloadFilter] = useState<WorkloadFilter>("all")
   const [currentPage, setCurrentPage] = useState(1)
-  const itemsPerPage = 9
+  const itemsPerPage = viewMode === "grid" ? 9 : 20 // Show more items in table view
 
   // Access control check
   useEffect(() => {
@@ -159,6 +160,11 @@ export default function ProgressTrackingPage() {
 
         if (json.success) {
           setData(json.data)
+
+          // Smart view detection: Use grid view only if there are 5 or fewer PICs
+          if (json.data?.picProgress && json.data.picProgress.length <= 5) {
+            setViewMode("grid")
+          }
         }
       } catch (error: any) {
         console.error('Error fetching tracking data:', error)
@@ -534,7 +540,8 @@ export default function ProgressTrackingPage() {
                   <TableHead className="text-center">In Progress</TableHead>
                   <TableHead className="text-center">Pending</TableHead>
                   <TableHead className="text-center">Overdue</TableHead>
-                  <TableHead className="text-right">Completion %</TableHead>
+                  <TableHead className="text-center">Completion %</TableHead>
+                  <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -575,8 +582,19 @@ export default function ProgressTrackingPage() {
                           <span className="text-muted-foreground">-</span>
                         )}
                       </TableCell>
+                      <TableCell className="text-center">
+                        <div className="flex items-center justify-center gap-2">
+                          <Progress value={completionRate} className="h-2 w-16" />
+                          <span className="font-medium text-sm">{completionRate.toFixed(0)}%</span>
+                        </div>
+                      </TableCell>
                       <TableCell className="text-right">
-                        <span className="font-medium">{completionRate.toFixed(0)}%</span>
+                        <Link href={`/dashboard/files?pic=${encodeURIComponent(pic.picName)}`}>
+                          <Button variant="ghost" size="sm">
+                            <Eye className="h-4 w-4 mr-1" />
+                            View Files
+                          </Button>
+                        </Link>
                       </TableCell>
                     </TableRow>
                   )
