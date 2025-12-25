@@ -367,7 +367,7 @@ export default function ProgressTrackingPage() {
               <TabsList className="flex flex-col h-auto w-full bg-transparent p-2 space-y-1">
                 <TabsTrigger
                   value="pic-workload"
-                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md hover:bg-muted/50 transition-all duration-200 rounded-md"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-[0_0_20px_rgba(59,130,246,0.5)] data-[state=active]:border-2 data-[state=active]:border-primary dark:data-[state=active]:shadow-[0_0_25px_rgba(59,130,246,0.7)] hover:bg-muted/50 transition-all duration-200 rounded-md border-2 border-transparent"
                 >
                   <Users2 className="h-5 w-5" />
                   <div className="flex flex-col items-start">
@@ -378,7 +378,7 @@ export default function ProgressTrackingPage() {
 
                 <TabsTrigger
                   value="file-types"
-                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md hover:bg-muted/50 transition-all duration-200 rounded-md"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-[0_0_20px_rgba(59,130,246,0.5)] data-[state=active]:border-2 data-[state=active]:border-primary dark:data-[state=active]:shadow-[0_0_25px_rgba(59,130,246,0.7)] hover:bg-muted/50 transition-all duration-200 rounded-md border-2 border-transparent"
                 >
                   <FileText className="h-5 w-5" />
                   <div className="flex flex-col items-start">
@@ -389,7 +389,7 @@ export default function ProgressTrackingPage() {
 
                 <TabsTrigger
                   value="overdue"
-                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md hover:bg-muted/50 transition-all duration-200 rounded-md"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-[0_0_20px_rgba(59,130,246,0.5)] data-[state=active]:border-2 data-[state=active]:border-primary dark:data-[state=active]:shadow-[0_0_25px_rgba(59,130,246,0.7)] hover:bg-muted/50 transition-all duration-200 rounded-md border-2 border-transparent"
                 >
                   <AlertTriangle className="h-5 w-5" />
                   <div className="flex flex-col items-start">
@@ -407,7 +407,7 @@ export default function ProgressTrackingPage() {
 
                 <TabsTrigger
                   value="completed"
-                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md hover:bg-muted/50 transition-all duration-200 rounded-md"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-[0_0_20px_rgba(59,130,246,0.5)] data-[state=active]:border-2 data-[state=active]:border-primary dark:data-[state=active]:shadow-[0_0_25px_rgba(59,130,246,0.7)] hover:bg-muted/50 transition-all duration-200 rounded-md border-2 border-transparent"
                 >
                   <CheckCircle2 className="h-5 w-5" />
                   <div className="flex flex-col items-start">
