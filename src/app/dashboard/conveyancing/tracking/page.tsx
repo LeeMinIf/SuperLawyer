@@ -304,7 +304,7 @@ export default function ProgressTrackingPage() {
       {/* Team Summary Stats */}
       {teamStats && (
         <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-5">
-          <Card>
+          <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total PICs</CardTitle>
               <Users2 className="h-4 w-4 text-muted-foreground" />
@@ -313,7 +313,7 @@ export default function ProgressTrackingPage() {
               <div className="text-2xl font-bold">{teamStats.totalPics}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Total Files</CardTitle>
               <FileText className="h-4 w-4 text-muted-foreground" />
@@ -322,7 +322,7 @@ export default function ProgressTrackingPage() {
               <div className="text-2xl font-bold">{teamStats.totalFiles}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Active Files</CardTitle>
               <FolderOpen className="h-4 w-4 text-blue-600" />
@@ -331,7 +331,7 @@ export default function ProgressTrackingPage() {
               <div className="text-2xl font-bold text-blue-600">{teamStats.totalActive}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Completed</CardTitle>
               <CheckCircle2 className="h-4 w-4 text-green-600" />
@@ -340,7 +340,7 @@ export default function ProgressTrackingPage() {
               <div className="text-2xl font-bold text-green-600">{teamStats.totalCompleted}</div>
             </CardContent>
           </Card>
-          <Card>
+          <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
             <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
               <CardTitle className="text-sm font-medium">Overdue Stages</CardTitle>
               <AlertTriangle className="h-4 w-4 text-red-600" />
@@ -357,7 +357,7 @@ export default function ProgressTrackingPage() {
       <Tabs defaultValue="pic-workload" className="flex flex-col md:flex-row gap-4 md:gap-6">
         {/* Left Sidebar - Tab List */}
         <div className="md:w-64 shrink-0">
-          <Card className="sticky top-20 md:top-24">
+          <Card className="sticky top-20 md:top-24 shadow-lg">
             <CardHeader>
               <CardTitle className="text-sm font-medium text-muted-foreground">
                 View Options
@@ -367,7 +367,7 @@ export default function ProgressTrackingPage() {
               <TabsList className="flex flex-col h-auto w-full bg-transparent p-2 space-y-1">
                 <TabsTrigger
                   value="pic-workload"
-                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md hover:bg-muted/50 transition-all duration-200 rounded-md"
                 >
                   <Users2 className="h-5 w-5" />
                   <div className="flex flex-col items-start">
@@ -378,7 +378,7 @@ export default function ProgressTrackingPage() {
 
                 <TabsTrigger
                   value="file-types"
-                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md hover:bg-muted/50 transition-all duration-200 rounded-md"
                 >
                   <FileText className="h-5 w-5" />
                   <div className="flex flex-col items-start">
@@ -389,7 +389,7 @@ export default function ProgressTrackingPage() {
 
                 <TabsTrigger
                   value="overdue"
-                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md hover:bg-muted/50 transition-all duration-200 rounded-md"
                 >
                   <AlertTriangle className="h-5 w-5" />
                   <div className="flex flex-col items-start">
@@ -407,7 +407,7 @@ export default function ProgressTrackingPage() {
 
                 <TabsTrigger
                   value="completed"
-                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground rounded-md"
+                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-md hover:bg-muted/50 transition-all duration-200 rounded-md"
                 >
                   <CheckCircle2 className="h-5 w-5" />
                   <div className="flex flex-col items-start">
@@ -503,7 +503,7 @@ export default function ProgressTrackingPage() {
             pic.totalFiles > 0 ? (pic.completedFiles / pic.totalFiles) * 100 : 0
 
           return (
-            <Card key={pic.id}>
+            <Card key={pic.id} className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
               <CardHeader>
                 <CardTitle className="flex items-center gap-2 text-lg">
                   <User className="h-5 w-5 text-blue-600" />
@@ -622,7 +622,7 @@ export default function ProgressTrackingPage() {
                   const completionRate =
                     pic.totalFiles > 0 ? (pic.completedFiles / pic.totalFiles) * 100 : 0
                   return (
-                    <TableRow key={pic.id}>
+                    <TableRow key={pic.id} className="hover:bg-muted/50 transition-colors cursor-pointer">
                       <TableCell className="font-medium">
                         <div className="flex items-center gap-2">
                           <User className="h-4 w-4 text-muted-foreground" />
@@ -733,7 +733,7 @@ export default function ProgressTrackingPage() {
         <CardContent>
           <div className="space-y-3">
             {data.fileTypeProgress.map((type) => (
-              <div key={type.fileType} className="flex items-center justify-between pb-3 border-b last:border-0">
+              <div key={type.fileType} className="flex items-center justify-between pb-3 border-b last:border-0 hover:bg-muted/30 transition-colors duration-200 px-2 -mx-2 rounded-md cursor-pointer">
                 <div className="flex items-center gap-2">
                   <FolderOpen className="h-4 w-4 text-muted-foreground" />
                   <span className="font-medium">{type.fileType}</span>
@@ -804,7 +804,7 @@ export default function ProgressTrackingPage() {
               </TableHeader>
               <TableBody>
                 {data.overdueFiles.map((file) => (
-                  <TableRow key={file.id}>
+                  <TableRow key={file.id} className="hover:bg-muted/50 transition-colors cursor-pointer">
                     <TableCell>
                       <Link
                         href={`/dashboard/files/${file.id}`}
@@ -858,7 +858,7 @@ export default function ProgressTrackingPage() {
               {data.recentCompleted.map((file) => (
                 <div
                   key={file.id}
-                  className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 transition-colors"
+                  className="flex items-center justify-between p-3 rounded-lg border hover:bg-muted/50 hover:shadow-md transition-all duration-200 cursor-pointer"
                 >
                   <div className="flex items-center gap-3">
                     <CheckCircle2 className="h-4 w-4 text-green-600" />
