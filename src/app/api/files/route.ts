@@ -190,6 +190,7 @@ export async function GET(req: NextRequest) {
       SELECT COUNT(*) as count
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN users ON files.picId = users.id
       ${whereClause}
     `.trim()
 
