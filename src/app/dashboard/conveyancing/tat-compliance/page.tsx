@@ -203,9 +203,72 @@ export default function TATCompliancePage() {
         </div>
       </div>
 
+      {/* Overview Summary Cards */}
+      {overview && (
+        <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+          {/* Overall Compliance Rate */}
+          <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Overall Compliance</CardTitle>
+              <TrendingUp className={`h-4 w-4 ${getComplianceColor(overview.complianceRate)}`} />
+            </CardHeader>
+            <CardContent>
+              <div className={`text-2xl font-bold ${getComplianceColor(overview.complianceRate)}`}>
+                {overview.complianceRate}%
+              </div>
+              <p className="text-xs text-muted-foreground">
+                {overview.totalFiles} files completed
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* On-Time Files */}
+          <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">On-Time Files</CardTitle>
+              <CheckCircle2 className="h-4 w-4 text-green-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-green-600">{overview.onTimeFiles}</div>
+              <p className="text-xs text-muted-foreground">
+                Completed within target
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Overdue Files */}
+          <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Overdue Files</CardTitle>
+              <AlertTriangle className="h-4 w-4 text-red-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold text-red-600">{overview.overdueFiles}</div>
+              <p className="text-xs text-muted-foreground">
+                Exceeded target TAT
+              </p>
+            </CardContent>
+          </Card>
+
+          {/* Average Completion Time */}
+          <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
+            <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
+              <CardTitle className="text-sm font-medium">Avg Completion</CardTitle>
+              <Clock className="h-4 w-4 text-blue-600" />
+            </CardHeader>
+            <CardContent>
+              <div className="text-2xl font-bold">{overview.avgCompletionDays}</div>
+              <p className="text-xs text-muted-foreground">
+                days (target: {overview.avgTargetDays}d)
+              </p>
+            </CardContent>
+          </Card>
+        </div>
+      )}
+
       {/* Tabs Layout */}
       {data && (
-      <Tabs defaultValue="overview" className="flex flex-col md:flex-row gap-4 md:gap-6">
+      <Tabs defaultValue="pic-performance" className="flex flex-col md:flex-row gap-4 md:gap-6">
         {/* Left Sidebar - Tab List */}
         <div className="md:w-64 shrink-0">
           <Card className="sticky top-20 md:top-24 shadow-lg">
@@ -216,17 +279,6 @@ export default function TATCompliancePage() {
             </CardHeader>
             <CardContent className="p-0">
               <TabsList className="flex flex-col h-auto w-full bg-transparent p-2 space-y-1">
-                <TabsTrigger
-                  value="overview"
-                  className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-[0_0_20px_rgba(59,130,246,0.5)] data-[state=active]:border-2 data-[state=active]:border-primary dark:data-[state=active]:shadow-[0_0_25px_rgba(59,130,246,0.7)] hover:bg-muted/50 transition-all duration-200 rounded-md border-2 border-transparent"
-                >
-                  <TrendingUp className="h-5 w-5" />
-                  <div className="flex flex-col items-start">
-                    <span className="font-medium">Overview</span>
-                    <span className="text-xs opacity-80">Compliance summary</span>
-                  </div>
-                </TabsTrigger>
-
                 <TabsTrigger
                   value="pic-performance"
                   className="w-full justify-start gap-3 px-4 py-3 data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-[0_0_20px_rgba(59,130,246,0.5)] data-[state=active]:border-2 data-[state=active]:border-primary dark:data-[state=active]:shadow-[0_0_25px_rgba(59,130,246,0.7)] hover:bg-muted/50 transition-all duration-200 rounded-md border-2 border-transparent"
@@ -276,70 +328,6 @@ export default function TATCompliancePage() {
 
         {/* Right Content Area */}
         <div className="flex-1 space-y-4">
-          {/* Overview Tab */}
-          <TabsContent value="overview" className="mt-0 space-y-4">
-            {/* Compliance Overview Cards */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              {/* Overall Compliance Rate */}
-              <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Overall Compliance</CardTitle>
-                  <TrendingUp className={`h-4 w-4 ${getComplianceColor(overview.complianceRate)}`} />
-                </CardHeader>
-                <CardContent>
-                  <div className={`text-2xl font-bold ${getComplianceColor(overview.complianceRate)}`}>
-                    {overview.complianceRate}%
-                  </div>
-                  <p className="text-xs text-muted-foreground">
-                    {overview.totalFiles} files completed
-                  </p>
-                </CardContent>
-              </Card>
-
-              {/* On-Time Files */}
-              <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">On-Time Files</CardTitle>
-                  <CheckCircle2 className="h-4 w-4 text-green-600" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-green-600">{overview.onTimeFiles}</div>
-                  <p className="text-xs text-muted-foreground">
-                    Completed within target
-                  </p>
-                </CardContent>
-              </Card>
-
-              {/* Overdue Files */}
-              <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Overdue Files</CardTitle>
-                  <AlertTriangle className="h-4 w-4 text-red-600" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold text-red-600">{overview.overdueFiles}</div>
-                  <p className="text-xs text-muted-foreground">
-                    Exceeded target TAT
-                  </p>
-                </CardContent>
-              </Card>
-
-              {/* Average Completion Time */}
-              <Card className="hover:shadow-lg transition-shadow duration-200 cursor-pointer">
-                <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
-                  <CardTitle className="text-sm font-medium">Avg Completion</CardTitle>
-                  <Clock className="h-4 w-4 text-blue-600" />
-                </CardHeader>
-                <CardContent>
-                  <div className="text-2xl font-bold">{overview.avgCompletionDays}</div>
-                  <p className="text-xs text-muted-foreground">
-                    days (target: {overview.avgTargetDays}d)
-                  </p>
-                </CardContent>
-              </Card>
-            </div>
-          </TabsContent>
-
           {/* PIC Performance Tab */}
           <TabsContent value="pic-performance" className="mt-0 space-y-4">
             <Card className="hover:shadow-lg transition-shadow duration-200">
