@@ -283,12 +283,20 @@ export default function StagesPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Categories</SelectItem>
-              <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
-              <SelectItem value="POT_POC">POT/POC</SelectItem>
-              <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
-              <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
-              <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
-              <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
+              {(isAdmin || session?.user?.department === "Conveyancing") && (
+                <>
+                  <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
+                  <SelectItem value="POT_POC">POT/POC</SelectItem>
+                </>
+              )}
+              {(isAdmin || session?.user?.department === "Litigation") && (
+                <>
+                  <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
+                  <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
+                  <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
+                  <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
+                </>
+              )}
             </SelectContent>
           </Select>
         </CardContent>
@@ -363,12 +371,20 @@ export default function StagesPage() {
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
-                  <SelectItem value="POT_POC">POT/POC</SelectItem>
-                  <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
-                  <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
-                  <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
-                  <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
+                  {(isAdmin || session?.user?.department === "Conveyancing") && (
+                    <>
+                      <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
+                      <SelectItem value="POT_POC">POT/POC</SelectItem>
+                    </>
+                  )}
+                  {(isAdmin || session?.user?.department === "Litigation") && (
+                    <>
+                      <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
+                      <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
+                      <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
+                      <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
+                    </>
+                  )}
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">

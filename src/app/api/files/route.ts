@@ -31,6 +31,7 @@ import { fileSchema } from "@/lib/validations"
  * - fileStatus: Filter by status
  * - department: Filter by department
  * - search: Search in refNumber, PIC, client name
+ * - pic: Filter by PIC name (exact match)
  */
 export async function GET(req: NextRequest) {
   try {
@@ -51,7 +52,12 @@ export async function GET(req: NextRequest) {
     })
 
     // Parse pagination and filters from URL
+    const fullUrl = req.url
+    console.log('[Files API] Full URL:', fullUrl)
+
     const { searchParams } = new URL(req.url)
+    console.log('[Files API] All search params:', Object.fromEntries(searchParams.entries()))
+
     const { page, limit } = parsePagination(searchParams)
     const filters = parseFilters(searchParams)
     const picOnly = searchParams.get('picOnly') === 'true'
@@ -95,6 +101,7 @@ export async function GET(req: NextRequest) {
     const baseSelect = `
       SELECT
         files.*,
+        users.name as pic,
         clients.id as client_id,
         clients.name as client_name,
         clients.email as client_email,
@@ -107,6 +114,7 @@ export async function GET(req: NextRequest) {
         financials.balanceUnpaid as financial_balanceUnpaid
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN users ON files.picId = users.id
       LEFT JOIN properties ON files.propertyId = properties.id
       LEFT JOIN financials ON files.financialId = financials.id
     `
@@ -146,15 +154,22 @@ export async function GET(req: NextRequest) {
 
     // Search filter (refNumber, PIC, client name)
     if (filters.search) {
-      whereParts.push('(files.refNumber LIKE ? OR files.pic LIKE ? OR clients.name LIKE ?)')
+      whereParts.push('(files.refNumber LIKE ? OR users.name LIKE ? OR clients.name LIKE ?)')
       const searchTerm = `%${filters.search}%`
       params.push(searchTerm, searchTerm, searchTerm)
     }
 
+    // PIC filter (exact match by PIC name)
+    if (filters.pic) {
+      console.log('[Files API] PIC filter active:', filters.pic)
+      whereParts.push('users.name = ?')
+      params.push(filters.pic)
+    }
+
     // PIC filter - For PIC role users, ALWAYS only show files assigned to them
-    if (userRole === 'PIC' && session.user.name) {
-      whereParts.push('files.pic = ?')
-      params.push(session.user.name)
+    if (userRole === 'PIC' && session.user.id) {
+      whereParts.push('files.picId = ?')
+      params.push(parseInt(session.user.id as string))
     }
 
     const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : ''
@@ -188,6 +203,7 @@ export async function GET(req: NextRequest) {
       SELECT COUNT(*) as count
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN users ON files.picId = users.id
       ${whereClause}
     `.trim()
 

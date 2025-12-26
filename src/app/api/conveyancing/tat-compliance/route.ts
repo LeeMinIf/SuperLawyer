@@ -123,7 +123,7 @@ export async function GET(req: NextRequest) {
         f.dateClosedFile,
         DATEDIFF(f.dateClosedFile, f.dof) AS completionDays
       FROM users u
-      LEFT JOIN files f ON f.pic = u.name
+      LEFT JOIN files f ON f.picId = u.id
         AND f.department = 'Conveyancing'
         AND f.companyId = ?
         AND f.fileStatus = 'Completed'
@@ -132,7 +132,7 @@ export async function GET(req: NextRequest) {
         AND f.dof >= ?
         AND f.dof <= ?
       WHERE u.departmentId = ?
-        AND u.role IN ('PIC', 'Manager')
+        AND u.role = 'PIC'
         AND u.isActive = TRUE
         AND u.companyId = ?
       ORDER BY u.name, f.dateClosedFile DESC
@@ -204,7 +204,7 @@ export async function GET(req: NextRequest) {
         c.name AS clientName,
         fs.id AS stageId,
         sm.stageName,
-        f.pic,
+        u.name AS pic,
         fs.startDate,
         DATEDIFF(NOW(), fs.startDate) AS daysOverdue,
         fs.status
@@ -212,6 +212,7 @@ export async function GET(req: NextRequest) {
       INNER JOIN files f ON f.id = fs.fileId
       INNER JOIN stage_masters sm ON sm.id = fs.stageId
       LEFT JOIN clients c ON c.id = f.clientId
+      LEFT JOIN users u ON f.picId = u.id
       WHERE f.department = 'Conveyancing'
         AND f.companyId = ?
         AND fs.status = 'Overdue'
@@ -242,7 +243,7 @@ export async function GET(req: NextRequest) {
         f.refNumber,
         c.name AS clientName,
         sm.stageName,
-        f.pic,
+        u.name AS pic,
         fs.startDate,
         DATEDIFF(NOW(), fs.startDate) AS daysElapsed,
         fs.status
@@ -250,6 +251,7 @@ export async function GET(req: NextRequest) {
       INNER JOIN files f ON f.id = fs.fileId
       INNER JOIN stage_masters sm ON sm.id = fs.stageId
       LEFT JOIN clients c ON c.id = f.clientId
+      LEFT JOIN users u ON f.picId = u.id
       WHERE f.department = 'Conveyancing'
         AND f.companyId = ?
         AND fs.status IN ('Pending', 'In Progress')

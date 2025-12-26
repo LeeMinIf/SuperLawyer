@@ -326,19 +326,49 @@ export function getAllowedStageCategories(session: Session | null): string[] {
 
   // SuperAdmin and Admin can update all stages
   if (isSuperAdmin(session) || isAdmin(session)) {
-    return ["CONVEYANCING", "POT_POC", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND", "LITIGATION"]
+    return ["CONVEYANCING", "POT_POC", "CIVIL_SYARIAH", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND"]
   }
 
-  // Department-specific stage categories (updated to match stage.md)
+  // Department-specific stage categories (updated to match requirements)
   const departmentStages: Record<string, string[]> = {
-    Conveyancing: ["CONVEYANCING", "POT_POC", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND"], // CO TAT monitors all conveyancing stages
-    Litigation: ["LITIGATION"],
+    Conveyancing: ["CONVEYANCING", "POT_POC"], // Handles Conveyancing and POT/POC files only
+    Litigation: ["CIVIL_SYARIAH", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND"], // Handles all litigation categories
     Marketing: [], // Marketing doesn't update stages
     Accounts: [], // Accounts doesn't update stages
     HR: [], // HR doesn't update stages
   }
 
   return departmentStages[session.user.department] ?? []
+}
+
+/**
+ * Get allowed stage categories based on file type for a specific department
+ * This is used to filter stages in file management based on the file type
+ */
+export function getStagesCategoriesByFileType(fileType: string, department: string): string[] {
+  // For Conveyancing department
+  if (department === "Conveyancing") {
+    // Map file types to their allowed stage categories
+    const fileTypeStageMap: Record<string, string[]> = {
+      "SPA": ["CONVEYANCING"],
+      "LOAN": ["CONVEYANCING"],
+      "Developer": ["CONVEYANCING"],
+      "POT": ["POT_POC"],
+      "POC": ["POT_POC"],
+      "POT&POC": ["POT_POC"],
+    }
+
+    return fileTypeStageMap[fileType] ?? []
+  }
+
+  // For Litigation department
+  if (department === "Litigation") {
+    if (fileType === "Litigation") {
+      return ["CIVIL_SYARIAH", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND"]
+    }
+  }
+
+  return []
 }
 
 /**

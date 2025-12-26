@@ -148,6 +148,32 @@ export default function UpdateStagesPage() {
 
     // Get the category for this file type (e.g., SPA/LOAN → CONVEYANCING)
     const fileCategory = getFileCategoryByType(selectedFile.fileType)
+    const userDepartment = session?.user?.department || ""
+    const fileType = selectedFile.fileType
+
+    // Filter stages based on file type and user's department
+    return stageMasters.filter(stage => {
+      // For Conveyancing department
+      if (userDepartment === "Conveyancing") {
+        if (fileType === "SPA" || fileType === "LOAN" || fileType === "Developer") {
+          return stage.category === "CONVEYANCING"
+        } else if (fileType === "POT" || fileType === "POC" || fileType === "POT&POC") {
+          return stage.category === "POT_POC"
+        }
+        return false
+      }
+
+      // For Litigation department
+      if (userDepartment === "Litigation") {
+        if (fileType === "Litigation") {
+          return ["CIVIL_SYARIAH", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND"].includes(stage.category)
+        }
+        return false
+      }
+
+      // For other departments or legacy logic
+      // If stage has no specific fileType requirement, it's available for all file types
+      if (!stage.fileType) return true
 
     // Filter stages by matching category
     return stageMasters.filter(stage => stage.category === fileCategory)
@@ -178,10 +204,11 @@ export default function UpdateStagesPage() {
     const categoryMap: { [key: string]: { name: string; emoji: string } } = {
       'CONVEYANCING': { name: 'Conveyancing', emoji: '🏡' },
       'POT_POC': { name: 'POT/POC', emoji: '📜' },
-      'LITIGATION': { name: 'Litigation', emoji: '⚖️' },
+      'CIVIL_SYARIAH': { name: 'Civil/Syariah', emoji: '⚖️' },
       'SMALL_ESTATE': { name: 'Small Estate', emoji: '🏛️' },
       'ORDER_FOR_SALE': { name: 'Order for Sale', emoji: '🔨' },
       'LETTER_OF_DEMAND': { name: 'Letter of Demand', emoji: '📧' },
+      'LITIGATION': { name: 'Litigation', emoji: '⚖️' }, // Legacy
     }
     return categoryMap[category] || { name: category, emoji: '📋' }
   }

@@ -8,9 +8,9 @@
 
 import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { Plus, Search, Filter } from "lucide-react"
+import { Plus, Search, Filter, X, ArrowLeft } from "lucide-react"
 import { FileTable } from "@/components/files/FileTable"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/ui/badge"
 
 interface File {
   id: number
@@ -39,6 +40,7 @@ interface File {
 export default function FilesPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   const [files, setFiles] = useState<File[]>([])
   const [loading, setLoading] = useState(true)
@@ -46,6 +48,7 @@ export default function FilesPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [fileType, setFileType] = useState<string>("all")
   const [fileStatus, setFileStatus] = useState<string>("all")
+  const [picFilter, setPicFilter] = useState<string>("")
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
 
@@ -67,6 +70,16 @@ export default function FilesPage() {
 
   const allowedFileTypes = getAllowedFileTypes()
 
+  // Read PIC filter from URL on mount (before fetching)
+  useEffect(() => {
+    const picParam = searchParams.get('pic')
+    if (picParam) {
+      setPicFilter(picParam)
+    } else {
+      setPicFilter("")
+    }
+  }, [searchParams])
+
   // Redirect if not authenticated
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -79,7 +92,7 @@ export default function FilesPage() {
     if (status === "authenticated") {
       fetchFiles()
     }
-  }, [status, searchQuery, fileType, fileStatus, page])
+  }, [status, searchQuery, fileType, fileStatus, picFilter, page])
 
   // Handle search when user presses Enter
   const handleSearchKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -104,9 +117,16 @@ export default function FilesPage() {
         limit: "20",
       })
 
+      // Read pic from URL directly (in case state hasn't updated yet)
+      const urlPicParam = searchParams.get('pic')
+      const activePicFilter = urlPicParam || picFilter
+
       if (searchQuery) params.append("search", searchQuery)
       if (fileType !== "all") params.append("fileType", fileType)
       if (fileStatus !== "all") params.append("fileStatus", fileStatus)
+      if (activePicFilter) params.append("pic", activePicFilter)
+
+      console.log('[FilesPage] Fetching with params:', Object.fromEntries(params.entries()))
 
       const response = await fetch(`/api/files?${params.toString()}`)
       const data = await response.json()
@@ -199,11 +219,43 @@ export default function FilesPage() {
     <div className="container mx-auto py-6 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Files</h1>
-          <p className="text-muted-foreground">
-            Manage and track all your case files
-          </p>
+        <div className="flex items-center gap-4">
+          {/* Back button when PIC filter is active */}
+          {picFilter && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/dashboard/conveyancing/pic-management')}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          )}
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Files</h1>
+            <p className="text-muted-foreground">
+              Manage and track all your case files
+            </p>
+            {/* PIC Filter Badge */}
+            {picFilter && (
+              <div className="mt-2 flex items-center gap-2">
+                <Badge variant="secondary" className="text-sm">
+                  Showing files for PIC: {picFilter}
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setPicFilter("")
+                    router.push('/dashboard/files')
+                  }}
+                  className="h-6 px-2"
+                >
+                  <X className="h-3 w-3" />
+                  Clear Filter
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
         {/* Only show New File button for Admin (hide for SuperAdmin and Manager) */}
         {userRole === 'Admin' && (
