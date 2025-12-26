@@ -268,6 +268,11 @@ CREATE TABLE files (
   completionDate DATETIME COMMENT 'Actual completion date',
   estimatedCompDate DATETIME COMMENT 'Estimated completion date',
 
+  -- PIC Convey submission tracking
+  submittedToPIC BOOLEAN DEFAULT FALSE COMMENT 'Whether file has been submitted by PIC after initial assignment',
+  submittedDate DATETIME COMMENT 'Date when PIC submitted the file',
+  picId INT COMMENT 'Reference to PIC user assigned to this file',
+
   -- Foreign keys
   currentStageId INT,
   clientId INT NOT NULL,
@@ -282,6 +287,7 @@ CREATE TABLE files (
   FOREIGN KEY (currentStageId) REFERENCES stage_masters(id),
   FOREIGN KEY (financialId) REFERENCES financials(id),
   FOREIGN KEY (propertyId) REFERENCES properties(id),
+  FOREIGN KEY (picId) REFERENCES users(id) ON DELETE SET NULL,
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
 
   UNIQUE KEY unique_company_refnumber (companyId, refNumber),
@@ -291,6 +297,8 @@ CREATE TABLE files (
   INDEX idx_fileType (fileType),
   INDEX idx_propertyId (propertyId),
   INDEX idx_refNumber (refNumber),
+  INDEX idx_picId (picId),
+  INDEX idx_submittedToPIC (submittedToPIC),
   INDEX idx_companyId (companyId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 

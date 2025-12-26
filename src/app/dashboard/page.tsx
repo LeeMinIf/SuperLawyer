@@ -324,16 +324,16 @@ export default async function DashboardPage() {
                   <Link
                     key={file.id}
                     href={`/dashboard/files/${file.id}`}
-                    className="block p-2 rounded-lg hover:bg-muted transition-colors"
+                    className="block p-2 rounded-lg hover:bg-muted hover:shadow-md hover:scale-[1.02] transition-all duration-200 ease-in-out cursor-pointer group"
                     suppressHydrationWarning
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">{file.refNumber}</p>
+                        <p className="text-sm font-medium text-foreground group-hover:text-primary truncate transition-colors duration-200">{file.refNumber}</p>
                         <p className="text-xs text-muted-foreground truncate">{file.clientName}</p>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <span className="text-xs bg-muted px-2 py-1 rounded text-foreground">
+                        <span className="text-xs bg-muted group-hover:bg-primary/10 px-2 py-1 rounded text-foreground transition-colors duration-200">
                           {file.fileType}
                         </span>
                       </div>

@@ -235,6 +235,9 @@ export function transformFileRow(row: any) {
     clientId: row.clientId,
     propertyId: row.propertyId,
     financialId: row.financialId,
+    // PIC Submission tracking fields
+    submittedToPIC: row.submittedToPIC || false,
+    submittedDate: row.submittedDate || null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     // Nested relations
