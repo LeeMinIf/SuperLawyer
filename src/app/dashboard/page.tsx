@@ -14,6 +14,7 @@ import {
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { redirect } from "next/navigation"
+import { formatCurrency } from "@/lib/utils"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -223,7 +224,7 @@ export default async function DashboardPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{revenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <div className="text-2xl font-bold text-foreground">{formatCurrency(revenue, false)}</div>
             <p className="text-xs text-muted-foreground">Total collected</p>
           </CardContent>
         </Card>
@@ -234,7 +235,7 @@ export default async function DashboardPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{outstanding.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <div className="text-2xl font-bold text-foreground">{formatCurrency(outstanding, false)}</div>
             <p className="text-xs text-muted-foreground">Pending payment</p>
           </CardContent>
         </Card>

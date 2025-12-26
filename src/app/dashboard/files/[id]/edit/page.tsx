@@ -179,10 +179,8 @@ export default function EditFilePage() {
     <div className="container mx-auto py-6 space-y-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Button variant="outline" size="sm" asChild>
-          <Link href={`/dashboard/files/${fileId}`}>
-            <ArrowLeft className="h-4 w-4" />
-          </Link>
+        <Button variant="outline" size="sm" onClick={() => router.back()}>
+          <ArrowLeft className="h-4 w-4" />
         </Button>
         <div>
           <h1 className="text-3xl font-bold">Edit File</h1>

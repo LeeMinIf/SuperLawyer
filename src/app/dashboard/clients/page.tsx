@@ -169,7 +169,7 @@ export default function ClientsPage() {
             {session.user.role === 'User' ? 'View client information' : 'Manage your client database'}
           </p>
         </div>
-        {session.user.role !== 'User' && (
+        {session.user.role !== 'User' && session.user.department !== 'Conveyancing' && (
           <Button asChild>
             <Link href="/dashboard/clients/new">
               <Plus className="mr-2 h-4 w-4" />

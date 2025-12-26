@@ -13,6 +13,7 @@ import { Badge } from "@/components/ui/badge"
 import { FolderOpen, Search, Calendar, User, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { getFileCategoryByType } from "@/lib/utils"
 
 interface File {
   id: number
@@ -39,6 +40,7 @@ interface FileStage {
     stageCode: string
     stageName: string
     category: string
+    sequenceOrder: number
   }
 }
 
@@ -140,10 +142,12 @@ export default function UpdateStagesPage() {
     }
   }
 
-  // Get available stages for selected file (filter by file type and category)
+  // Get available stages for selected file (filter by category based on file type)
   const getAvailableStages = () => {
     if (!selectedFile) return stageMasters
 
+    // Get the category for this file type (e.g., SPA/LOAN → CONVEYANCING)
+    const fileCategory = getFileCategoryByType(selectedFile.fileType)
     const userDepartment = session?.user?.department || ""
     const fileType = selectedFile.fileType
 
@@ -171,10 +175,8 @@ export default function UpdateStagesPage() {
       // If stage has no specific fileType requirement, it's available for all file types
       if (!stage.fileType) return true
 
-      // If stage has fileType, check if it matches (support comma-separated values)
-      const allowedFileTypes = stage.fileType.split(',').map(ft => ft.trim())
-      return allowedFileTypes.includes(selectedFile.fileType)
-    })
+    // Filter stages by matching category
+    return stageMasters.filter(stage => stage.category === fileCategory)
   }
 
   // Group stages by category for better organization in dropdown
@@ -254,6 +256,19 @@ export default function UpdateStagesPage() {
     return currentStage || null
   }
 
+  // Reset form when file selection changes (IMPORTANT: Prevent cross-file data leakage)
+  useEffect(() => {
+    if (selectedFile) {
+      // Reset form to default values when switching files
+      setFormData({
+        stageId: "",
+        date: new Date().toISOString().split('T')[0],
+        status: "Completed",
+        remarks: "" // Clear remarks to prevent wrong file remarks
+      })
+    }
+  }, [selectedFile?.id]) // Only trigger when file ID changes
+
   // Auto-create Stage 1 as "In Progress" when file is selected with no stages
   useEffect(() => {
     async function autoCreateFirstStage() {
@@ -263,12 +278,11 @@ export default function UpdateStagesPage() {
 
       // Only auto-create if file has NO stages yet
       if (fileStages.length === 0) {
-        // Get first available stage for this file type
-        const availableStages = stageMasters.filter(stage => {
-          if (!stage.fileType) return true
-          const allowedFileTypes = stage.fileType.split(',').map(ft => ft.trim())
-          return allowedFileTypes.includes(selectedFile.fileType)
-        }).sort((a, b) => a.sequenceOrder - b.sequenceOrder)
+        // Get first available stage for this file type (by category)
+        const fileCategory = getFileCategoryByType(selectedFile.fileType)
+        const availableStages = stageMasters
+          .filter(stage => stage.category === fileCategory)
+          .sort((a, b) => a.sequenceOrder - b.sequenceOrder)
 
         const firstStage = availableStages[0]
 
@@ -846,7 +860,10 @@ export default function UpdateStagesPage() {
                 <CardContent>
                   {selectedFile.fileStages && selectedFile.fileStages.length > 0 ? (
                     <div className="space-y-3">
-                      {selectedFile.fileStages.map((stage, index) => (
+                      {/* Sort stages by sequenceOrder before displaying */}
+                      {[...selectedFile.fileStages]
+                        .sort((a, b) => (a.stage.sequenceOrder || 0) - (b.stage.sequenceOrder || 0))
+                        .map((stage, index) => (
                         <div
                           key={stage.id}
                           className="flex items-start gap-3 p-3 rounded-lg border border-border"

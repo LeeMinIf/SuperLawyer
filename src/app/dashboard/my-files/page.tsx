@@ -6,6 +6,7 @@ import { FolderOpen, Calendar, User, Building2, FileText, DollarSign } from "luc
 import Link from "next/link"
 import { redirect } from "next/navigation"
 import { Badge } from "@/components/ui/badge"
+import { formatCurrency } from "@/lib/utils"
 
 export default async function MyFilesPage() {
   const session = await auth()
@@ -178,7 +179,7 @@ export default async function MyFilesPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {totalRevenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+              {formatCurrency(totalRevenue, false)}
             </div>
             <p className="text-xs text-muted-foreground">From your files</p>
           </CardContent>
@@ -317,7 +318,7 @@ export default async function MyFilesPage() {
                           <div>
                             <p className="text-xs text-muted-foreground">Balance</p>
                             <p className="font-medium text-foreground">
-                              RM {Number(file.financial?.balanceUnpaid || 0).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+                              {formatCurrency(file.financial?.balanceUnpaid)}
                             </p>
                           </div>
                         </div>

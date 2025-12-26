@@ -60,7 +60,7 @@ const fileIntakeSchema = z.object({
     z.object({
       name: z.string().min(1, "Client name is required"),
       nric: z.string().optional(),
-      phone: z.string().optional(),
+      phone: z.string().regex(/^[0-9+\-\s()]*$/, "Phone can only contain digits and +()-").optional().or(z.literal("")),
       email: z.string().optional(),
       address: z.string().optional(),
     })
@@ -869,7 +869,17 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                       <FormItem>
                         <FormLabel>Phone Number</FormLabel>
                         <FormControl>
-                          <Input placeholder="+60123456789" {...field} />
+                          <Input
+                            placeholder="+60123456789"
+                            {...field}
+                            pattern="[0-9+\-\s()]*"
+                            inputMode="tel"
+                            onKeyPress={(e) => {
+                              if (!/[0-9+\-\s()]/.test(e.key)) {
+                                e.preventDefault()
+                              }
+                            }}
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>

@@ -28,7 +28,7 @@ import {
 const clientFormSchema = z.object({
   name: z.string().min(1, "Client name is required"),
   nric: z.string().optional(),
-  phone: z.string().optional(),
+  phone: z.string().regex(/^[0-9+\-\s()]*$/, "Phone can only contain digits and +()-").optional().or(z.literal("")),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
   address: z.string().optional(),
   companyId: z.number().optional(), // SuperAdmin must select company
@@ -199,6 +199,13 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
                 id="phone"
                 {...register("phone")}
                 placeholder="+60123456789"
+                pattern="[0-9+\-\s()]*"
+                inputMode="tel"
+                onKeyPress={(e) => {
+                  if (!/[0-9+\-\s()]/.test(e.key)) {
+                    e.preventDefault()
+                  }
+                }}
               />
               {errors.phone && (
                 <p className="text-sm text-red-600 mt-1">{errors.phone.message}</p>
