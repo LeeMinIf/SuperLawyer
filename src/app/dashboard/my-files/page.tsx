@@ -42,8 +42,8 @@ export default async function MyFilesPage() {
     params.push(companyId)
 
     // PIC filter - Only show files assigned to this user
-    whereParts.push('files.pic = ?')
-    params.push(userName)
+    whereParts.push('files.picId = ?')
+    params.push(session.user.id)
 
     // Department-based file type filtering (Conveyancing only sees SPA, LOAN, POT, POC, Developer)
     if (department === 'Conveyancing') {

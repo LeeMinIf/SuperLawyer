@@ -205,7 +205,8 @@ export function transformFileRow(row: any) {
   return {
     id: row.id,
     refNumber: row.refNumber,
-    pic: row.pic,
+    pic: row.pic || null, // PIC name from users table JOIN (users.name)
+    picId: row.picId || null, // PIC ID from files table
     fileType: row.fileType,
     dof: row.dof,
     handoverDate: row.handoverDate,

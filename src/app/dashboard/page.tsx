@@ -46,9 +46,9 @@ export default async function DashboardPage() {
     }
 
     // PIC: Filter by files assigned to them
-    if (userRole === 'PIC' && userName) {
-      conditions.push('files.pic = ?')
-      params.push(userName)
+    if (userRole === 'PIC' && session.user.id) {
+      conditions.push('files.picId = ?')
+      params.push(session.user.id)
     }
 
     return {

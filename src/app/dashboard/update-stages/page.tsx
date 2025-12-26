@@ -172,11 +172,9 @@ export default function UpdateStagesPage() {
       }
 
       // For other departments or legacy logic
-      // If stage has no specific fileType requirement, it's available for all file types
-      if (!stage.fileType) return true
-
-    // Filter stages by matching category
-    return stageMasters.filter(stage => stage.category === fileCategory)
+      // Filter stages by matching category
+      return stage.category === fileCategory
+    })
   }
 
   // Group stages by category for better organization in dropdown
@@ -583,7 +581,7 @@ export default function UpdateStagesPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Left Column - File Selection */}
         <div className="space-y-4">
-          <Card>
+          <Card className="sticky top-4 self-start">
             <CardHeader>
               <CardTitle>Select File</CardTitle>
               <CardDescription>Choose a file to update its stages</CardDescription>
@@ -601,7 +599,7 @@ export default function UpdateStagesPage() {
               </div>
 
               {/* Files List */}
-              <div className="space-y-2 max-h-[600px] overflow-y-auto">
+              <div className="space-y-2 max-h-[calc(100vh-20rem)] overflow-y-auto">
                 {filteredFiles.length > 0 ? (
                   filteredFiles.map((file) => (
                     <button
