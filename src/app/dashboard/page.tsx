@@ -15,6 +15,7 @@ import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { redirect } from "next/navigation"
 import { formatCurrency } from "@/lib/utils"
+import { AnimatedNumber, AnimatedCurrency, AnimatedPercentage } from "@/components/ui/animated-number"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -36,7 +37,11 @@ export default async function DashboardPage() {
 
   // Build WHERE clause for SQL based on role
   const buildFileWhereSQL = () => {
-    const conditions = ['clients.companyId = ?']
+    const conditions = [
+      'clients.companyId = ?',
+      'files.deletedAt IS NULL',
+      'clients.deletedAt IS NULL'
+    ]
     const params: (number | string)[] = [companyId]
 
     // Manager: Filter by department
@@ -78,11 +83,12 @@ export default async function DashboardPage() {
       WHERE ${fileWhereClause}
     `, fileParams),
 
-    // Total clients count
+    // Total clients count (excluding soft-deleted)
     queryOne<{ count: number }>(`
       SELECT COUNT(*) as count
       FROM clients
       WHERE clients.companyId = ?
+        AND clients.deletedAt IS NULL
     `, [companyId]),
 
     // Active files count
@@ -151,13 +157,13 @@ export default async function DashboardPage() {
     `, fileParams)
   ])
 
-  // Extract values with defaults
-  const totalFiles = totalFilesResult?.count || 0
-  const totalClients = totalClientsResult?.count || 0
-  const activeFiles = activeFilesResult?.count || 0
-  const completedFiles = completedFilesResult?.count || 0
-  const revenue = revenueResult?.total || 0
-  const outstanding = outstandingResult?.total || 0
+  // Extract values with defaults (convert strings to numbers)
+  const totalFiles = Number(totalFilesResult?.count) || 0
+  const totalClients = Number(totalClientsResult?.count) || 0
+  const activeFiles = Number(activeFilesResult?.count) || 0
+  const completedFiles = Number(completedFilesResult?.count) || 0
+  const revenue = Number(revenueResult?.total) || 0
+  const outstanding = Number(outstandingResult?.total) || 0
 
   // Get dashboard title based on role
   const getDashboardTitle = () => {
@@ -202,8 +208,12 @@ export default async function DashboardPage() {
             <FolderOpen className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{totalFiles}</div>
-            <p className="text-xs text-muted-foreground">{activeFiles} active cases</p>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedNumber value={totalFiles} duration={2000} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              <AnimatedNumber value={activeFiles} duration={1800} /> active cases
+            </p>
           </CardContent>
         </Card>
 
@@ -213,7 +223,9 @@ export default async function DashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{totalClients}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedNumber value={totalClients} duration={2000} />
+            </div>
             <p className="text-xs text-muted-foreground">Registered clients</p>
           </CardContent>
         </Card>
@@ -224,7 +236,9 @@ export default async function DashboardPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{formatCurrency(revenue, false)}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedCurrency value={revenue} duration={2000} showRM={false} />
+            </div>
             <p className="text-xs text-muted-foreground">Total collected</p>
           </CardContent>
         </Card>
@@ -235,7 +249,9 @@ export default async function DashboardPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{formatCurrency(outstanding, false)}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedCurrency value={outstanding} duration={2000} showRM={false} />
+            </div>
             <p className="text-xs text-muted-foreground">Pending payment</p>
           </CardContent>
         </Card>
@@ -249,7 +265,9 @@ export default async function DashboardPage() {
             <Clock className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{activeFiles}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedNumber value={activeFiles} duration={1800} />
+            </div>
             <p className="text-xs text-muted-foreground">In progress</p>
           </CardContent>
         </Card>
@@ -260,7 +278,9 @@ export default async function DashboardPage() {
             <CheckCircle2 className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{completedFiles}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedNumber value={completedFiles} duration={1800} />
+            </div>
             <p className="text-xs text-muted-foreground">Successfully closed</p>
           </CardContent>
         </Card>
@@ -272,7 +292,11 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {totalFiles > 0 ? ((completedFiles / totalFiles) * 100).toFixed(1) : 0}%
+              <AnimatedPercentage
+                value={totalFiles > 0 ? (completedFiles / totalFiles) * 100 : 0}
+                duration={2000}
+                decimals={1}
+              />
             </div>
             <p className="text-xs text-muted-foreground">Overall performance</p>
           </CardContent>
@@ -298,9 +322,16 @@ export default async function DashboardPage() {
                     </div>
                     <div className="flex items-center space-x-3">
                       <div className="text-sm text-muted-foreground">
-                        {((type.count / totalFiles) * 100).toFixed(1)}%
+                        <AnimatedPercentage
+                          value={(type.count / totalFiles) * 100}
+                          duration={1500}
+                          decimals={1}
+                          className="text-sm text-muted-foreground"
+                        />
                       </div>
-                      <div className="text-sm font-bold text-foreground">{type.count}</div>
+                      <div className="text-sm font-bold text-foreground">
+                        <AnimatedNumber value={type.count} duration={1500} />
+                      </div>
                     </div>
                   </div>
                 ))}

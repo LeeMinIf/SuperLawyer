@@ -238,7 +238,7 @@ export async function PUT(
 
 /**
  * DELETE /api/clients/[id]
- * Delete a client (only if no associated files)
+ * Soft delete a client (moves to trash/history bin)
  */
 export async function DELETE(
   req: NextRequest,
@@ -248,6 +248,7 @@ export async function DELETE(
     // Require authentication
     const session = await requireAuth()
     const userRole = session.user.role
+    const userId = session.user.id ? parseInt(session.user.id as string) : null
     const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
 
     const { id } = await params;
@@ -261,23 +262,12 @@ export async function DELETE(
     let existingClient
     if (userRole === 'SuperAdmin') {
       existingClient = await queryOne(`
-        SELECT
-          c.*,
-          COUNT(f.id) AS file_count
-        FROM clients c
-        LEFT JOIN files f ON c.id = f.clientId
-        WHERE c.id = ?
-        GROUP BY c.id
+        SELECT * FROM clients WHERE id = ?
       `, [clientId])
     } else {
       existingClient = await queryOne(`
-        SELECT
-          c.*,
-          COUNT(f.id) AS file_count
-        FROM clients c
-        LEFT JOIN files f ON c.id = f.clientId
-        WHERE c.id = ? AND c.companyId = ?
-        GROUP BY c.id
+        SELECT * FROM clients
+        WHERE id = ? AND companyId = ?
       `, [clientId, companyId])
     }
 
@@ -285,25 +275,31 @@ export async function DELETE(
       return errorResponse("Client not found", 404)
     }
 
-    // Prevent deletion if client has associated files
-    if (existingClient.file_count > 0) {
-      return errorResponse(
-        `Cannot delete client with ${existingClient.file_count} associated file(s)`,
-        409
-      )
+    // Check if already deleted
+    if (existingClient.deletedAt) {
+      return errorResponse("Client already deleted", 409)
     }
 
-    // Only SuperAdmin, Admins and Managers can delete clients
-    if (userRole !== "SuperAdmin" && userRole !== "Admin" && userRole !== "Manager") {
+    // Only SuperAdmin, Admins, Managers, and PICs can delete clients
+    if (!["SuperAdmin", "Admin", "Manager", "PIC"].includes(userRole)) {
       return errorResponse("Insufficient permissions to delete clients", 403)
     }
 
-    // Delete client from database
+    // Soft delete client (set deletedAt and deletedBy)
     await execute(`
-      DELETE FROM clients WHERE id = ?
-    `, [clientId])
+      UPDATE clients
+      SET deletedAt = NOW(), deletedBy = ?
+      WHERE id = ?
+    `, [userId, clientId])
 
-    return successResponse(null, "Client deleted successfully")
+    // Also soft delete all files associated with this client
+    await execute(`
+      UPDATE files
+      SET deletedAt = NOW(), deletedBy = ?
+      WHERE clientId = ? AND deletedAt IS NULL
+    `, [userId, clientId])
+
+    return successResponse(null, "Client and associated files moved to history bin")
   } catch (error: any) {
     return handleApiError(error)
   }

@@ -100,7 +100,7 @@ export function FileCardWithSubmit({ file }: FileCardWithSubmitProps) {
                   <div className="flex-1">
                     <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">Not Submitted</p>
                     <p className="text-xs text-yellow-700 dark:text-yellow-300">
-                      Click submit button below to start stages
+                      Submit the file to start the stages
                     </p>
                   </div>
                 </div>

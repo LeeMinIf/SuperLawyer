@@ -24,25 +24,27 @@ export async function GET(req: NextRequest) {
     let stagesCount = 0
 
     if (userRole === 'SuperAdmin') {
-      // SuperAdmin can see all data
+      // SuperAdmin can see all data (excluding soft-deleted)
       const [filesResult, clientsResult, stagesResult] = await Promise.all([
-        queryOne('SELECT COUNT(*) as count FROM files'),
-        queryOne('SELECT COUNT(*) as count FROM clients'),
+        queryOne('SELECT COUNT(*) as count FROM files WHERE deletedAt IS NULL'),
+        queryOne('SELECT COUNT(*) as count FROM clients WHERE deletedAt IS NULL'),
         queryOne('SELECT COUNT(*) as count FROM stage_masters')
       ])
       filesCount = filesResult?.count || 0
       clientsCount = clientsResult?.count || 0
       stagesCount = stagesResult?.count || 0
     } else if (companyId !== null) {
-      // Regular users see only their company's data
+      // Regular users see only their company's data (excluding soft-deleted)
       const [filesResult, clientsResult] = await Promise.all([
         queryOne(`
           SELECT COUNT(*) as count
           FROM files
           INNER JOIN clients ON files.clientId = clients.id
           WHERE clients.companyId = ?
+            AND files.deletedAt IS NULL
+            AND clients.deletedAt IS NULL
         `, [companyId]),
-        queryOne('SELECT COUNT(*) as count FROM clients WHERE companyId = ?', [companyId])
+        queryOne('SELECT COUNT(*) as count FROM clients WHERE companyId = ? AND deletedAt IS NULL', [companyId])
       ])
       filesCount = filesResult?.count || 0
       clientsCount = clientsResult?.count || 0

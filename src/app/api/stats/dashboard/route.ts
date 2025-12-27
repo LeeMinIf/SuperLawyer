@@ -46,58 +46,74 @@ export async function GET(req: NextRequest) {
       filesByType,
       filesByStatus
     ] = await Promise.all([
-      // Total files
+      // Total files (excluding soft-deleted)
       queryOne<{ count: number }>(`
         SELECT COUNT(*) as count
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        WHERE clients.companyId = ? ${departmentFilter}
+        WHERE clients.companyId = ?
+          AND files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
+          ${departmentFilter}
       `, params),
 
-      // Total clients
+      // Total clients (excluding soft-deleted)
       queryOne<{ count: number }>(`
         SELECT COUNT(*) as count
         FROM clients
         WHERE companyId = ?
+          AND deletedAt IS NULL
       `, [companyId]),
 
-      // Active files
+      // Active files (excluding soft-deleted)
       queryOne<{ count: number }>(`
         SELECT COUNT(*) as count
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        WHERE clients.companyId = ? ${departmentFilter}
+        WHERE clients.companyId = ?
+          AND files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
           AND files.fileStatus = 'Active'
+          ${departmentFilter}
       `, params),
 
-      // Completed files
+      // Completed files (excluding soft-deleted)
       queryOne<{ count: number }>(`
         SELECT COUNT(*) as count
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        WHERE clients.companyId = ? ${departmentFilter}
+        WHERE clients.companyId = ?
+          AND files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
           AND files.fileStatus = 'Completed'
+          ${departmentFilter}
       `, params),
 
-      // Total revenue (sum of paidToDate)
+      // Total revenue (sum of paidToDate, excluding soft-deleted)
       queryOne<{ total: number }>(`
         SELECT COALESCE(SUM(financials.paidToDate), 0) as total
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
         LEFT JOIN financials ON files.financialId = financials.id
-        WHERE clients.companyId = ? ${departmentFilter}
+        WHERE clients.companyId = ?
+          AND files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
+          ${departmentFilter}
       `, params),
 
-      // Outstanding payments (sum of balanceUnpaid)
+      // Outstanding payments (sum of balanceUnpaid, excluding soft-deleted)
       queryOne<{ total: number }>(`
         SELECT COALESCE(SUM(financials.balanceUnpaid), 0) as total
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
         LEFT JOIN financials ON files.financialId = financials.id
-        WHERE clients.companyId = ? ${departmentFilter}
+        WHERE clients.companyId = ?
+          AND files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
+          ${departmentFilter}
       `, params),
 
-      // Recent files (last 10)
+      // Recent files (last 10, excluding soft-deleted)
       query(`
         SELECT
           files.id,
@@ -112,31 +128,40 @@ export async function GET(req: NextRequest) {
         INNER JOIN clients ON files.clientId = clients.id
         LEFT JOIN users ON files.picId = users.id
         LEFT JOIN properties ON files.propertyId = properties.id
-        WHERE clients.companyId = ? ${departmentFilter}
+        WHERE clients.companyId = ?
+          AND files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
+          ${departmentFilter}
         ORDER BY files.createdAt DESC
         LIMIT 10
       `, params),
 
-      // Files by type
+      // Files by type (excluding soft-deleted)
       query<{ fileType: string; count: number }>(`
         SELECT
           files.fileType,
           COUNT(*) as count
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        WHERE clients.companyId = ? ${departmentFilter}
+        WHERE clients.companyId = ?
+          AND files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
+          ${departmentFilter}
         GROUP BY files.fileType
         ORDER BY count DESC
       `, params),
 
-      // Files by status
+      // Files by status (excluding soft-deleted)
       query<{ fileStatus: string; count: number }>(`
         SELECT
           files.fileStatus,
           COUNT(*) as count
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        WHERE clients.companyId = ? ${departmentFilter}
+        WHERE clients.companyId = ?
+          AND files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
+          ${departmentFilter}
         GROUP BY files.fileStatus
         ORDER BY count DESC
       `, params)

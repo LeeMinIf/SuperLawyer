@@ -36,6 +36,10 @@ export default async function MyFilesPage() {
     const whereParts: string[] = []
     const params: any[] = []
 
+    // Exclude soft-deleted files and clients
+    whereParts.push('files.deletedAt IS NULL')
+    whereParts.push('clients.deletedAt IS NULL')
+
     // Company isolation
     whereParts.push('clients.companyId = ?')
     params.push(companyId)

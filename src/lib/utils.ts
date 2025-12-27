@@ -11,15 +11,19 @@ export function cn(...inputs: ClassValue[]) {
  * @param showPrefix - Whether to show "RM" prefix (default: true)
  * @returns Formatted currency string (e.g., "RM 15,000.00")
  */
-export function formatCurrency(amount?: number | null, showPrefix: boolean = true): string {
-  if (amount === null || amount === undefined || isNaN(amount)) {
+export function formatCurrency(amount?: number | null | string | any, showPrefix: boolean = true): string {
+  // Convert to number and validate
+  const numAmount = typeof amount === 'number' ? amount : parseFloat(amount as string)
+
+  // Check if conversion resulted in a valid number
+  if (isNaN(numAmount) || !isFinite(numAmount) || amount === null || amount === undefined) {
     return showPrefix ? "RM 0.00" : "0.00"
   }
 
-  const formatted = amount.toLocaleString("en-MY", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  })
+  // Manual thousand separator formatting to ensure it works consistently
+  const [integerPart, decimalPart] = numAmount.toFixed(2).split('.')
+  const formattedInteger = integerPart.replace(/\B(?=(\d{3})+(?!\d))/g, ',')
+  const formatted = `${formattedInteger}.${decimalPart}`
 
   return showPrefix ? `RM ${formatted}` : formatted
 }

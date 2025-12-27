@@ -1,13 +1,19 @@
 -- ============================================
--- SUPER LAWYER SYSTEM - DATABASE SCHEMA
+-- SUPER LAWYER SYSTEM - COMPLETE DATABASE SCHEMA (ADIN VERSION)
 -- MySQL 8.0+ Schema (Native SQL)
--- Converted from Prisma schema
+-- Created for Adin's development environment
+-- Includes: Core tables + Marketing tables + All migrations
 -- ============================================
 
 -- Disable foreign key checks to allow dropping tables
 SET FOREIGN_KEY_CHECKS = 0;
 
 -- Drop existing tables if they exist (reverse order due to foreign keys)
+DROP TABLE IF EXISTS challenge_results;
+DROP TABLE IF EXISTS challenge_participants;
+DROP TABLE IF EXISTS challenges;
+DROP TABLE IF EXISTS agents;
+DROP TABLE IF EXISTS agencies;
 DROP TABLE IF EXISTS activity_logs;
 DROP TABLE IF EXISTS export_logs;
 DROP TABLE IF EXISTS import_logs;
@@ -234,17 +240,136 @@ CREATE TABLE stage_masters (
   INDEX idx_companyId (companyId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- File table (central hub)
+-- ============================================
+-- MARKETING TABLES
+-- ============================================
+
+-- Agencies table (External Law Firms)
+CREATE TABLE agencies (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  companyId INT NOT NULL COMMENT 'Company that owns this agency record',
+  agencyCode VARCHAR(50) UNIQUE NOT NULL COMMENT 'e.g., AG001, AG002',
+  agencyName VARCHAR(255) NOT NULL,
+  contact VARCHAR(50),
+  email VARCHAR(255),
+  address TEXT,
+  isActive BOOLEAN DEFAULT TRUE,
+  totalFilesReceived INT DEFAULT 0 COMMENT 'Cached count for performance',
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_companyId (companyId),
+  INDEX idx_agencyCode (agencyCode),
+  INDEX idx_agencyName (agencyName)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Agents table (Internal Staff/Introducers)
+CREATE TABLE agents (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  companyId INT NOT NULL COMMENT 'Company that owns this agent record',
+  agentCode VARCHAR(50) UNIQUE NOT NULL COMMENT 'e.g., AGT001, AGT002',
+  agentName VARCHAR(255) NOT NULL,
+  contact VARCHAR(50),
+  email VARCHAR(255),
+  departmentId INT COMMENT 'Usually Marketing department',
+  isActive BOOLEAN DEFAULT TRUE,
+  totalFilesIntroduced INT DEFAULT 0 COMMENT 'Cached count for performance',
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  FOREIGN KEY (departmentId) REFERENCES departments(id) ON DELETE SET NULL,
+  INDEX idx_companyId (companyId),
+  INDEX idx_agentCode (agentCode),
+  INDEX idx_agentName (agentName),
+  INDEX idx_departmentId (departmentId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Challenges table (Marketing Challenges)
+CREATE TABLE challenges (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  companyId INT NOT NULL COMMENT 'Company running this challenge',
+  challengeName VARCHAR(255) NOT NULL,
+  challengeType VARCHAR(100) NOT NULL COMMENT 'Quarterly, Monthly, Travel, Custom',
+  description TEXT,
+  startDate DATE NOT NULL,
+  endDate DATE NOT NULL,
+  targetMetric VARCHAR(100) NOT NULL COMMENT 'totalFiles, stampingFiles, revenue',
+  targetValue DECIMAL(15, 2) COMMENT 'Target value (e.g., 100 files, RM500,000)',
+  prizeDetails TEXT,
+  isActive BOOLEAN DEFAULT TRUE,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_companyId (companyId),
+  INDEX idx_challengeType (challengeType),
+  INDEX idx_startDate (startDate),
+  INDEX idx_endDate (endDate)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Challenge Participants table
+CREATE TABLE challenge_participants (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  challengeId INT NOT NULL,
+  participantType VARCHAR(50) NOT NULL COMMENT 'agency or agent',
+  agencyId INT COMMENT 'If participant is an agency',
+  agentId INT COMMENT 'If participant is an agent',
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  FOREIGN KEY (challengeId) REFERENCES challenges(id) ON DELETE CASCADE,
+  FOREIGN KEY (agencyId) REFERENCES agencies(id) ON DELETE CASCADE,
+  FOREIGN KEY (agentId) REFERENCES agents(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_challenge_participant (challengeId, participantType, agencyId, agentId),
+  INDEX idx_challengeId (challengeId),
+  INDEX idx_agencyId (agencyId),
+  INDEX idx_agentId (agentId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Challenge Results table (Performance Cache)
+CREATE TABLE challenge_results (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  challengeId INT NOT NULL,
+  participantType VARCHAR(50) NOT NULL COMMENT 'agency or agent',
+  agencyId INT COMMENT 'If participant is an agency',
+  agentId INT COMMENT 'If participant is an agent',
+
+  -- Performance metrics (cached for performance)
+  totalFiles INT DEFAULT 0,
+  completedFiles INT DEFAULT 0,
+  stampingFiles INT DEFAULT 0 COMMENT 'Files with stamping (for travel challenge)',
+  totalRevenue DECIMAL(15, 2) DEFAULT 0,
+
+  -- Ranking
+  ranking INT COMMENT 'Position in the challenge leaderboard',
+  score DECIMAL(15, 2) COMMENT 'Score based on challenge metric',
+
+  lastUpdated DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (challengeId) REFERENCES challenges(id) ON DELETE CASCADE,
+  FOREIGN KEY (agencyId) REFERENCES agencies(id) ON DELETE CASCADE,
+  FOREIGN KEY (agentId) REFERENCES agents(id) ON DELETE CASCADE,
+
+  UNIQUE KEY unique_challenge_result (challengeId, participantType, agencyId, agentId),
+  INDEX idx_challengeId (challengeId),
+  INDEX idx_ranking (ranking),
+  INDEX idx_score (score)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================
+-- FILE TABLE (CENTRAL HUB)
+-- ============================================
+
+-- File table (central hub) - INCLUDES ALL MIGRATIONS
 CREATE TABLE files (
   id INT PRIMARY KEY AUTO_INCREMENT,
   refNumber VARCHAR(255) NOT NULL,
-  pic VARCHAR(255) COMMENT 'Person in charge',
+  picId INT COMMENT 'Foreign key to users table (PIC)',
   fileType VARCHAR(100) NOT NULL COMMENT 'SPA, LOAN, POT, POC, Litigation, Developer',
   dof DATETIME COMMENT 'Date of file',
   handoverDate DATETIME,
   fileStatus VARCHAR(100),
-  fileFrom VARCHAR(255) COMMENT 'Lead source',
-  internalIntroducer VARCHAR(255),
+  fileFrom VARCHAR(255) COMMENT 'Lead source (legacy)',
+  internalIntroducer VARCHAR(255) COMMENT 'Internal introducer (legacy)',
+  agencyId INT COMMENT 'External law firm (replaces fileFrom)',
+  agentId INT COMMENT 'Internal staff introducer (replaces internalIntroducer)',
   typeOfCase VARCHAR(255),
   pairingFile VARCHAR(255),
   year INT,
@@ -268,17 +393,14 @@ CREATE TABLE files (
   completionDate DATETIME COMMENT 'Actual completion date',
   estimatedCompDate DATETIME COMMENT 'Estimated completion date',
 
-  -- PIC Convey submission tracking
-  submittedToPIC BOOLEAN DEFAULT FALSE COMMENT 'Whether file has been submitted by PIC after initial assignment',
-  submittedDate DATETIME COMMENT 'Date when PIC submitted the file',
-  picId INT COMMENT 'Reference to PIC user assigned to this file',
-
   -- Foreign keys
   currentStageId INT,
   clientId INT NOT NULL,
   propertyId INT,
   financialId INT UNIQUE,
   companyId INT NOT NULL,
+  lawFirmId INT COMMENT 'Reference to law firm handling this file',
+  branchId INT COMMENT 'Reference to branch handling this file',
 
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -287,8 +409,12 @@ CREATE TABLE files (
   FOREIGN KEY (currentStageId) REFERENCES stage_masters(id),
   FOREIGN KEY (financialId) REFERENCES financials(id),
   FOREIGN KEY (propertyId) REFERENCES properties(id),
-  FOREIGN KEY (picId) REFERENCES users(id) ON DELETE SET NULL,
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  FOREIGN KEY (picId) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (agencyId) REFERENCES agencies(id) ON DELETE SET NULL,
+  FOREIGN KEY (agentId) REFERENCES agents(id) ON DELETE SET NULL,
+  FOREIGN KEY (lawFirmId) REFERENCES law_firms(id) ON DELETE SET NULL,
+  FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE SET NULL,
 
   UNIQUE KEY unique_company_refnumber (companyId, refNumber),
   INDEX idx_clientId (clientId),
@@ -297,9 +423,12 @@ CREATE TABLE files (
   INDEX idx_fileType (fileType),
   INDEX idx_propertyId (propertyId),
   INDEX idx_refNumber (refNumber),
+  INDEX idx_companyId (companyId),
   INDEX idx_picId (picId),
-  INDEX idx_submittedToPIC (submittedToPIC),
-  INDEX idx_companyId (companyId)
+  INDEX idx_agencyId (agencyId),
+  INDEX idx_agentId (agentId),
+  INDEX idx_lawFirmId (lawFirmId),
+  INDEX idx_branchId (branchId)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- File Stage table (stage progress tracking)
@@ -325,7 +454,7 @@ CREATE TABLE file_stages (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================
--- FRONT DESK FEATURES
+-- SUPPORTING TABLES
 -- ============================================
 
 -- File Metadata table (custom metadata)
@@ -398,10 +527,10 @@ CREATE TABLE activity_logs (
 -- Enable event scheduler (for future scheduled tasks)
 SET GLOBAL event_scheduler = ON;
 
--- Show table structure summary
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;
 
+-- Show table structure summary
 SELECT
   TABLE_NAME,
   TABLE_ROWS,
@@ -410,4 +539,9 @@ FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = DATABASE()
 ORDER BY TABLE_NAME;
 
-SELECT '✅ Database schema created successfully!' AS Status;
+SELECT '✅ Complete database schema created successfully (Adin Version)!' AS Status;
+SELECT '📊 Total tables: 26' AS Info;
+SELECT '🏢 Multi-tenant: ✅' AS Feature1;
+SELECT '📁 File Management: ✅' AS Feature2;
+SELECT '📊 Marketing Dashboard: ✅' AS Feature3;
+SELECT '🏛️ Law Firm & Branches: ✅' AS Feature4;

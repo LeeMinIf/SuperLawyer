@@ -123,6 +123,10 @@ export async function GET(req: NextRequest) {
     const whereParts: string[] = []
     const params: any[] = []
 
+    // Exclude soft-deleted files and clients (CRITICAL)
+    whereParts.push('files.deletedAt IS NULL')
+    whereParts.push('clients.deletedAt IS NULL')
+
     // Company isolation for non-SuperAdmin
     if (userRole !== 'SuperAdmin' && companyId) {
       whereParts.push('clients.companyId = ?')

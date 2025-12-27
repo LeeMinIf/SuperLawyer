@@ -11,6 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/com
 import { Button } from "@/components/ui/button"
 import { Building2, Users, Settings, BarChart3, FileText, Shield, TrendingUp } from "lucide-react"
 import Link from "next/link"
+import { AnimatedNumber } from "@/components/ui/animated-number"
 
 export default async function SuperAdminDashboardPage() {
   const session = await auth()
@@ -70,9 +71,11 @@ export default async function SuperAdminDashboardPage() {
             <Building2 className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalCompanies}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={totalCompanies} duration={2000} />
+            </div>
             <p className="text-xs text-muted-foreground">
-              {activeCompanies} active
+              <AnimatedNumber value={activeCompanies} duration={1800} /> active
             </p>
           </CardContent>
         </Card>
@@ -83,7 +86,9 @@ export default async function SuperAdminDashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{totalUsers}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={totalUsers} duration={2000} />
+            </div>
             <p className="text-xs text-muted-foreground">
               Across all companies
             </p>

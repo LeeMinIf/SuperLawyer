@@ -44,6 +44,9 @@ export async function GET(req: NextRequest) {
     const conditions: string[] = []
     const params: any[] = []
 
+    // Exclude soft-deleted clients
+    conditions.push('c.deletedAt IS NULL')
+
     // Search filter
     if (search) {
       conditions.push('(c.name LIKE ? OR c.nric LIKE ? OR c.phone LIKE ?)')
