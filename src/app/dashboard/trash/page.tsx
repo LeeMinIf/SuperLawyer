@@ -117,11 +117,7 @@ export default function TrashPage() {
       const data = await response.json()
 
       if (data.success) {
-        // Show success message with files count if applicable
-        if (data.message) {
-          alert(data.message)
-        }
-        // Refresh the list
+        // Refresh the list (notification toast will show automatically)
         fetchDeletedItems()
         setRestoreDialogOpen(false)
         setItemToRestore(null)

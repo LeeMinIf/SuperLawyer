@@ -4,16 +4,18 @@ This folder contains the complete database schema and seed data for the Super La
 
 ## Files Included
 
-1. **`schema-adin.sql`** - Complete database schema with all 26 tables
+1. **`schema-adin.sql`** - Complete database schema with all 27 tables
 2. **`seed-adin.sql`** - Full seed data with 2025 dates for both companies (Rubix & Asiah & Hisam)
 
 ## What's Included
 
-### 📊 Complete Schema (26 Tables)
+### 📊 Complete Schema (27 Tables)
 - ✅ Multi-tenant tables (Subscriptions, Companies, Law Firms, Branches)
 - ✅ Core business tables (Clients, Properties, Financials, Files)
 - ✅ Stage management (Stage Masters, File Stages)
 - ✅ Marketing tables (Agencies, Agents, Challenges, Participants, Results)
+- ✅ **NEW: Notifications table** (User notifications system)
+- ✅ **NEW: Soft delete support** (deletedAt, deletedBy columns on clients & files)
 - ✅ Supporting tables (File Metadata, Import/Export Logs, Activity Logs)
 
 ### 🎯 Full Seed Data
@@ -150,6 +152,18 @@ All users have the same password: **`SuperLawyer@2025!`**
    - File 3: Completed (all 17 CONVEYANCING stages)
    - File 9: Completed (all 12 POT/POC stages)
    - File 14: In Progress (8 LITIGATION stages)
+
+5. **NEW: Notification System**:
+   - Go to `/dashboard/notifications`
+   - Delete a client and check notifications
+   - Restore a client from trash and check notifications
+   - Toast popups appear at bottom-right
+
+6. **NEW: Soft Delete / History Bin**:
+   - Go to `/dashboard/trash`
+   - Deleted clients and files appear here
+   - Can restore deleted items
+   - Cascade delete/restore (client + files)
 
 ## Important Notes
 

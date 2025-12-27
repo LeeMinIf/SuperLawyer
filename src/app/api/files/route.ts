@@ -19,6 +19,7 @@ import {
   handleApiError,
 } from "@/lib/api-utils"
 import { fileSchema } from "@/lib/validations"
+import { notifyFileAssignment } from "@/lib/notifications"
 
 /**
  * GET /api/files
@@ -398,7 +399,7 @@ export async function POST(req: NextRequest) {
     // Prepare file data
     const fileData: any = {
       refNumber: validatedData.refNumber,
-      pic: validatedData.pic,
+      picId: validatedData.picId || null,
       fileType: validatedData.fileType,
       dof: validatedData.dof ? new Date(validatedData.dof) : null,
       handoverDate: validatedData.handoverDate ? new Date(validatedData.handoverDate) : null,
@@ -412,6 +413,7 @@ export async function POST(req: NextRequest) {
       clientId: validatedData.clientId,
       propertyId: validatedData.propertyId || null,
       financialId: validatedData.financialId || null,
+      companyId: companyId,
       createdAt: new Date(),
       updatedAt: new Date(),
     }
@@ -421,6 +423,24 @@ export async function POST(req: NextRequest) {
 
     // Create file in database
     const fileId = await insert(sql, params)
+
+    // Send notification to PIC if assigned
+    if (validatedData.picId) {
+      try {
+        const userId = parseInt(session.user.id as string)
+        await notifyFileAssignment(
+          validatedData.picId,
+          fileId,
+          validatedData.refNumber,
+          client.name,
+          companyId,
+          userId
+        )
+      } catch (notifError) {
+        console.error("Error sending file assignment notification:", notifError)
+        // Don't fail the request if notification fails
+      }
+    }
 
     // Fetch created file with relations
     const file = await queryOne(`

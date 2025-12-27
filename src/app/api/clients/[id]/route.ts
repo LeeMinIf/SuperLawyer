@@ -17,6 +17,7 @@ import {
   handleApiError,
 } from "@/lib/api-utils"
 import { clientSchema } from "@/lib/validations"
+import { notifyClientDeletion } from "@/lib/notifications"
 
 /**
  * GET /api/clients/[id]
@@ -285,6 +286,14 @@ export async function DELETE(
       return errorResponse("Insufficient permissions to delete clients", 403)
     }
 
+    // Count files before deletion for notification
+    const filesCountResult = await queryOne(`
+      SELECT COUNT(*) as count
+      FROM files
+      WHERE clientId = ? AND deletedAt IS NULL
+    `, [clientId])
+    const filesCount = filesCountResult?.count || 0
+
     // Soft delete client (set deletedAt and deletedBy)
     await execute(`
       UPDATE clients
@@ -298,6 +307,20 @@ export async function DELETE(
       SET deletedAt = NOW(), deletedBy = ?
       WHERE clientId = ? AND deletedAt IS NULL
     `, [userId, clientId])
+
+    // Send notification to the user who deleted (confirmation notification)
+    try {
+      await notifyClientDeletion(
+        userId,
+        clientId,
+        existingClient.name,
+        filesCount,
+        existingClient.companyId
+      )
+    } catch (notifError) {
+      console.error("Error sending deletion notification:", notifError)
+      // Don't fail the request if notification fails
+    }
 
     return successResponse(null, "Client and associated files moved to history bin")
   } catch (error: any) {

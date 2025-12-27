@@ -17,6 +17,7 @@ DROP TABLE IF EXISTS agencies;
 DROP TABLE IF EXISTS activity_logs;
 DROP TABLE IF EXISTS export_logs;
 DROP TABLE IF EXISTS import_logs;
+DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS file_metadata;
 DROP TABLE IF EXISTS file_stages;
 DROP TABLE IF EXISTS stage_masters;
@@ -164,7 +165,7 @@ CREATE TABLE users (
 -- CORE BUSINESS TABLES
 -- ============================================
 
--- Client table
+-- Client table (WITH SOFT DELETE)
 CREATE TABLE clients (
   id INT PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(255) NOT NULL,
@@ -174,12 +175,16 @@ CREATE TABLE clients (
   email VARCHAR(255),
   businessLicense VARCHAR(255),
   companyId INT NOT NULL,
+  deletedAt DATETIME NULL COMMENT 'Soft delete timestamp',
+  deletedBy INT NULL COMMENT 'User who deleted this client',
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  FOREIGN KEY (deletedBy) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_companyId (companyId),
   INDEX idx_email (email),
-  INDEX idx_name (name)
+  INDEX idx_name (name),
+  INDEX idx_deletedAt (deletedAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Property table
@@ -393,6 +398,10 @@ CREATE TABLE files (
   completionDate DATETIME COMMENT 'Actual completion date',
   estimatedCompDate DATETIME COMMENT 'Estimated completion date',
 
+  -- Soft delete columns
+  deletedAt DATETIME NULL COMMENT 'Soft delete timestamp',
+  deletedBy INT NULL COMMENT 'User who deleted this file',
+
   -- Foreign keys
   currentStageId INT,
   clientId INT NOT NULL,
@@ -415,6 +424,7 @@ CREATE TABLE files (
   FOREIGN KEY (agentId) REFERENCES agents(id) ON DELETE SET NULL,
   FOREIGN KEY (lawFirmId) REFERENCES law_firms(id) ON DELETE SET NULL,
   FOREIGN KEY (branchId) REFERENCES branches(id) ON DELETE SET NULL,
+  FOREIGN KEY (deletedBy) REFERENCES users(id) ON DELETE SET NULL,
 
   UNIQUE KEY unique_company_refnumber (companyId, refNumber),
   INDEX idx_clientId (clientId),
@@ -428,7 +438,8 @@ CREATE TABLE files (
   INDEX idx_agencyId (agencyId),
   INDEX idx_agentId (agentId),
   INDEX idx_lawFirmId (lawFirmId),
-  INDEX idx_branchId (branchId)
+  INDEX idx_branchId (branchId),
+  INDEX idx_deletedAt (deletedAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- File Stage table (stage progress tracking)
@@ -451,6 +462,36 @@ CREATE TABLE file_stages (
   INDEX idx_stageId (stageId),
   INDEX idx_companyId (companyId),
   INDEX idx_submittedDate (submittedDate)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================
+-- NOTIFICATIONS TABLE
+-- ============================================
+
+-- Notifications table for user notifications
+CREATE TABLE notifications (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  userId INT NOT NULL COMMENT 'User who receives this notification',
+  type VARCHAR(50) NOT NULL COMMENT 'new_assignment, client_deleted, file_deleted, client_restored, etc.',
+  title VARCHAR(255) NOT NULL,
+  message TEXT NOT NULL,
+  relatedEntityType VARCHAR(50) COMMENT 'file, client, etc.',
+  relatedEntityId INT COMMENT 'ID of related entity',
+  isRead BOOLEAN DEFAULT FALSE,
+  readAt DATETIME NULL,
+  createdBy INT COMMENT 'User who triggered this notification',
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (createdBy) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+
+  INDEX idx_userId (userId),
+  INDEX idx_isRead (isRead),
+  INDEX idx_createdAt (createdAt),
+  INDEX idx_type (type)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================
@@ -540,8 +581,10 @@ WHERE TABLE_SCHEMA = DATABASE()
 ORDER BY TABLE_NAME;
 
 SELECT '✅ Complete database schema created successfully (Adin Version)!' AS Status;
-SELECT '📊 Total tables: 26' AS Info;
+SELECT '📊 Total tables: 27 (includes notifications)' AS Info;
 SELECT '🏢 Multi-tenant: ✅' AS Feature1;
 SELECT '📁 File Management: ✅' AS Feature2;
 SELECT '📊 Marketing Dashboard: ✅' AS Feature3;
 SELECT '🏛️ Law Firm & Branches: ✅' AS Feature4;
+SELECT '🔔 Notifications System: ✅' AS Feature5;
+SELECT '🗑️ Soft Delete Support: ✅' AS Feature6;

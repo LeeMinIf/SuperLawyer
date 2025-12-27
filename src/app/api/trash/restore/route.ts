@@ -14,6 +14,7 @@ import {
   requireAuth,
   handleApiError,
 } from "@/lib/api-utils"
+import { notifyClientRestoration } from "@/lib/notifications"
 
 /**
  * POST /api/trash/restore
@@ -24,6 +25,7 @@ export async function POST(req: NextRequest) {
     // Require authentication
     const session = await requireAuth()
     const userRole = session.user.role
+    const userId = session.user.id ? parseInt(session.user.id as string) : null
     const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
 
     // Parse request body
@@ -86,6 +88,22 @@ export async function POST(req: NextRequest) {
       `, [itemId])
 
       restoredFilesCount = result.affectedRows || 0
+
+      // Send notification to the user who restored the client
+      if (userId && existingItem.companyId) {
+        try {
+          await notifyClientRestoration(
+            userId,
+            itemId,
+            existingItem.name,
+            restoredFilesCount,
+            existingItem.companyId
+          )
+        } catch (notifError) {
+          console.error("Error sending restoration notification:", notifError)
+          // Don't fail the request if notification fails
+        }
+      }
     }
 
     const message = itemType === "client"

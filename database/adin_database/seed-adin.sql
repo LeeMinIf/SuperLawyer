@@ -19,6 +19,7 @@ TRUNCATE TABLE agencies;
 TRUNCATE TABLE activity_logs;
 TRUNCATE TABLE export_logs;
 TRUNCATE TABLE import_logs;
+TRUNCATE TABLE notifications;
 TRUNCATE TABLE file_metadata;
 TRUNCATE TABLE file_stages;
 TRUNCATE TABLE stage_masters;
