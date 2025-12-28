@@ -38,7 +38,9 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Combobox } from "@/components/ui/combobox"
+import { ClientAutocomplete } from "@/components/ui/client-autocomplete"
 import { Plus, Trash2, Loader2 } from "lucide-react"
+import { toast } from "sonner"
 
 // Form validation schema
 const fileIntakeSchema = z.object({
@@ -475,6 +477,9 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
         // Clear localStorage after successful submission
         if (typeof window !== 'undefined') {
           localStorage.removeItem('frontDeskIntakeForm')
+
+          // Trigger sidebar stats refresh
+          window.dispatchEvent(new Event('refresh-sidebar-stats'))
         }
 
         // Redirect to the new file
@@ -540,7 +545,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     <FormLabel>File Type *</FormLabel>
                     <Select onValueChange={field.onChange} defaultValue={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="cursor-pointer">
                           <SelectValue placeholder="Select file type" />
                         </SelectTrigger>
                       </FormControl>
@@ -741,7 +746,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     <FormLabel>File Status</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="cursor-pointer">
                           <SelectValue placeholder="Select status" />
                         </SelectTrigger>
                       </FormControl>
@@ -771,7 +776,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                       <FormLabel>Type of Matter</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="cursor-pointer">
                             <SelectValue placeholder="Select type of matter" />
                           </SelectTrigger>
                         </FormControl>
@@ -821,7 +826,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                       </FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="cursor-pointer">
                             <SelectValue placeholder="Select project/company" />
                           </SelectTrigger>
                         </FormControl>
@@ -900,7 +905,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {/* NRIC - Now First */}
+                  {/* NRIC - Now First with Autocomplete */}
                   <FormField
                     control={form.control}
                     name={`clients.${index}.nric`}
@@ -908,26 +913,23 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                       <FormItem>
                         <FormLabel>NRIC / Registration No. *</FormLabel>
                         <FormControl>
-                          <Input
-                            placeholder="012110-10-0276"
-                            maxLength={14}
-                            {...field}
-                            onChange={(e) => {
-                              // Auto-format NRIC: YYMMDD-PP-####
-                              let value = e.target.value.replace(/\D/g, '') // Remove non-digits
+                          <ClientAutocomplete
+                            value={field.value || ''}
+                            onChange={field.onChange}
+                            onClientSelect={(client) => {
+                              // Auto-fill all client fields when selected
+                              form.setValue(`clients.${index}.name`, client.name || '')
+                              form.setValue(`clients.${index}.phone`, client.phone || '')
+                              form.setValue(`clients.${index}.email`, client.email || '')
+                              form.setValue(`clients.${index}.address`, client.address || '')
 
-                              if (value.length > 6) {
-                                value = value.slice(0, 6) + '-' + value.slice(6)
-                              }
-                              if (value.length > 9) {
-                                value = value.slice(0, 9) + '-' + value.slice(9)
-                              }
-                              if (value.length > 14) {
-                                value = value.slice(0, 14)
-                              }
-
-                              field.onChange(value)
+                              // Show success toast
+                              toast.success(`Client selected: ${client.name}`, {
+                                description: 'All client information has been auto-filled',
+                                duration: 3000,
+                              })
                             }}
+                            placeholder="012110-10-0276"
                           />
                         </FormControl>
                         <FormMessage />
@@ -1083,7 +1085,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     <FormLabel>Property Type</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="cursor-pointer">
                           <SelectValue placeholder="Select type" />
                         </SelectTrigger>
                       </FormControl>
@@ -1139,7 +1141,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     <FormLabel>Title Type</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="cursor-pointer">
                           <SelectValue placeholder="Select title type" />
                         </SelectTrigger>
                       </FormControl>
@@ -1376,7 +1378,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     <FormLabel>Payment Status</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="cursor-pointer">
                           <SelectValue placeholder="Select status" />
                         </SelectTrigger>
                       </FormControl>
@@ -1441,7 +1443,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                       <FormLabel>Acting For</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="cursor-pointer">
                             <SelectValue placeholder="Select acting for" />
                           </SelectTrigger>
                         </FormControl>
@@ -1703,7 +1705,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
             variant="outline"
             onClick={() => router.back()}
             disabled={isSubmitting}
-            className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+            className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
           >
             Cancel
           </Button>

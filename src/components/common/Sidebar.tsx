@@ -316,9 +316,12 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
   const isActive = (path: string) => pathname === path;
 
   // Helper function to check if menu item matches search query
+  // Only matches if search query matches the first letter(s) of any word in the label
   const matchesSearch = (label: string) => {
     if (!searchQuery.trim()) return true;
-    return label.toLowerCase().includes(searchQuery.toLowerCase());
+    const query = searchQuery.toLowerCase();
+    const words = label.toLowerCase().split(' ');
+    return words.some(word => word.startsWith(query));
   };
 
   // Helper to check if a section has any matching children

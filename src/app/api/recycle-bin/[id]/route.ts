@@ -25,13 +25,15 @@ export async function DELETE(
     // Require authentication
     const session = await requireAuth()
     const userRole = session.user.role
+    const userDepartment = session.user.department
     const isSuperAdmin = userRole === 'SuperAdmin'
     const isAdmin = userRole === 'Admin'
+    const isFrontDesk = userRole === 'User' && userDepartment === 'Front Desk'
     const companyId = isSuperAdmin ? null : parseInt(session.user.companyId as string)
 
-    // Only Admin and SuperAdmin can permanently delete
-    if (!isAdmin && !isSuperAdmin) {
-      return errorResponse("Only Admins can permanently delete files", 403)
+    // Admin, SuperAdmin, and Front Desk can permanently delete
+    if (!isAdmin && !isSuperAdmin && !isFrontDesk) {
+      return errorResponse("You do not have permission to permanently delete files", 403)
     }
 
     const { id } = await params

@@ -44,11 +44,11 @@ export async function GET(req: NextRequest) {
     const conditions: string[] = []
     const params: any[] = []
 
-    // Search filter
+    // Search filter - only matches beginning of name, NRIC, phone, or email
     if (search) {
-      conditions.push('(c.name LIKE ? OR c.nric LIKE ? OR c.phone LIKE ?)')
-      const searchPattern = `%${search}%`
-      params.push(searchPattern, searchPattern, searchPattern)
+      conditions.push('(c.name LIKE ? OR c.nric LIKE ? OR c.phone LIKE ? OR c.email LIKE ?)')
+      const searchPattern = `${search}%`
+      params.push(searchPattern, searchPattern, searchPattern, searchPattern)
     }
 
     // Company filter (SuperAdmin can see all, others restricted to their company)

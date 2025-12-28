@@ -251,6 +251,13 @@ CREATE TABLE files (
   sourceSheet VARCHAR(255) COMMENT 'For import tracking',
   department VARCHAR(100),
 
+  -- Front Desk additional fields
+  denningNumber VARCHAR(255) COMMENT 'Denning number for file tracking',
+  quotationNumber VARCHAR(255) COMMENT 'Quotation number reference',
+  typeOfMatter VARCHAR(255) COMMENT 'Type of matter for Litigation files',
+  projectName VARCHAR(255) COMMENT 'Project/Company name for POT/POC/Developer/Litigation',
+  sancoBranch VARCHAR(255) COMMENT 'SANCO branch name',
+
   -- Additional fields from old database
   actingFor VARCHAR(50) COMMENT 'P/V/P&V (Purchaser/Vendor/Both) for SPA files',
   bank VARCHAR(255) COMMENT 'Bank name for LOAN files',
@@ -273,6 +280,8 @@ CREATE TABLE files (
   clientId INT NOT NULL,
   propertyId INT,
   financialId INT UNIQUE,
+  lawFirmId INT COMMENT 'Law firm/company reference',
+  branchId INT COMMENT 'Branch reference',
   companyId INT NOT NULL,
 
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
@@ -282,6 +291,8 @@ CREATE TABLE files (
   FOREIGN KEY (currentStageId) REFERENCES stage_masters(id),
   FOREIGN KEY (financialId) REFERENCES financials(id),
   FOREIGN KEY (propertyId) REFERENCES properties(id),
+  FOREIGN KEY (lawFirmId) REFERENCES law_firms(id),
+  FOREIGN KEY (branchId) REFERENCES branches(id),
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
 
   UNIQUE KEY unique_company_refnumber (companyId, refNumber),
@@ -291,7 +302,13 @@ CREATE TABLE files (
   INDEX idx_fileType (fileType),
   INDEX idx_propertyId (propertyId),
   INDEX idx_refNumber (refNumber),
-  INDEX idx_companyId (companyId)
+  INDEX idx_companyId (companyId),
+  INDEX idx_lawFirmId (lawFirmId),
+  INDEX idx_branchId (branchId),
+  INDEX idx_denningNumber (denningNumber),
+  INDEX idx_quotationNumber (quotationNumber),
+  INDEX idx_typeOfMatter (typeOfMatter),
+  INDEX idx_projectName (projectName)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- File Stage table (stage progress tracking)

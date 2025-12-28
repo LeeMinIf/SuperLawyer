@@ -10,7 +10,7 @@ import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { Plus, Search, Filter } from "lucide-react"
+import { Plus, Search, Filter, RotateCcw } from "lucide-react"
 import { FileTable } from "@/components/files/FileTable"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -94,6 +94,15 @@ export default function FilesPage() {
     setPage(1)
   }
 
+  // Handle reset button click
+  const handleReset = () => {
+    setSearch("")
+    setSearchQuery("")
+    setFileType("all")
+    setFileStatus("all")
+    setPage(1)
+  }
+
   async function fetchFiles() {
     try {
       setLoading(true)
@@ -164,13 +173,17 @@ export default function FilesPage() {
         {/* Filters Skeleton */}
         <Card>
           <CardHeader>
-            <Skeleton className="h-6 w-24" />
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-6 w-24" />
+              <Skeleton className="h-9 w-24" />
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
               <div className="md:col-span-2">
                 <Skeleton className="h-10 w-full" />
               </div>
+              <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
@@ -222,10 +235,22 @@ export default function FilesPage() {
       {/* Filters Card */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg flex items-center">
-            <Filter className="mr-2 h-5 w-5" />
-            Filters
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center">
+              <Filter className="mr-2 h-5 w-5" />
+              Filters
+            </CardTitle>
+            {/* Reset Button */}
+            <Button
+              onClick={handleReset}
+              variant="outline"
+              size="sm"
+              className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
+            >
+              <RotateCcw className="mr-2 h-4 w-4" />
+              Reset
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -237,20 +262,24 @@ export default function FilesPage() {
                   placeholder="Search by ref number, client, PIC... (Press Enter)"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  onKeyPress={handleSearchKeyPress}
+                  onKeyDown={handleSearchKeyPress}
                   className="pl-9"
                 />
               </div>
             </div>
 
             {/* Search Button */}
-            <Button onClick={handleSearch} variant="default">
+            <Button
+              onClick={handleSearch}
+              variant="outline"
+              className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+            >
               Search
             </Button>
 
             {/* File Type Filter - Filtered by department */}
             <Select value={fileType} onValueChange={setFileType}>
-              <SelectTrigger>
+              <SelectTrigger className="cursor-pointer">
                 <SelectValue placeholder="File Type" />
               </SelectTrigger>
               <SelectContent>
@@ -265,7 +294,7 @@ export default function FilesPage() {
 
             {/* Status Filter */}
             <Select value={fileStatus} onValueChange={setFileStatus}>
-              <SelectTrigger>
+              <SelectTrigger className="cursor-pointer">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>

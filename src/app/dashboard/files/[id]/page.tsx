@@ -40,11 +40,23 @@ interface FileData {
   pairingFile?: string
   year?: number
   department?: string
+  // Front Desk Fields
+  denningNumber?: string
+  quotationNumber?: string
+  typeOfMatter?: string
+  projectName?: string
+  sancoBranch?: string
+  actingFor?: string
+  bank?: string
+  bankBranch?: string
+  agentBanker?: string
+  agencyBank?: string
   client: {
     id: number
     name: string
     nric?: string
     phone?: string
+    email?: string
     address?: string
   }
   property?: {
@@ -55,8 +67,11 @@ interface FileData {
     unitNo?: string
     purchasePrice?: number
     loanAmount?: number
+    markupPrice?: number
+    consent?: string
     projectName?: string
     title?: string
+    titleType?: string
   }
   financial?: {
     id: number
@@ -70,6 +85,16 @@ interface FileData {
     balanceUnpaid?: number
     statusPayment?: string
     remarks?: string
+  }
+  lawFirm?: {
+    id: number
+    name: string
+    shortName?: string
+  }
+  branch?: {
+    id: number
+    name: string
+    code?: string
   }
   fileStages?: Array<{
     id: number
@@ -231,8 +256,10 @@ export default function FileDetailsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Button variant="outline" size="sm" onClick={() => router.back()}>
-            <ArrowLeft className="h-4 w-4" />
+          <Button variant="outline" size="sm" asChild className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black">
+            <Link href="/dashboard/files">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
           </Button>
           <div>
             <h1 className="text-3xl font-bold">{file.refNumber}</h1>
@@ -241,13 +268,13 @@ export default function FileDetailsPage() {
         </div>
         {session.user.role !== 'SuperAdmin' && (
           <div className="flex gap-2">
-            <Button variant="outline" asChild>
+            <Button variant="outline" asChild className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black">
               <Link href={`/dashboard/files/${fileId}/edit`}>
                 <Edit className="mr-2 h-4 w-4" />
                 Edit
               </Link>
             </Button>
-            <Button variant="destructive" onClick={handleDelete}>
+            <Button variant="outline" onClick={handleDelete} className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300">
               <Trash2 className="mr-2 h-4 w-4" />
             Delete
           </Button>
@@ -316,12 +343,114 @@ export default function FileDetailsPage() {
               <p className="mt-1 text-sm">{file.typeOfCase || "N/A"}</p>
             </div>
             <div>
+              <label className="text-sm font-medium text-muted-foreground">Acting For</label>
+              <p className="mt-1 text-sm">{file.actingFor || "N/A"}</p>
+            </div>
+            <div>
               <label className="text-sm font-medium text-muted-foreground">Pairing File</label>
               <p className="mt-1 text-sm">{file.pairingFile || "N/A"}</p>
             </div>
             <div>
               <label className="text-sm font-medium text-muted-foreground">Year</label>
               <p className="mt-1 text-sm">{file.year || "N/A"}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Front Desk Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <FileText className="mr-2 h-5 w-5" />
+            Front Desk Information
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Denning Number</label>
+              <p className="mt-1 text-sm">{file.denningNumber || "N/A"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Quotation Number</label>
+              <p className="mt-1 text-sm">{file.quotationNumber || "N/A"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Type of Matter</label>
+              <p className="mt-1 text-sm">{file.typeOfMatter || "N/A"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Project Name</label>
+              <p className="mt-1 text-sm">{file.projectName || "N/A"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">SANCO Branch</label>
+              <p className="mt-1 text-sm">{file.sancoBranch || "N/A"}</p>
+            </div>
+          </div>
+        </CardContent>
+      </Card>
+
+      {/* Law Firm & Branch Information */}
+      {(file.lawFirm || file.branch) && (
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center">
+              <Building className="mr-2 h-5 w-5" />
+              Law Firm & Branch
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {file.lawFirm && (
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Law Firm</label>
+                  <p className="mt-1 text-sm font-medium">{file.lawFirm.name}</p>
+                  {file.lawFirm.shortName && (
+                    <p className="text-xs text-muted-foreground">({file.lawFirm.shortName})</p>
+                  )}
+                </div>
+              )}
+              {file.branch && (
+                <div>
+                  <label className="text-sm font-medium text-muted-foreground">Branch</label>
+                  <p className="mt-1 text-sm font-medium">{file.branch.name}</p>
+                  {file.branch.code && (
+                    <p className="text-xs text-muted-foreground">({file.branch.code})</p>
+                  )}
+                </div>
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Bank/Agency Information */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center">
+            <Building className="mr-2 h-5 w-5" />
+            Bank & Agency Information
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Bank</label>
+              <p className="mt-1 text-sm">{file.bank || "N/A"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Bank Branch</label>
+              <p className="mt-1 text-sm">{file.bankBranch || "N/A"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Agent/Banker</label>
+              <p className="mt-1 text-sm">{file.agentBanker || "N/A"}</p>
+            </div>
+            <div>
+              <label className="text-sm font-medium text-muted-foreground">Agency/Bank</label>
+              <p className="mt-1 text-sm">{file.agencyBank || "N/A"}</p>
             </div>
           </div>
         </CardContent>
@@ -350,6 +479,10 @@ export default function FileDetailsPage() {
               <p className="mt-1 text-sm">{file.client.phone || "N/A"}</p>
             </div>
             <div>
+              <label className="text-sm font-medium text-muted-foreground">Email</label>
+              <p className="mt-1 text-sm">{file.client.email || "N/A"}</p>
+            </div>
+            <div className="md:col-span-2">
               <label className="text-sm font-medium text-muted-foreground">Address</label>
               <p className="mt-1 text-sm">{file.client.address || "N/A"}</p>
             </div>
@@ -375,7 +508,7 @@ export default function FileDetailsPage() {
           </CardHeader>
           <CardContent>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              <div className="md:col-span-2">
+              <div className="md:col-span-2 lg:col-span-3">
                 <label className="text-sm font-medium text-muted-foreground">Property Address</label>
                 <p className="mt-1 text-sm">{file.property.propertyAddress || "N/A"}</p>
               </div>
@@ -384,7 +517,23 @@ export default function FileDetailsPage() {
                 <p className="mt-1 text-sm">{file.property.propertyType || "N/A"}</p>
               </div>
               <div>
-                <label className="text-sm font-medium text-muted-foreground">Developer</label>
+                <label className="text-sm font-medium text-muted-foreground">Unit No</label>
+                <p className="mt-1 text-sm">{file.property.unitNo || "N/A"}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Title</label>
+                <p className="mt-1 text-sm">{file.property.title || "N/A"}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Title Type</label>
+                <p className="mt-1 text-sm">{file.property.titleType || "N/A"}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Consent</label>
+                <p className="mt-1 text-sm">{file.property.consent || "N/A"}</p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Developer Name</label>
                 <p className="mt-1 text-sm flex items-center">
                   <Building className="mr-2 h-4 w-4 text-muted-foreground" />
                   {file.property.developerName || "N/A"}
@@ -393,14 +542,6 @@ export default function FileDetailsPage() {
               <div>
                 <label className="text-sm font-medium text-muted-foreground">Project Name</label>
                 <p className="mt-1 text-sm">{file.property.projectName || "N/A"}</p>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-muted-foreground">Unit No</label>
-                <p className="mt-1 text-sm">{file.property.unitNo || "N/A"}</p>
-              </div>
-              <div>
-                <label className="text-sm font-medium text-muted-foreground">Title</label>
-                <p className="mt-1 text-sm">{file.property.title || "N/A"}</p>
               </div>
               <div>
                 <label className="text-sm font-medium text-muted-foreground">Purchase Price</label>
@@ -412,6 +553,12 @@ export default function FileDetailsPage() {
                 <label className="text-sm font-medium text-muted-foreground">Loan Amount</label>
                 <p className="mt-1 text-sm font-semibold text-blue-600">
                   {formatCurrency(file.property.loanAmount)}
+                </p>
+              </div>
+              <div>
+                <label className="text-sm font-medium text-muted-foreground">Markup Price</label>
+                <p className="mt-1 text-sm font-semibold text-purple-600">
+                  {formatCurrency(file.property.markupPrice)}
                 </p>
               </div>
             </div>

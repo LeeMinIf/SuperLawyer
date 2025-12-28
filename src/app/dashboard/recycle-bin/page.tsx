@@ -158,7 +158,9 @@ export default function RecycleBinPage() {
   }
 
   const userRole = session.user.role
-  const canPermanentDelete = userRole === "Admin" || userRole === "SuperAdmin"
+  const userDepartment = session.user.department
+  const isFrontDesk = userRole === "User" && userDepartment === "Front Desk"
+  const canPermanentDelete = userRole === "Admin" || userRole === "SuperAdmin" || isFrontDesk
 
   return (
     <div className="container mx-auto py-6 space-y-6">
@@ -179,7 +181,9 @@ export default function RecycleBinPage() {
         <AlertDescription>
           <strong>Auto-Delete Policy:</strong> Files in the Recycle Bin will be automatically and permanently deleted after 90 days.
           You can restore them anytime before then.
-          {canPermanentDelete && " As an Admin, you can also permanently delete files immediately."}
+          {canPermanentDelete && (isFrontDesk
+            ? " You can also permanently delete files immediately."
+            : " As an Admin, you can also permanently delete files immediately.")}
         </AlertDescription>
       </Alert>
 
@@ -245,7 +249,7 @@ export default function RecycleBinPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => handlePermanentDelete(file.id, file.refNumber)}
-                        className="flex items-center gap-1 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black dark:hover:text-white"
+                        className="flex items-center gap-1 cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
                       >
                         <Trash2 className="h-4 w-4" />
                         Delete
@@ -254,7 +258,7 @@ export default function RecycleBinPage() {
                         variant="outline"
                         size="sm"
                         onClick={() => handleRestore(file.id, file.refNumber)}
-                        className="flex items-center gap-1 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black dark:hover:text-white"
+                        className="flex items-center gap-1 cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
                       >
                         <RotateCcw className="h-4 w-4" />
                         Restore

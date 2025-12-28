@@ -104,7 +104,7 @@ export function Combobox({
           role="combobox"
           aria-expanded={open}
           className={cn(
-            'w-full justify-between',
+            'w-full justify-between cursor-pointer',
             !selectedOption && 'text-muted-foreground',
             className
           )}
@@ -152,7 +152,7 @@ export function Combobox({
                 key={option.value}
                 onClick={() => handleSelect(option.value)}
                 className={cn(
-                  'flex w-full items-center gap-2 px-3 py-2 text-sm hover:opacity-80 transition-opacity',
+                  'flex w-full items-center gap-2 px-3 py-2 text-sm hover:opacity-80 transition-opacity cursor-pointer',
                   value === option.value && 'opacity-100'
                 )}
                 style={{
@@ -175,7 +175,7 @@ export function Combobox({
               <button
                 onClick={handleCreateNew}
                 disabled={creating}
-                className="flex w-full items-center gap-2 border-t px-3 py-2 text-sm font-medium hover:opacity-80 disabled:opacity-50 transition-opacity"
+                className="flex w-full items-center gap-2 border-t px-3 py-2 text-sm font-medium hover:opacity-80 disabled:opacity-50 transition-opacity cursor-pointer"
                 style={{
                   color: 'var(--select-fg, #000000)',
                   borderTopColor: 'rgba(255, 255, 255, 0.1)',

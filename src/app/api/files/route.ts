@@ -147,10 +147,10 @@ export async function GET(req: NextRequest) {
       params.push(filters.department)
     }
 
-    // Search filter (refNumber, PIC, client name)
+    // Search filter - only matches beginning of refNumber, PIC, or client name
     if (filters.search) {
       whereParts.push('(files.refNumber LIKE ? OR files.pic LIKE ? OR clients.name LIKE ?)')
-      const searchTerm = `%${filters.search}%`
+      const searchTerm = `${filters.search}%`
       params.push(searchTerm, searchTerm, searchTerm)
     }
 

@@ -1,6 +1,6 @@
 'use client';
 
-import { LogOut, User, ChevronLeft, ChevronRight, Menu, Bell, Trash2, Settings } from 'lucide-react';
+import { LogOut, User, ChevronLeft, ChevronRight, Menu, Bell, Settings } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
 import {
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { Button } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/theme-toggle';
 
 interface NavbarProps {
@@ -35,10 +36,6 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
 
   const handleProfileClick = () => {
     router.push('/dashboard/profile');
-  };
-
-  const handleRecycleBinClick = () => {
-    router.push('/dashboard/recycle-bin');
   };
 
   const handleSettingsClick = () => {
@@ -87,20 +84,22 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
             <ThemeToggle />
 
             {/* Notification Bell */}
-            <button
+            <Button
+              variant="outline"
+              size="icon"
               onClick={handleNotificationClick}
-              className="relative p-2 rounded-lg hover:bg-gray-800 transition-colors text-white"
+              className="relative w-9 h-9 cursor-pointer transition-all duration-200 hover:scale-110 hover:bg-primary hover:text-primary-foreground hover:border-primary"
               aria-label="View notifications"
             >
-              <Bell size={20} />
+              <Bell className="h-4 w-4" />
               {/* Notification Badge */}
-              <span className="absolute top-1 right-1 h-2 w-2 bg-red-500 rounded-full"></span>
-            </button>
+              <span className="absolute top-0.5 right-0.5 h-2 w-2 bg-red-500 rounded-full"></span>
+            </Button>
 
             {/* User Menu */}
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
-                <button className="relative h-10 w-10 rounded-full hover:ring-2 hover:ring-gray-700 transition-all">
+                <button className="relative h-10 w-10 rounded-full hover:ring-2 hover:ring-gray-700 transition-all cursor-pointer">
                   <Avatar className="h-10 w-10">
                     {session?.user?.profilePicture && (
                       <AvatarImage src={session.user.profilePicture} alt={session.user.name || 'User'} />
@@ -121,20 +120,16 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
                   </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleProfileClick} className="cursor-pointer hover:bg-gray-100">
+                <DropdownMenuItem onClick={handleProfileClick} className="cursor-pointer">
                   <User className="mr-2 h-4 w-4" />
                   <span>View Profile</span>
                 </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleRecycleBinClick} className="cursor-pointer hover:bg-gray-100">
-                  <Trash2 className="mr-2 h-4 w-4" />
-                  <span>Recycle Bin</span>
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={handleSettingsClick} className="cursor-pointer hover:bg-gray-100">
+                <DropdownMenuItem onClick={handleSettingsClick} className="cursor-pointer">
                   <Settings className="mr-2 h-4 w-4" />
                   <span>Settings</span>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem onClick={handleLogout} className="cursor-pointer hover:bg-gray-100 text-red-600">
+                <DropdownMenuItem onClick={handleLogout} className="cursor-pointer text-red-600">
                   <LogOut className="mr-2 h-4 w-4" />
                   <span>Log out</span>
                 </DropdownMenuItem>
