@@ -104,7 +104,7 @@ export function Combobox({
           role="combobox"
           aria-expanded={open}
           className={cn(
-            'w-full justify-between',
+            'w-full justify-between cursor-pointer',
             !selectedOption && 'text-muted-foreground',
             className
           )}
@@ -115,26 +115,34 @@ export function Combobox({
         </Button>
       </PopoverTrigger>
       <PopoverContent
-        className="w-[var(--radix-popover-trigger-width)] p-0 z-[100] bg-white shadow-lg border"
+        className="w-[var(--radix-popover-trigger-width)] p-0 z-[100] shadow-lg border-2 border-gray-200 dark:border-gray-700"
         align="start"
         sideOffset={4}
+        style={{
+          backgroundColor: 'var(--select-bg, #ffffff)',
+          color: 'var(--select-fg, #000000)',
+        }}
       >
-        <div className="flex flex-col bg-white">
+        <div className="flex flex-col" style={{ backgroundColor: 'var(--select-bg, #ffffff)' }}>
           {/* Search Input */}
-          <div className="border-b p-2 bg-white">
+          <div className="border-b p-2" style={{ backgroundColor: 'var(--select-bg, #ffffff)' }}>
             <Input
               placeholder={searchPlaceholder}
               value={searchValue}
               onChange={(e) => setSearchValue(e.target.value)}
-              className="h-9 bg-white"
+              className="h-9 border-0 focus-visible:ring-0"
+              style={{
+                backgroundColor: 'var(--select-bg, #ffffff)',
+                color: 'var(--select-fg, #000000)',
+              }}
               autoFocus
             />
           </div>
 
           {/* Options List */}
-          <div className="max-h-[300px] overflow-y-auto bg-white">
+          <div className="max-h-[300px] overflow-y-auto" style={{ backgroundColor: 'var(--select-bg, #ffffff)' }}>
             {filteredOptions.length === 0 && !showCreateNew && (
-              <div className="p-4 text-center text-sm text-muted-foreground">
+              <div className="p-4 text-center text-sm" style={{ color: 'var(--select-fg, #000000)' }}>
                 {emptyMessage}
               </div>
             )}
@@ -144,15 +152,19 @@ export function Combobox({
                 key={option.value}
                 onClick={() => handleSelect(option.value)}
                 className={cn(
-                  'flex w-full items-center gap-2 px-3 py-2 text-sm hover:bg-accent hover:text-accent-foreground',
-                  value === option.value && 'bg-accent'
+                  'flex w-full items-center gap-2 px-3 py-2 text-sm hover:opacity-80 transition-opacity cursor-pointer',
+                  value === option.value && 'opacity-100'
                 )}
+                style={{
+                  color: 'var(--select-fg, #000000)',
+                }}
               >
                 <Check
                   className={cn(
                     'h-4 w-4 shrink-0',
                     value === option.value ? 'opacity-100' : 'opacity-0'
                   )}
+                  style={{ color: 'var(--select-fg, #000000)' }}
                 />
                 <span className="truncate">{option.label}</span>
               </button>
@@ -163,9 +175,13 @@ export function Combobox({
               <button
                 onClick={handleCreateNew}
                 disabled={creating}
-                className="flex w-full items-center gap-2 border-t px-3 py-2 text-sm font-medium text-primary hover:bg-accent hover:text-accent-foreground disabled:opacity-50"
+                className="flex w-full items-center gap-2 border-t px-3 py-2 text-sm font-medium hover:opacity-80 disabled:opacity-50 transition-opacity cursor-pointer"
+                style={{
+                  color: 'var(--select-fg, #000000)',
+                  borderTopColor: 'rgba(255, 255, 255, 0.1)',
+                }}
               >
-                <Plus className="h-4 w-4 shrink-0" />
+                <Plus className="h-4 w-4 shrink-0" style={{ color: 'var(--select-fg, #000000)' }} />
                 <span className="truncate">
                   {creating ? 'Creating...' : `Create "${searchValue}"`}
                 </span>

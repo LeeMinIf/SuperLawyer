@@ -376,6 +376,13 @@ CREATE TABLE files (
   sourceSheet VARCHAR(255) COMMENT 'For import tracking',
   department VARCHAR(100),
 
+  -- Front Desk additional fields
+  denningNumber VARCHAR(255) COMMENT 'Denning number for file tracking',
+  quotationNumber VARCHAR(255) COMMENT 'Quotation number reference',
+  typeOfMatter VARCHAR(255) COMMENT 'Type of matter for Litigation files',
+  projectName VARCHAR(255) COMMENT 'Project/Company name for POT/POC/Developer/Litigation',
+  sancoBranch VARCHAR(255) COMMENT 'SANCO branch name',
+
   -- Additional fields from old database
   actingFor VARCHAR(50) COMMENT 'P/V/P&V (Purchaser/Vendor/Both) for SPA files',
   bank VARCHAR(255) COMMENT 'Bank name for LOAN files',
@@ -398,6 +405,8 @@ CREATE TABLE files (
   clientId INT NOT NULL,
   propertyId INT,
   financialId INT UNIQUE,
+  lawFirmId INT COMMENT 'Law firm/company reference',
+  branchId INT COMMENT 'Branch reference',
   companyId INT NOT NULL,
   lawFirmId INT COMMENT 'Reference to law firm handling this file',
   branchId INT COMMENT 'Reference to branch handling this file',
@@ -409,6 +418,8 @@ CREATE TABLE files (
   FOREIGN KEY (currentStageId) REFERENCES stage_masters(id),
   FOREIGN KEY (financialId) REFERENCES financials(id),
   FOREIGN KEY (propertyId) REFERENCES properties(id),
+  FOREIGN KEY (lawFirmId) REFERENCES law_firms(id),
+  FOREIGN KEY (branchId) REFERENCES branches(id),
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
   FOREIGN KEY (picId) REFERENCES users(id) ON DELETE SET NULL,
   FOREIGN KEY (agencyId) REFERENCES agencies(id) ON DELETE SET NULL,

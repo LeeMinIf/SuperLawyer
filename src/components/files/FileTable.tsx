@@ -138,7 +138,7 @@ export function FileTable({ files, onDelete }: FileTableProps) {
             <TableHead>Type</TableHead>
             <TableHead>PIC</TableHead>
             <TableHead>Date Opened</TableHead>
-            <TableHead>Current Stage</TableHead>
+            <TableHead>Status</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -173,7 +173,7 @@ export function FileTable({ files, onDelete }: FileTableProps) {
               <TableCell className="text-right">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm">
+                    <Button variant="ghost" size="sm" className="cursor-pointer">
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>

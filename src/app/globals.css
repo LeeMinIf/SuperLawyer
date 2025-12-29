@@ -223,3 +223,13 @@
 .sidebar-scroll::-webkit-scrollbar-thumb:active {
   background: #D1D5DB;
 }
+
+/* Make all labels inherit color from parent */
+label {
+  color: inherit;
+}
+
+/* Optional: Style asterisks in labels if wrapped in span */
+.text-red-asterisk {
+  color: #ef4444;
+}

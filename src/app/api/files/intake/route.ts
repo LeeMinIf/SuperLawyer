@@ -31,6 +31,19 @@ export async function POST(req: NextRequest) {
       pairingFile,
       actingFor,
       refNumber: manualRefNumber, // Manual ref number if provided
+      pic,
+      dof,
+      handoverDate,
+      fileStatus,
+
+      // Front Desk Fields
+      denningNumber,
+      quotationNumber,
+      typeOfMatter,
+      customTypeOfMatter,
+      projectName,
+      customProjectName,
+      sancoBranch,
 
       // Law Firm & Branch (NEW)
       lawFirmId,
@@ -40,6 +53,7 @@ export async function POST(req: NextRequest) {
       clientName,
       clientNric,
       clientPhone,
+      clientEmail,
       clientAddress,
       clients, // Array of clients if provided
 
@@ -51,14 +65,30 @@ export async function POST(req: NextRequest) {
       // Property Information
       propertyType,
       propertyAddress,
+      unitNo,
+      developerName,
       purchasePrice,
       loanAmount,
+      markupPrice,
+      consent,
+      title,
+      titleType,
 
       // Agency/Bank Information
       agencyBank,
       agentBanker,
       agentPhone,
       bankBranch,
+
+      // Financial Information
+      totalQuotation,
+      legalFees,
+      disbursement,
+      sst,
+      stampDuty,
+      balanceUnpaid,
+      paidToDate,
+      statusPayment,
 
       // Additional
       remarks,
@@ -180,6 +210,7 @@ export async function POST(req: NextRequest) {
       const finalClientName = firstClient ? firstClient.name : clientName
       const finalClientNric = firstClient ? firstClient.nric : clientNric
       const finalClientPhone = firstClient ? firstClient.phone : clientPhone
+      const finalClientEmail = firstClient ? firstClient.email : clientEmail
       const finalClientAddress = firstClient ? firstClient.address : clientAddress
 
       // Validate that client name exists
@@ -196,8 +227,8 @@ export async function POST(req: NextRequest) {
 
       if (!client) {
         const clientId = await tx.insert(
-          'INSERT INTO clients (name, nric, phone, address, companyId) VALUES (?, ?, ?, ?, ?)',
-          [finalClientName, finalClientNric || null, finalClientPhone || null, finalClientAddress || null, user.companyId]
+          'INSERT INTO clients (name, nric, phone, email, address, companyId) VALUES (?, ?, ?, ?, ?, ?)',
+          [finalClientName, finalClientNric || null, finalClientPhone || null, finalClientEmail || null, finalClientAddress || null, user.companyId]
         )
         client = { id: clientId }
       }
@@ -225,33 +256,65 @@ export async function POST(req: NextRequest) {
       let property = null
       if (propertyAddress || propertyType) {
         const propertyId = await tx.insert(
-          'INSERT INTO properties (propertyAddress, propertyType, purchasePrice, loanAmount, companyId) VALUES (?, ?, ?, ?, ?)',
-          [propertyAddress || null, propertyType || null, purchasePrice ? parseFloat(purchasePrice) : null, loanAmount ? parseFloat(loanAmount) : null, user.companyId]
+          `INSERT INTO properties (
+            propertyAddress, propertyType, unitNo, developerName,
+            purchasePrice, loanAmount, markupPrice, consent, title, titleType, projectName, companyId
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            propertyAddress || null,
+            propertyType || null,
+            unitNo || null,
+            developerName || null,
+            purchasePrice ? parseFloat(purchasePrice) : null,
+            loanAmount ? parseFloat(loanAmount) : null,
+            markupPrice ? parseFloat(markupPrice) : null,
+            consent || null,
+            title || null,
+            titleType || null,
+            customProjectName || projectName || null,
+            user.companyId
+          ]
         )
         property = { id: propertyId }
       }
 
-      // 4. Create financial record
+      // 4. Create financial record with all fields
       const financialId = await tx.insert(
-        'INSERT INTO financials (remarks, companyId) VALUES (?, ?)',
-        [remarks || null, user.companyId]
+        `INSERT INTO financials (
+          totalQuotation, legalFees, disbursement, sst, stampDuty,
+          balanceUnpaid, paidToDate, statusPayment, remarks, companyId
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          totalQuotation ? parseFloat(totalQuotation) : null,
+          legalFees ? parseFloat(legalFees) : null,
+          disbursement ? parseFloat(disbursement) : null,
+          sst ? parseFloat(sst) : null,
+          stampDuty ? parseFloat(stampDuty) : null,
+          balanceUnpaid ? parseFloat(balanceUnpaid) : null,
+          paidToDate ? parseFloat(paidToDate) : null,
+          statusPayment || null,
+          remarks || null,
+          user.companyId
+        ]
       )
       const financial = { id: financialId }
 
-      // 5. Create file record
+      // 5. Create file record with ALL fields
       fileId = await tx.insert(`
         INSERT INTO files (
-          refNumber, fileType, dof, handoverDate, fileStatus, fileFrom,
+          refNumber, fileType, pic, dof, handoverDate, fileStatus, fileFrom,
           internalIntroducer, typeOfCase, pairingFile, year, department,
           sourceSheet, actingFor, bank, bankBranch, agentBanker, agencyBank,
+          denningNumber, quotationNumber, typeOfMatter, projectName, sancoBranch,
           clientId, propertyId, financialId, lawFirmId, branchId, companyId
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
         refNumber,
         fileType,
-        new Date(),
-        new Date(),
-        "NEW",
+        pic || null,
+        dof ? new Date(dof) : new Date(),
+        handoverDate ? new Date(handoverDate) : new Date(),
+        fileStatus || "NEW",
         fileFrom || null,
         internalIntroducer || null,
         typeOfCase || null,
@@ -264,6 +327,11 @@ export async function POST(req: NextRequest) {
         fileType === "LOAN" ? bankBranch : null,
         agentBanker || null,
         agencyBank || null,
+        denningNumber || null,
+        quotationNumber || null,
+        customTypeOfMatter || typeOfMatter || null,
+        customProjectName || projectName || null,
+        sancoBranch || null,
         client.id,
         property?.id || null,
         financial.id,

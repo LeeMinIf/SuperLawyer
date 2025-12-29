@@ -183,29 +183,23 @@ export default function ClientDetailsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
-          <Button variant="outline" size="sm" onClick={() => router.back()}>
-            <ArrowLeft className="h-4 w-4" />
+          <Button variant="outline" size="sm" asChild className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black">
+            <Link href="/dashboard/clients">
+              <ArrowLeft className="h-4 w-4" />
+            </Link>
           </Button>
           <div>
             <h1 className="text-3xl font-bold">{client.name}</h1>
-            <p className="text-muted-foreground">
-              {session.user.role === 'User' ? 'Client Information' : 'Client Details'}
-            </p>
+            <p className="text-muted-foreground">Client Information</p>
           </div>
         </div>
-        {session.user.role !== 'User' && (
-          <div className="flex gap-2">
-            <Button variant="outline" asChild>
-              <Link href={`/dashboard/clients/${clientId}/edit`}>
-                <Edit className="mr-2 h-4 w-4" />
-                Edit
-              </Link>
-            </Button>
-            <Button variant="destructive" onClick={() => setDeleteDialogOpen(true)}>
-              <Trash2 className="mr-2 h-4 w-4" />
-              Delete
-            </Button>
-          </div>
+        {session.user.role !== 'SuperAdmin' && (
+          <Button variant="outline" asChild className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black">
+            <Link href={`/dashboard/clients/${clientId}/edit`}>
+              <Edit className="mr-2 h-4 w-4" />
+              Edit
+            </Link>
+          </Button>
         )}
       </div>
 

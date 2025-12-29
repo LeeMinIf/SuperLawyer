@@ -110,27 +110,23 @@ export function ClientTable({ clients, onDelete, userRole }: ClientTableProps) {
                         View Details
                       </Link>
                     </DropdownMenuItem>
-                    {userRole !== 'User' && (
-                      <>
-                        <DropdownMenuItem asChild>
-                          <Link
-                            href={`/dashboard/clients/${client.id}/edit`}
-                            className="flex items-center cursor-pointer"
-                          >
-                            <Edit className="mr-2 h-4 w-4" />
-                            Edit
-                          </Link>
-                        </DropdownMenuItem>
-                        {onDelete && (
-                          <DropdownMenuItem
-                            onClick={() => handleDeleteClick(client)}
-                            className="text-red-600 cursor-pointer"
-                          >
-                            <Trash2 className="mr-2 h-4 w-4" />
-                            Delete
-                          </DropdownMenuItem>
-                        )}
-                      </>
+                    <DropdownMenuItem asChild>
+                      <Link
+                        href={`/dashboard/clients/${client.id}/edit`}
+                        className="flex items-center cursor-pointer"
+                      >
+                        <Edit className="mr-2 h-4 w-4" />
+                        Edit
+                      </Link>
+                    </DropdownMenuItem>
+                    {userRole !== 'User' && onDelete && (
+                      <DropdownMenuItem
+                        onClick={() => handleDeleteClick(client)}
+                        className="text-red-600 cursor-pointer"
+                      >
+                        <Trash2 className="mr-2 h-4 w-4" />
+                        Delete
+                      </DropdownMenuItem>
                     )}
                   </DropdownMenuContent>
                 </DropdownMenu>

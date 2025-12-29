@@ -1,195 +1,1410 @@
 "use client"
 
 /**
- * Edit File Page
- * Edits an existing file using the reusable FileForm component
+ * Comprehensive File Edit Page
+ * Allows editing of ALL fields from FileIntakeForm
+ * Updates file, client, property, and financial information
  */
 
-import { useEffect, useState } from "react"
-import { useSession } from "next-auth/react"
+import { useState, useEffect } from "react"
+import { useForm } from "react-hook-form"
+import { zodResolver } from "@hookform/resolvers/zod"
+import * as z from "zod"
 import { useRouter, useParams } from "next/navigation"
-import Link from "next/link"
-import { ArrowLeft } from "lucide-react"
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card"
+import {
+  Form,
+  FormControl,
+  FormField,
+  FormItem,
+  FormLabel,
+  FormMessage,
+} from "@/components/ui/form"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select"
+import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
-import { FileForm } from "@/components/forms/FileForm"
+import { Loader2, ArrowLeft } from "lucide-react"
+import { toast } from "sonner"
+import Link from "next/link"
 
-interface FileData {
-  id: number
-  refNumber: string
-  fileType: string
-  pic?: string
-  dof?: string
-  handoverDate?: string
-  fileStatus?: string
-  fileFrom?: string
-  internalIntroducer?: string
-  typeOfCase?: string
-  pairingFile?: string
-  department?: string
-  clientId: number
-  property?: {
-    propertyAddress?: string
-    propertyType?: string
-    developerName?: string
-    unitNo?: string
-    purchasePrice?: number
-    loanAmount?: number
-    projectName?: string
-    title?: string
-  }
-  financial?: {
-    totalQuotation?: number
-    legalFees?: number
-    subsidiaryFees?: number
-    disbursement?: number
-    sst?: number
-    stampDuty?: number
-    paidToDate?: number
-    balanceUnpaid?: number
-    statusPayment?: string
-    remarks?: string
-  }
-}
+// Form validation schema (matching FileIntakeForm)
+const fileEditSchema = z.object({
+  // File Information
+  fileType: z.enum(["SPA", "LOAN", "POT&POC", "Developer", "Litigation", "DOC/DRR", "AUCTION"]),
+  lawFirmId: z.string().min(1, "Law firm is required"),
+  branchId: z.string().min(1, "Branch is required"),
+  refNumber: z.string().min(1, "Reference number is required"),
+  pic: z.string().optional(),
+  dof: z.string().optional(),
+  handoverDate: z.string().optional(),
+  denningNumber: z.string().optional(),
+  quotationNumber: z.string().optional(),
+  fileStatus: z.string().optional(),
 
-export default function EditFilePage() {
-  const { data: session, status } = useSession()
+  // Client Information
+  clientName: z.string().min(1, "Client name is required"),
+  clientNric: z.string().min(1, "NRIC is required"),
+  clientPhone: z.string().min(1, "Phone is required"),
+  clientEmail: z.string().email("Invalid email format"),
+  clientAddress: z.string().optional(),
+
+  // Type of Matter (Litigation only)
+  typeOfMatter: z.string().optional(),
+
+  // Project/Company Name
+  projectName: z.string().optional(),
+
+  // SANCO Branch
+  sancoBranch: z.string().optional(),
+
+  // Property Details
+  propertyAddress: z.string().optional(),
+  propertyType: z.string().optional(),
+  unitNo: z.string().optional(),
+  developerName: z.string().optional(),
+  purchasePrice: z.string().optional(),
+  loanAmount: z.string().optional(),
+  markupPrice: z.string().optional(),
+  consent: z.string().optional(),
+  title: z.string().optional(),
+  titleType: z.enum(["FREEHOLD", "LEASEHOLD", "STRATA", ""]).optional(),
+
+  // Financial Details
+  totalQuotation: z.string().optional(),
+  legalFees: z.string().optional(),
+  disbursement: z.string().optional(),
+  sst: z.string().optional(),
+  stampDuty: z.string().optional(),
+  balanceUnpaid: z.string().optional(),
+  paidToDate: z.string().optional(),
+  statusPayment: z.string().optional(),
+
+  // SPA-specific fields
+  actingFor: z.enum(["PURCHASER", "VENDOR", "P&V", ""]).optional(),
+  bank: z.string().optional(),
+  bankBranch: z.string().optional(),
+  agentBanker: z.string().optional(),
+  agencyBank: z.string().optional(),
+  loanSolicitor: z.string().optional(),
+  purchaserSolicitor: z.string().optional(),
+  vendorSolicitor: z.string().optional(),
+  dateReceivedLI: z.string().optional(),
+  dateClosedFile: z.string().optional(),
+  spaDate: z.string().optional(),
+  completionDate: z.string().optional(),
+  estimatedCompDate: z.string().optional(),
+  pairingFile: z.string().optional(),
+
+  // Remarks
+  remarks: z.string().optional(),
+})
+
+type FileEditFormData = z.infer<typeof fileEditSchema>
+
+// Type of Matter options for Litigation
+const TYPE_OF_MATTER_OPTIONS = [
+  "WINDING UP",
+  "LAND ACQUISITION",
+  "UNLAWFUL OCCUPATION",
+  "JUDICIAL REVIEW",
+  "ADMINISTRATION ESTATE",
+  "ARBITRATION",
+  "BANKRUPTCY",
+  "CAVEAT PROCEEDINGS",
+  "CIVIL APPEAL",
+  "CIVIL CLAIM",
+  "COMPANY MATTER",
+  "DIVORCE",
+  "ENFORCEMENT OF FOREIGN JUDGEMENT",
+  "INJUCTION",
+  "LAND RECOVERY",
+  "MAINTENANCE",
+  "NEGLIGENCE",
+  "PROBATE",
+  "SYARIAH CIVIL",
+  "TRUSTEE",
+  "Others",
+]
+
+export default function FileEditPage() {
   const router = useRouter()
   const params = useParams()
-  const fileId = params.id as string
+  const fileId = params?.id as string
 
-  const [file, setFile] = useState<FileData | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [isLoading, setIsLoading] = useState(true)
+  const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [lawFirms, setLawFirms] = useState<{ id: number; name: string; shortName: string }[]>([])
+  const [branches, setBranches] = useState<{ id: number; name: string; code: string; lawFirmId: number }[]>([])
 
-  // Redirect if not authenticated
+  const form = useForm<FileEditFormData>({
+    resolver: zodResolver(fileEditSchema),
+  })
+
+  const fileType = form.watch("fileType")
+  const lawFirmId = form.watch("lawFirmId")
+
+  // Filter branches by selected law firm
+  const filteredBranches = branches.filter(b => b.lawFirmId === parseInt(lawFirmId || '0'))
+
+  // Load file data, law firms, and branches
   useEffect(() => {
-    if (status === "unauthenticated") {
-      router.push("/login")
-    }
-  }, [status, router])
+    const loadData = async () => {
+      try {
+        setIsLoading(true)
 
-  // Fetch file data
-  useEffect(() => {
-    if (status === "authenticated" && fileId) {
-      fetchFile()
-    }
-  }, [status, fileId])
+        // Fetch file data
+        const fileRes = await fetch(`/api/files/${fileId}`)
+        const fileData = await fileRes.json()
 
-  async function fetchFile() {
+        if (!fileData.success) {
+          throw new Error(fileData.error || "Failed to load file")
+        }
+
+        const file = fileData.data
+
+        // Fetch law firms
+        const lawFirmsRes = await fetch('/api/law-firms')
+        const lawFirmsData = await lawFirmsRes.json()
+        if (lawFirmsData.success) {
+          setLawFirms(lawFirmsData.data)
+        }
+
+        // Fetch branches
+        const branchesRes = await fetch('/api/admin/branches')
+        const branchesData = await branchesRes.json()
+        if (branchesData.success) {
+          setBranches(branchesData.data.map((b: any) => ({
+            id: b.id,
+            name: b.name,
+            code: b.code,
+            lawFirmId: b.lawFirm.id,
+          })))
+        }
+
+        // Format dates for input fields
+        const formatDate = (date: string | null) => {
+          if (!date) return ""
+          try {
+            return new Date(date).toISOString().split('T')[0]
+          } catch {
+            return ""
+          }
+        }
+
+        // Debug: Log the file data to check property values
+        console.log('File data loaded:', {
+          fileType: file.fileType,
+          lawFirmId: file.lawFirmId,
+          branchId: file.branchId,
+          propertyType: file.property?.propertyType,
+          titleType: file.property?.titleType,
+          actingFor: file.actingFor,
+          fileStatus: file.fileStatus,
+        })
+
+        console.log('Law Firms:', lawFirms)
+        console.log('Branches:', branches)
+
+        // Populate form with file data
+        form.reset({
+          // File Information
+          fileType: file.fileType,
+          lawFirmId: file.lawFirmId?.toString() || "",
+          branchId: file.branchId?.toString() || "",
+          refNumber: file.refNumber || "",
+          pic: file.pic || "",
+          dof: formatDate(file.dof),
+          handoverDate: formatDate(file.handoverDate),
+          denningNumber: file.denningNumber || "",
+          quotationNumber: file.quotationNumber || "",
+          fileStatus: file.fileStatus || "",
+
+          // Client Information
+          clientName: file.client?.name || "",
+          clientNric: file.client?.nric || "",
+          clientPhone: file.client?.phone || "",
+          clientEmail: file.client?.email || "",
+          clientAddress: file.client?.address || "",
+
+          // Type of Matter
+          typeOfMatter: file.typeOfMatter || "",
+
+          // Project/Company Name
+          projectName: file.projectName || "",
+
+          // SANCO Branch
+          sancoBranch: file.sancoBranch || "",
+
+          // Property Details
+          propertyAddress: file.property?.propertyAddress || "",
+          propertyType: file.property?.propertyType?.trim() || "",
+          unitNo: file.property?.unitNo || "",
+          developerName: file.property?.developerName || "",
+          purchasePrice: file.property?.purchasePrice?.toString() || "",
+          loanAmount: file.property?.loanAmount?.toString() || "",
+          markupPrice: file.property?.markupPrice?.toString() || "",
+          consent: file.property?.consent || "",
+          title: file.property?.title || "",
+          titleType: file.property?.titleType?.trim() || "",
+
+          // Financial Details
+          totalQuotation: file.financial?.totalQuotation?.toString() || "",
+          legalFees: file.financial?.legalFees?.toString() || "",
+          disbursement: file.financial?.disbursement?.toString() || "",
+          sst: file.financial?.sst?.toString() || "",
+          stampDuty: file.financial?.stampDuty?.toString() || "",
+          balanceUnpaid: file.financial?.balanceUnpaid?.toString() || "",
+          paidToDate: file.financial?.paidToDate?.toString() || "",
+          statusPayment: file.financial?.statusPayment?.trim() || "",
+
+          // SPA-specific fields
+          actingFor: file.actingFor?.trim() || "",
+          bank: file.bank || "",
+          bankBranch: file.bankBranch || "",
+          agentBanker: file.agentBanker || "",
+          agencyBank: file.agencyBank || "",
+          loanSolicitor: file.loanSolicitor || "",
+          purchaserSolicitor: file.purchaserSolicitor || "",
+          vendorSolicitor: file.vendorSolicitor || "",
+          dateReceivedLI: formatDate(file.dateReceivedLI),
+          dateClosedFile: formatDate(file.dateClosedFile),
+          spaDate: formatDate(file.spaDate),
+          completionDate: formatDate(file.completionDate),
+          estimatedCompDate: formatDate(file.estimatedCompDate),
+          pairingFile: file.pairingFile || "",
+
+          // Remarks
+          remarks: file.financial?.remarks || "",
+        })
+
+        // Debug: Log form values after reset
+        console.log('Form values after reset:', form.getValues())
+      } catch (err) {
+        console.error("Error loading file:", err)
+        setError(err instanceof Error ? err.message : "Failed to load file")
+        toast.error("Failed to load file data")
+      } finally {
+        setIsLoading(false)
+      }
+    }
+
+    if (fileId) {
+      loadData()
+    }
+  }, [fileId, form])
+
+  async function onSubmit(data: FileEditFormData) {
     try {
-      setLoading(true)
+      setIsSubmitting(true)
       setError(null)
 
-      const response = await fetch(`/api/files/${fileId}`)
-      const data = await response.json()
+      // Prepare update payload
+      const updateData = {
+        // File fields
+        fileType: data.fileType,
+        lawFirmId: parseInt(data.lawFirmId),
+        branchId: parseInt(data.branchId),
+        refNumber: data.refNumber,
+        pic: data.pic,
+        dof: data.dof,
+        handoverDate: data.handoverDate,
+        denningNumber: data.denningNumber,
+        quotationNumber: data.quotationNumber,
+        fileStatus: data.fileStatus,
+        typeOfMatter: data.typeOfMatter,
+        projectName: data.projectName,
+        sancoBranch: data.sancoBranch,
+        actingFor: data.actingFor,
+        bank: data.bank,
+        bankBranch: data.bankBranch,
+        agentBanker: data.agentBanker,
+        agencyBank: data.agencyBank,
+        loanSolicitor: data.loanSolicitor,
+        purchaserSolicitor: data.purchaserSolicitor,
+        vendorSolicitor: data.vendorSolicitor,
+        dateReceivedLI: data.dateReceivedLI,
+        dateClosedFile: data.dateClosedFile,
+        spaDate: data.spaDate,
+        completionDate: data.completionDate,
+        estimatedCompDate: data.estimatedCompDate,
+        pairingFile: data.pairingFile,
 
-      if (data.success) {
-        setFile(data.data)
-      } else {
-        setError(data.error || "Failed to fetch file")
+        // Client fields
+        client: {
+          name: data.clientName,
+          nric: data.clientNric,
+          phone: data.clientPhone,
+          email: data.clientEmail,
+          address: data.clientAddress,
+        },
+
+        // Property fields
+        property: {
+          propertyAddress: data.propertyAddress,
+          propertyType: data.propertyType,
+          unitNo: data.unitNo,
+          developerName: data.developerName,
+          purchasePrice: data.purchasePrice ? parseFloat(data.purchasePrice) : null,
+          loanAmount: data.loanAmount ? parseFloat(data.loanAmount) : null,
+          markupPrice: data.markupPrice ? parseFloat(data.markupPrice) : null,
+          consent: data.consent,
+          title: data.title,
+          titleType: data.titleType,
+        },
+
+        // Financial fields
+        financial: {
+          totalQuotation: data.totalQuotation ? parseFloat(data.totalQuotation) : null,
+          legalFees: data.legalFees ? parseFloat(data.legalFees) : null,
+          disbursement: data.disbursement ? parseFloat(data.disbursement) : null,
+          sst: data.sst ? parseFloat(data.sst) : null,
+          stampDuty: data.stampDuty ? parseFloat(data.stampDuty) : null,
+          balanceUnpaid: data.balanceUnpaid ? parseFloat(data.balanceUnpaid) : null,
+          paidToDate: data.paidToDate ? parseFloat(data.paidToDate) : null,
+          statusPayment: data.statusPayment,
+          remarks: data.remarks,
+        },
       }
-    } catch (error) {
-      console.error("Error fetching file:", error)
-      setError("An error occurred while fetching file")
+
+      const response = await fetch(`/api/files/${fileId}/update`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(updateData),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || "Failed to update file")
+      }
+
+      if (result.success) {
+        toast.success("File updated successfully")
+        router.push(`/dashboard/files/${fileId}`)
+      } else {
+        throw new Error(result.error || "Failed to update file")
+      }
+    } catch (err) {
+      console.error("Error updating file:", err)
+      setError(err instanceof Error ? err.message : "An error occurred")
+      toast.error(err instanceof Error ? err.message : "Failed to update file")
     } finally {
-      setLoading(false)
+      setIsSubmitting(false)
     }
   }
 
-  // Convert dates to YYYY-MM-DD format for input fields
-  function formatDateForInput(dateString?: string) {
-    if (!dateString) return ""
-    try {
-      const date = new Date(dateString)
-      return date.toISOString().split("T")[0]
-    } catch {
-      return ""
-    }
-  }
-
-  if (status === "loading" || loading) {
+  if (isLoading) {
     return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-muted-foreground">Loading file...</p>
+      <div className="container mx-auto p-6">
+        <div className="flex items-center justify-center h-64">
+          <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
         </div>
       </div>
     )
   }
 
-  if (error) {
+  if (error && !isLoading) {
     return (
-      <div className="container mx-auto py-6">
-        <div className="text-center">
-          <h1 className="text-2xl font-bold text-red-600 mb-4">Error</h1>
-          <p className="text-muted-foreground mb-4">{error}</p>
-          <Button asChild>
-            <Link href="/dashboard/files">
-              <ArrowLeft className="mr-2 h-4 w-4" />
-              Back to Files
-            </Link>
-          </Button>
-        </div>
+      <div className="container mx-auto p-6">
+        <Card>
+          <CardHeader>
+            <CardTitle className="text-red-600">Error</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-red-600">{error}</p>
+            <Button variant="outline" onClick={() => router.back()} className="mt-4">
+              Go Back
+            </Button>
+          </CardContent>
+        </Card>
       </div>
     )
-  }
-
-  if (!session || !file) {
-    return null
-  }
-
-  // Prepare initial data for the form
-  const initialData = {
-    refNumber: file.refNumber,
-    fileType: file.fileType as any,
-    clientId: file.clientId.toString(),
-    pic: file.pic || "",
-    dof: formatDateForInput(file.dof),
-    handoverDate: formatDateForInput(file.handoverDate),
-    fileStatus: file.fileStatus || "",
-    fileFrom: file.fileFrom || "",
-    internalIntroducer: file.internalIntroducer || "",
-    typeOfCase: file.typeOfCase || "",
-    pairingFile: file.pairingFile || "",
-    department: file.department || "",
-    // Property fields
-    propertyAddress: file.property?.propertyAddress || "",
-    propertyType: file.property?.propertyType || "",
-    developerName: file.property?.developerName || "",
-    unitNo: file.property?.unitNo || "",
-    purchasePrice: file.property?.purchasePrice?.toString() || "",
-    loanAmount: file.property?.loanAmount?.toString() || "",
-    projectName: file.property?.projectName || "",
-    title: file.property?.title || "",
-    // Financial fields
-    totalQuotation: file.financial?.totalQuotation?.toString() || "",
-    legalFees: file.financial?.legalFees?.toString() || "",
-    subsidiaryFees: file.financial?.subsidiaryFees?.toString() || "",
-    disbursement: file.financial?.disbursement?.toString() || "",
-    sst: file.financial?.sst?.toString() || "",
-    stampDuty: file.financial?.stampDuty?.toString() || "",
-    paidToDate: file.financial?.paidToDate?.toString() || "",
-    balanceUnpaid: file.financial?.balanceUnpaid?.toString() || "",
-    statusPayment: file.financial?.statusPayment || "",
-    financialRemarks: file.financial?.remarks || "",
   }
 
   return (
-    <div className="container mx-auto py-6 space-y-6">
-      {/* Header */}
+    <div className="container mx-auto p-6 space-y-6">
+      {/* Page Header */}
       <div className="flex items-center gap-4">
-        <Button variant="outline" size="sm" onClick={() => router.back()}>
-          <ArrowLeft className="h-4 w-4" />
+        <Button variant="outline" size="icon" asChild className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black">
+          <Link href={`/dashboard/files/${fileId}`}>
+            <ArrowLeft className="h-5 w-5" />
+          </Link>
         </Button>
         <div>
-          <h1 className="text-3xl font-bold">Edit File</h1>
-          <p className="text-muted-foreground">{file.refNumber}</p>
+          <h1 className="text-2xl font-bold">Edit File</h1>
+          <p className="text-muted-foreground">Update file information and related data</p>
         </div>
       </div>
 
-      {/* File Form */}
-      <FileForm mode="edit" fileId={file.id} initialData={initialData} />
+      <Form {...form}>
+        <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+          {/* File Information Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle>File Information</CardTitle>
+              <CardDescription>Basic file details and metadata</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* File Type */}
+                <FormField
+                  control={form.control}
+                  name="fileType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>File Type *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Select file type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="SPA">SPA</SelectItem>
+                          <SelectItem value="LOAN">LOAN</SelectItem>
+                          <SelectItem value="POT&POC">POT&POC</SelectItem>
+                          <SelectItem value="Developer">Developer</SelectItem>
+                          <SelectItem value="Litigation">Litigation</SelectItem>
+                          <SelectItem value="DOC/DRR">DOC/DRR</SelectItem>
+                          <SelectItem value="AUCTION">AUCTION</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Law Firm */}
+                <FormField
+                  control={form.control}
+                  name="lawFirmId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Company / Law Firm *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Select law firm" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {lawFirms.map((firm) => (
+                            <SelectItem key={firm.id} value={firm.id.toString()}>
+                              {firm.name} ({firm.shortName})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Branch */}
+                <FormField
+                  control={form.control}
+                  name="branchId"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Branch *</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value}
+                        disabled={!lawFirmId}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder={!lawFirmId ? "Select law firm first" : "Select branch"} />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {filteredBranches.map((branch) => (
+                            <SelectItem key={branch.id} value={branch.id.toString()}>
+                              {branch.name} ({branch.code})
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Reference Number */}
+                <FormField
+                  control={form.control}
+                  name="refNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Reference Number *</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* PIC */}
+                <FormField
+                  control={form.control}
+                  name="pic"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>PIC (Person In Charge)</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Assign PIC" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Date Open File */}
+                <FormField
+                  control={form.control}
+                  name="dof"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Date Open File (DOF)</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Handover Date */}
+                <FormField
+                  control={form.control}
+                  name="handoverDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Handover Date</FormLabel>
+                      <FormControl>
+                        <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Denning Number */}
+                <FormField
+                  control={form.control}
+                  name="denningNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Denning Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter denning number" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Quotation Number */}
+                <FormField
+                  control={form.control}
+                  name="quotationNumber"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Quotation Number</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter quotation number" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* File Status */}
+                <FormField
+                  control={form.control}
+                  name="fileStatus"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>File Status</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Select status">
+                              {field.value || "Select status"}
+                            </SelectValue>
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="Active">Active</SelectItem>
+                          <SelectItem value="In Progress">In Progress</SelectItem>
+                          <SelectItem value="Completed">Completed</SelectItem>
+                          <SelectItem value="Pending">Pending</SelectItem>
+                          <SelectItem value="On Hold">On Hold</SelectItem>
+                          <SelectItem value="Cancelled">Cancelled</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+
+              {/* Type of Matter - Only for Litigation */}
+              {fileType === "Litigation" && (
+                <FormField
+                  control={form.control}
+                  name="typeOfMatter"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Type of Matter</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Select type of matter">
+                              {field.value || "Select type of matter"}
+                            </SelectValue>
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {TYPE_OF_MATTER_OPTIONS.map((option) => (
+                            <SelectItem key={option} value={option}>
+                              {option}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Client Information Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Client Information</CardTitle>
+              <CardDescription>Primary client details</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Client Name */}
+                <FormField
+                  control={form.control}
+                  name="clientName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Client Name *</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Full name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* NRIC */}
+                <FormField
+                  control={form.control}
+                  name="clientNric"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>NRIC / Registration No. *</FormLabel>
+                      <FormControl>
+                        <Input {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Phone */}
+                <FormField
+                  control={form.control}
+                  name="clientPhone"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Phone Number *</FormLabel>
+                      <FormControl>
+                        <Input placeholder="018-2041876" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Email */}
+                <FormField
+                  control={form.control}
+                  name="clientEmail"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Email *</FormLabel>
+                      <FormControl>
+                        <Input type="email" placeholder="client@example.com" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Address */}
+                <FormField
+                  control={form.control}
+                  name="clientAddress"
+                  render={({ field }) => (
+                    <FormItem className="md:col-span-2">
+                      <FormLabel>Address</FormLabel>
+                      <FormControl>
+                        <Textarea placeholder="Full address" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Property Details Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Property Details</CardTitle>
+              <CardDescription>Information about the property</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Property Address */}
+                <FormField
+                  control={form.control}
+                  name="propertyAddress"
+                  render={({ field }) => (
+                    <FormItem className="md:col-span-2">
+                      <FormLabel>Property Address</FormLabel>
+                      <FormControl>
+                        <Textarea placeholder="Full property address" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Property Type */}
+                <FormField
+                  control={form.control}
+                  name="propertyType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Property Type</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value || ""}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Select type">
+                              {field.value || "Select type"}
+                            </SelectValue>
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="Landed">Landed</SelectItem>
+                          <SelectItem value="High Rise">High Rise</SelectItem>
+                          <SelectItem value="Commercial">Commercial</SelectItem>
+                          <SelectItem value="Industrial">Industrial</SelectItem>
+                          <SelectItem value="Agricultural">Agricultural</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Unit No */}
+                <FormField
+                  control={form.control}
+                  name="unitNo"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Unit No.</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Unit number" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Developer Name */}
+                <FormField
+                  control={form.control}
+                  name="developerName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Developer Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Developer name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Title Type */}
+                <FormField
+                  control={form.control}
+                  name="titleType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Title Type</FormLabel>
+                      <Select
+                        onValueChange={field.onChange}
+                        value={field.value || ""}
+                      >
+                        <FormControl>
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Select title type">
+                              {field.value || "Select title type"}
+                            </SelectValue>
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="FREEHOLD">FREEHOLD</SelectItem>
+                          <SelectItem value="LEASEHOLD">LEASEHOLD</SelectItem>
+                          <SelectItem value="STRATA">STRATA</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Purchase Price */}
+                <FormField
+                  control={form.control}
+                  name="purchasePrice"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Purchase Price (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Loan Amount */}
+                <FormField
+                  control={form.control}
+                  name="loanAmount"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Loan Amount (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Markup Price */}
+                <FormField
+                  control={form.control}
+                  name="markupPrice"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Markup Price (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Consent */}
+                <FormField
+                  control={form.control}
+                  name="consent"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Consent</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Consent details" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Title */}
+                <FormField
+                  control={form.control}
+                  name="title"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Title</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Title details" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* Financial Details Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Financial Details</CardTitle>
+              <CardDescription>Fees, payments, and financial information</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {/* Total Quotation */}
+                <FormField
+                  control={form.control}
+                  name="totalQuotation"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Total Quotation (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Legal Fees */}
+                <FormField
+                  control={form.control}
+                  name="legalFees"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Legal Fees (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Disbursement */}
+                <FormField
+                  control={form.control}
+                  name="disbursement"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Disbursement (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* SST */}
+                <FormField
+                  control={form.control}
+                  name="sst"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>SST (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Stamp Duty */}
+                <FormField
+                  control={form.control}
+                  name="stampDuty"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Stamp Duty (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Balance Unpaid */}
+                <FormField
+                  control={form.control}
+                  name="balanceUnpaid"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Balance Unpaid (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Paid to Date */}
+                <FormField
+                  control={form.control}
+                  name="paidToDate"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Paid to Date (RM)</FormLabel>
+                      <FormControl>
+                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Status Payment */}
+                <FormField
+                  control={form.control}
+                  name="statusPayment"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Payment Status</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value || ""}>
+                        <FormControl>
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Select status">
+                              {field.value || "Select status"}
+                            </SelectValue>
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="Paid">Paid</SelectItem>
+                          <SelectItem value="Partial">Partial</SelectItem>
+                          <SelectItem value="Unpaid">Unpaid</SelectItem>
+                          <SelectItem value="Overdue">Overdue</SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* SPA-Specific Fields */}
+          {fileType === "SPA" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>SPA Details</CardTitle>
+                <CardDescription>Additional information for SPA files</CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Acting For */}
+                  <FormField
+                    control={form.control}
+                    name="actingFor"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Acting For</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger className="cursor-pointer">
+                              <SelectValue placeholder="Select acting for">
+                                {field.value || "Select acting for"}
+                              </SelectValue>
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            <SelectItem value="PURCHASER">PURCHASER</SelectItem>
+                            <SelectItem value="VENDOR">VENDOR</SelectItem>
+                            <SelectItem value="P&V">P&V</SelectItem>
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Bank */}
+                  <FormField
+                    control={form.control}
+                    name="bank"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Bank</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Bank name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Bank Branch */}
+                  <FormField
+                    control={form.control}
+                    name="bankBranch"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Bank Branch</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Branch name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Agent/Banker */}
+                  <FormField
+                    control={form.control}
+                    name="agentBanker"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Agent/Banker</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Agent or banker name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Agency/Bank */}
+                  <FormField
+                    control={form.control}
+                    name="agencyBank"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Agency/Bank</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Agency or bank name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Loan Solicitor */}
+                  <FormField
+                    control={form.control}
+                    name="loanSolicitor"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Loan Solicitor</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Loan solicitor name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Purchaser Solicitor */}
+                  <FormField
+                    control={form.control}
+                    name="purchaserSolicitor"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Purchaser Solicitor</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Purchaser solicitor name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Vendor Solicitor */}
+                  <FormField
+                    control={form.control}
+                    name="vendorSolicitor"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Vendor Solicitor</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Vendor solicitor name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Date Received LI */}
+                  <FormField
+                    control={form.control}
+                    name="dateReceivedLI"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Date Received LI</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Date Closed File */}
+                  <FormField
+                    control={form.control}
+                    name="dateClosedFile"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Date Closed File</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* SPA Date */}
+                  <FormField
+                    control={form.control}
+                    name="spaDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>SPA Date</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Completion Date */}
+                  <FormField
+                    control={form.control}
+                    name="completionDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Completion Date</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Estimated Completion Date */}
+                  <FormField
+                    control={form.control}
+                    name="estimatedCompDate"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Estimated Completion Date</FormLabel>
+                        <FormControl>
+                          <Input type="date" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Pairing File */}
+                  <FormField
+                    control={form.control}
+                    name="pairingFile"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Pairing File</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Pairing file reference" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Remarks Card */}
+          <Card>
+            <CardHeader>
+              <CardTitle>Remarks</CardTitle>
+              <CardDescription>Additional notes and comments</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FormField
+                control={form.control}
+                name="remarks"
+                render={({ field }) => (
+                  <FormItem>
+                    <FormControl>
+                      <Textarea
+                        placeholder="Enter any additional remarks or notes..."
+                        className="min-h-[100px]"
+                        {...field}
+                      />
+                    </FormControl>
+                    <FormMessage />
+                  </FormItem>
+                )}
+              />
+            </CardContent>
+          </Card>
+
+          {/* Submit Buttons */}
+          <div className="flex gap-4 justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => router.push('/dashboard/files')}
+              disabled={isSubmitting}
+              className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
+            >
+              Cancel
+            </Button>
+            <Button
+              type="submit"
+              disabled={isSubmitting}
+              variant="outline"
+              className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+            >
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                  Updating...
+                </>
+              ) : (
+                "Save Changes"
+              )}
+            </Button>
+          </div>
+        </form>
+      </Form>
     </div>
   )
 }

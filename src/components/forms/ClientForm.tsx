@@ -247,10 +247,11 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
           variant="outline"
           onClick={() => router.back()}
           disabled={loading}
+          className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
         >
           Cancel
         </Button>
-        <Button type="submit" disabled={loading}>
+        <Button type="submit" disabled={loading} variant="outline" className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black">
           {loading
             ? mode === "create"
               ? "Creating..."

@@ -124,6 +124,7 @@ export async function GET(req: NextRequest) {
     const whereParts: string[] = []
     const params: any[] = []
 
+    // Exclude deleted files (only show active files, not in Recycle Bin)
     // Exclude soft-deleted files and clients (CRITICAL)
     whereParts.push('files.deletedAt IS NULL')
     whereParts.push('clients.deletedAt IS NULL')
@@ -157,10 +158,10 @@ export async function GET(req: NextRequest) {
       params.push(filters.department)
     }
 
-    // Search filter (refNumber, PIC, client name)
+    // Search filter - only matches beginning of refNumber, PIC, or client name
     if (filters.search) {
-      whereParts.push('(files.refNumber LIKE ? OR users.name LIKE ? OR clients.name LIKE ?)')
-      const searchTerm = `%${filters.search}%`
+      whereParts.push('(files.refNumber LIKE ? OR files.pic LIKE ? OR clients.name LIKE ?)')
+      const searchTerm = `${filters.search}%`
       params.push(searchTerm, searchTerm, searchTerm)
     }
 

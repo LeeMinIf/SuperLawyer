@@ -100,6 +100,9 @@ export function combineFileFilters(
   const whereParts: string[] = []
   const params: any[] = []
 
+  // Exclude deleted files (files in Recycle Bin)
+  whereParts.push('files.deletedAt IS NULL')
+
   // Company isolation (skip for SuperAdmin)
   if (!isSuperAdmin && companyId) {
     whereParts.push('clients.companyId = ?')
@@ -165,18 +168,38 @@ export function fileIncludesSQL(): string {
     clients.email as client_email,
     clients.phone as client_phone,
     clients.nric as client_nric,
+    clients.address as client_address,
     properties.id as property_id,
     properties.propertyAddress as property_address,
     properties.propertyType as property_type,
     properties.purchasePrice as property_purchasePrice,
     properties.loanAmount as property_loanAmount,
+    properties.unitNo as property_unitNo,
+    properties.developerName as property_developerName,
+    properties.projectName as property_projectName,
+    properties.title as property_title,
+    properties.titleType as property_titleType,
+    properties.markupPrice as property_markupPrice,
+    properties.consent as property_consent,
     financials.id as financial_id,
     financials.totalQuotation as financial_totalQuotation,
+    financials.legalFees as financial_legalFees,
+    financials.subsidiaryFees as financial_subsidiaryFees,
+    financials.disbursement as financial_disbursement,
+    financials.sst as financial_sst,
+    financials.stampDuty as financial_stampDuty,
     financials.balanceUnpaid as financial_balanceUnpaid,
+    financials.paidToDate as financial_paidToDate,
     financials.statusPayment as financial_statusPayment,
+    financials.remarks as financial_remarks,
     stage_masters.id as currentStage_id,
     stage_masters.stageName as currentStage_name,
-    stage_masters.category as currentStage_category
+    stage_masters.category as currentStage_category,
+    law_firms.id as lawFirm_id,
+    law_firms.name as lawFirm_name,
+    law_firms.shortName as lawFirm_shortName,
+    branches.id as branch_id,
+    branches.name as branch_name
   `
 }
 
@@ -191,6 +214,8 @@ export function fileJoinsSQL(): string {
     LEFT JOIN properties ON files.propertyId = properties.id
     LEFT JOIN financials ON files.financialId = financials.id
     LEFT JOIN stage_masters ON files.currentStageId = stage_masters.id
+    LEFT JOIN law_firms ON files.lawFirmId = law_firms.id
+    LEFT JOIN branches ON files.branchId = branches.id
   `
 }
 
@@ -231,10 +256,17 @@ export function transformFileRow(row: any) {
     spaDate: row.spaDate,
     completionDate: row.completionDate,
     estimatedCompDate: row.estimatedCompDate,
+    denningNumber: row.denningNumber,
+    quotationNumber: row.quotationNumber,
+    typeOfMatter: row.typeOfMatter,
+    projectName: row.projectName,
+    sancoBranch: row.sancoBranch,
     currentStageId: row.currentStageId,
     clientId: row.clientId,
     propertyId: row.propertyId,
     financialId: row.financialId,
+    lawFirmId: row.lawFirmId,
+    branchId: row.branchId,
     // PIC Submission tracking fields
     submittedToPIC: row.submittedToPIC || false,
     submittedDate: row.submittedDate || null,
@@ -247,6 +279,7 @@ export function transformFileRow(row: any) {
       email: row.client_email,
       phone: row.client_phone,
       nric: row.client_nric,
+      address: row.client_address,
     } : null,
     property: row.property_id ? {
       id: row.property_id,
@@ -254,17 +287,40 @@ export function transformFileRow(row: any) {
       propertyType: row.property_type,
       purchasePrice: row.property_purchasePrice,
       loanAmount: row.property_loanAmount,
+      unitNo: row.property_unitNo,
+      developerName: row.property_developerName,
+      projectName: row.property_projectName,
+      title: row.property_title,
+      titleType: row.property_titleType,
+      markupPrice: row.property_markupPrice,
+      consent: row.property_consent,
     } : null,
     financial: row.financial_id ? {
       id: row.financial_id,
       totalQuotation: row.financial_totalQuotation,
+      legalFees: row.financial_legalFees,
+      subsidiaryFees: row.financial_subsidiaryFees,
+      disbursement: row.financial_disbursement,
+      sst: row.financial_sst,
+      stampDuty: row.financial_stampDuty,
       balanceUnpaid: row.financial_balanceUnpaid,
+      paidToDate: row.financial_paidToDate,
       statusPayment: row.financial_statusPayment,
+      remarks: row.financial_remarks,
     } : null,
     currentStage: row.currentStage_id ? {
       id: row.currentStage_id,
       stageName: row.currentStage_name,
       category: row.currentStage_category,
+    } : null,
+    lawFirm: row.lawFirm_id ? {
+      id: row.lawFirm_id,
+      name: row.lawFirm_name,
+      shortName: row.lawFirm_shortName,
+    } : null,
+    branch: row.branch_id ? {
+      id: row.branch_id,
+      name: row.branch_name,
     } : null,
   }
 }

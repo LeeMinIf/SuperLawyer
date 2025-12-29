@@ -11,7 +11,8 @@
       "Bash(test:*)",
       "Bash(find:*)",
       "Bash(npx next build:*)",
-      "Bash(timeout 300 npx next build:*)"
+      "Bash(timeout 300 npx next build:*)",
+      "Bash(/c/laragon/bin/mysql/mysql-8.4.3-winx64/bin/mysql.exe -u root super_lawyer -e \"DROP TABLE IF EXISTS notifications;\")"
     ],
     "deny": [],
     "ask": []

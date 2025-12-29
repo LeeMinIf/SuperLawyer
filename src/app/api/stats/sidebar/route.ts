@@ -22,24 +22,44 @@ export async function GET(req: NextRequest) {
     let filesCount = 0
     let clientsCount = 0
     let stagesCount = 0
+    let recycleBinCount = 0
 
     if (userRole === 'SuperAdmin') {
-      // SuperAdmin can see all data (excluding soft-deleted)
-      const [filesResult, clientsResult, stagesResult] = await Promise.all([
+      // SuperAdmin can see all data
+      const [filesResult, clientsResult, stagesResult, recycleBinResult] = await Promise.all([
         queryOne('SELECT COUNT(*) as count FROM files WHERE deletedAt IS NULL'),
-        queryOne('SELECT COUNT(*) as count FROM clients WHERE deletedAt IS NULL'),
-        queryOne('SELECT COUNT(*) as count FROM stage_masters')
+        queryOne('SELECT COUNT(*) as count FROM clients'),
+        queryOne('SELECT COUNT(*) as count FROM stage_masters'),
+        queryOne('SELECT COUNT(*) as count FROM files WHERE deletedAt IS NOT NULL')
       ])
       filesCount = filesResult?.count || 0
       clientsCount = clientsResult?.count || 0
       stagesCount = stagesResult?.count || 0
+      recycleBinCount = recycleBinResult?.count || 0
     } else if (companyId !== null) {
+      // Regular users see only their company's data
+      const [filesResult, clientsResult, stagesResult, recycleBinResult] = await Promise.all([
       // Regular users see only their company's data (excluding soft-deleted)
       const [filesResult, clientsResult] = await Promise.all([
         queryOne(`
           SELECT COUNT(*) as count
           FROM files
           INNER JOIN clients ON files.clientId = clients.id
+          WHERE clients.companyId = ? AND files.deletedAt IS NULL
+        `, [companyId]),
+        queryOne('SELECT COUNT(*) as count FROM clients WHERE companyId = ?', [companyId]),
+        queryOne('SELECT COUNT(*) as count FROM stage_masters WHERE companyId = ?', [companyId]),
+        queryOne(`
+          SELECT COUNT(*) as count
+          FROM files
+          INNER JOIN clients ON files.clientId = clients.id
+          WHERE clients.companyId = ? AND files.deletedAt IS NOT NULL
+        `, [companyId])
+      ])
+      filesCount = filesResult?.count || 0
+      clientsCount = clientsResult?.count || 0
+      stagesCount = stagesResult?.count || 0
+      recycleBinCount = recycleBinResult?.count || 0
           WHERE clients.companyId = ?
             AND files.deletedAt IS NULL
             AND clients.deletedAt IS NULL
@@ -81,6 +101,7 @@ export async function GET(req: NextRequest) {
         files: filesCount,
         clients: clientsCount,
         stages: stagesCount,
+        recycleBin: recycleBinCount,
       }
     })
   } catch (error: any) {

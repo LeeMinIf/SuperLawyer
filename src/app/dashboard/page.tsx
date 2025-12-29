@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { query, queryOne } from "@/lib/db"
+import { formatNumber } from "@/lib/utils"
 import {
   FolderOpen,
   Users,
@@ -208,12 +209,8 @@ export default async function DashboardPage() {
             <FolderOpen className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
-              <AnimatedNumber value={totalFiles} duration={2000} />
-            </div>
-            <p className="text-xs text-muted-foreground">
-              <AnimatedNumber value={activeFiles} duration={1800} /> active cases
-            </p>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(totalFiles)}</div>
+            <p className="text-xs text-muted-foreground">{formatNumber(activeFiles)} active cases</p>
           </CardContent>
         </Card>
 
@@ -223,9 +220,7 @@ export default async function DashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
-              <AnimatedNumber value={totalClients} duration={2000} />
-            </div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(totalClients)}</div>
             <p className="text-xs text-muted-foreground">Registered clients</p>
           </CardContent>
         </Card>
@@ -236,9 +231,7 @@ export default async function DashboardPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
-              <AnimatedCurrency value={revenue} duration={2000} showRM={false} />
-            </div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(revenue, true)}</div>
             <p className="text-xs text-muted-foreground">Total collected</p>
           </CardContent>
         </Card>
@@ -249,9 +242,7 @@ export default async function DashboardPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
-              <AnimatedCurrency value={outstanding} duration={2000} showRM={false} />
-            </div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(outstanding, true)}</div>
             <p className="text-xs text-muted-foreground">Pending payment</p>
           </CardContent>
         </Card>
@@ -265,9 +256,7 @@ export default async function DashboardPage() {
             <Clock className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
-              <AnimatedNumber value={activeFiles} duration={1800} />
-            </div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(activeFiles)}</div>
             <p className="text-xs text-muted-foreground">In progress</p>
           </CardContent>
         </Card>
@@ -278,9 +267,7 @@ export default async function DashboardPage() {
             <CheckCircle2 className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">
-              <AnimatedNumber value={completedFiles} duration={1800} />
-            </div>
+            <div className="text-2xl font-bold text-foreground">{formatNumber(completedFiles)}</div>
             <p className="text-xs text-muted-foreground">Successfully closed</p>
           </CardContent>
         </Card>
@@ -332,6 +319,7 @@ export default async function DashboardPage() {
                       <div className="text-sm font-bold text-foreground">
                         <AnimatedNumber value={type.count} duration={1500} />
                       </div>
+                      <div className="text-sm font-bold text-foreground">{formatNumber(type.count)}</div>
                     </div>
                   </div>
                 ))}
