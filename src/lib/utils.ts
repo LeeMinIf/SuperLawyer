@@ -20,6 +20,9 @@ export function formatNumber(value: number | string, showDecimals: boolean = fal
     minimumFractionDigits: showDecimals ? 2 : 0,
     maximumFractionDigits: 2
   })
+}
+
+/**
  * Format number as Malaysian Ringgit currency with comma separators
  * @param amount - The amount to format
  * @param showPrefix - Whether to show "RM" prefix (default: true)

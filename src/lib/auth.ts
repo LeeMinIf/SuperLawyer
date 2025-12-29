@@ -38,7 +38,6 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             u.role,
             u.companyId,
             u.departmentId,
-            u.profilePicture,
             d.name AS departmentName,
             c.name AS companyName,
             s.isActive AS subscriptionActive
@@ -74,7 +73,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
           department: user.departmentName || null,
           companyId: user.companyId?.toString() || null,
           companyName: user.companyName || "RUBIX",
-          profilePicture: user.profilePicture || null,
+          profilePicture: null, // TODO: Add profilePicture column to users table if needed
         }
       },
     }),
@@ -92,7 +91,7 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
       // Handle session update (when profile is edited)
       if (trigger === "update" && session) {
         token.name = session.user.name
-        token.profilePicture = session.user.profilePicture
+        token.profilePicture = session.user.profilePicture || ""
       }
       return token
     },

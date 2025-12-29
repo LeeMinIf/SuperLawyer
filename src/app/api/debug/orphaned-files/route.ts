@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server"
-import { query } from "@/lib/db"
+import { query, execute } from "@/lib/db"
 
 /**
  * DEBUG ENDPOINT: Find orphaned files (files with deleted clients)
@@ -56,7 +56,7 @@ export async function GET() {
 export async function DELETE() {
   try {
     // Delete files where clientId doesn't exist in clients table
-    const result = await query(`
+    const result = await execute(`
       DELETE f FROM files f
       LEFT JOIN clients c ON f.clientId = c.id
       WHERE c.id IS NULL
@@ -64,8 +64,8 @@ export async function DELETE() {
 
     return NextResponse.json({
       success: true,
-      deletedCount: result.affectedRows || 0,
-      message: `Deleted ${result.affectedRows || 0} orphaned files`
+      deletedCount: result || 0,
+      message: `Deleted ${result || 0} orphaned files`
     })
   } catch (error: any) {
     console.error("Error deleting orphaned files:", error)

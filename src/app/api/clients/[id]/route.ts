@@ -309,17 +309,19 @@ export async function DELETE(
     `, [userId, clientId])
 
     // Send notification to the user who deleted (confirmation notification)
-    try {
-      await notifyClientDeletion(
-        userId,
-        clientId,
-        existingClient.name,
-        filesCount,
-        existingClient.companyId
-      )
-    } catch (notifError) {
-      console.error("Error sending deletion notification:", notifError)
-      // Don't fail the request if notification fails
+    if (userId) {
+      try {
+        await notifyClientDeletion(
+          userId,
+          clientId,
+          existingClient.name,
+          filesCount,
+          existingClient.companyId
+        )
+      } catch (notifError) {
+        console.error("Error sending deletion notification:", notifError)
+        // Don't fail the request if notification fails
+      }
     }
 
     return successResponse(null, "Client and associated files moved to history bin")

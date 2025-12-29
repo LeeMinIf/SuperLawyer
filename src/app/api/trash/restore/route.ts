@@ -87,7 +87,7 @@ export async function POST(req: NextRequest) {
         WHERE clientId = ? AND deletedAt IS NOT NULL
       `, [itemId])
 
-      restoredFilesCount = result.affectedRows || 0
+      restoredFilesCount = result || 0
 
       // Send notification to the user who restored the client
       if (userId && existingItem.companyId) {
