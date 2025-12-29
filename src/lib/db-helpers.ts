@@ -135,7 +135,7 @@ export function combineFileFilters(
   }
 
   if (filters.search) {
-    whereParts.push('(files.refNumber LIKE ? OR files.pic LIKE ? OR clients.name LIKE ?)')
+    whereParts.push('(files.refNumber LIKE ? OR users.name LIKE ? OR clients.name LIKE ?)')
     const searchTerm = `%${filters.search}%`
     params.push(searchTerm, searchTerm, searchTerm)
   }
@@ -162,6 +162,7 @@ export function combineFileFilters(
 export function fileIncludesSQL(): string {
   return `
     files.*,
+    users.name as pic,
     clients.id as client_id,
     clients.name as client_name,
     clients.email as client_email,
@@ -209,6 +210,7 @@ export function fileIncludesSQL(): string {
 export function fileJoinsSQL(): string {
   return `
     INNER JOIN clients ON files.clientId = clients.id
+    LEFT JOIN users ON files.picId = users.id
     LEFT JOIN properties ON files.propertyId = properties.id
     LEFT JOIN financials ON files.financialId = financials.id
     LEFT JOIN stage_masters ON files.currentStageId = stage_masters.id
@@ -228,7 +230,8 @@ export function transformFileRow(row: any) {
   return {
     id: row.id,
     refNumber: row.refNumber,
-    pic: row.pic,
+    pic: row.pic || null, // PIC name from users table JOIN (users.name)
+    picId: row.picId || null, // PIC ID from files table
     fileType: row.fileType,
     dof: row.dof,
     handoverDate: row.handoverDate,
@@ -264,6 +267,9 @@ export function transformFileRow(row: any) {
     financialId: row.financialId,
     lawFirmId: row.lawFirmId,
     branchId: row.branchId,
+    // PIC Submission tracking fields
+    submittedToPIC: row.submittedToPIC || false,
+    submittedDate: row.submittedDate || null,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
     // Nested relations

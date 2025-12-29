@@ -45,7 +45,7 @@ export async function GET(req: NextRequest) {
 
     const departmentId = (deptResult[0] as any).id
 
-    // Fetch all PICs in Conveyancing department with file statistics
+    // Fetch all PICs in Conveyancing department with file statistics (only PIC role, not Manager)
     const sql = `
       SELECT
         u.id,
@@ -62,9 +62,9 @@ export async function GET(req: NextRequest) {
         COUNT(DISTINCT CASE WHEN f.fileStatus = 'On Hold' THEN f.id END) AS onHoldFiles,
         COUNT(DISTINCT CASE WHEN f.fileStatus = 'Cancelled' THEN f.id END) AS cancelledFiles
       FROM users u
-      LEFT JOIN files f ON f.pic = u.name AND f.department = 'Conveyancing' AND f.companyId = ?
+      LEFT JOIN files f ON f.picId = u.id AND f.department = 'Conveyancing' AND f.companyId = ?
       WHERE u.departmentId = ?
-        AND u.role IN ('PIC', 'Manager')
+        AND u.role = 'PIC'
         AND u.isActive = TRUE
         AND u.companyId = ?
       GROUP BY u.id, u.name, u.email, u.role, u.lastActivity, u.isActive

@@ -1,11 +1,11 @@
 import { auth } from "@/lib/auth"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { query } from "@/lib/db"
-import { getFileTypeFilter, fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
-import { FolderOpen, Calendar, User, Building2, FileText, DollarSign } from "lucide-react"
-import Link from "next/link"
+import { fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
+import { FolderOpen, FileText, DollarSign } from "lucide-react"
 import { redirect } from "next/navigation"
-import { Badge } from "@/components/ui/badge"
+import { formatCurrency } from "@/lib/utils"
+import { FileCardWithSubmit } from "@/components/my-files/FileCardWithSubmit"
 
 export default async function MyFilesPage() {
   const session = await auth()
@@ -36,13 +36,17 @@ export default async function MyFilesPage() {
     const whereParts: string[] = []
     const params: any[] = []
 
+    // Exclude soft-deleted files and clients
+    whereParts.push('files.deletedAt IS NULL')
+    whereParts.push('clients.deletedAt IS NULL')
+
     // Company isolation
     whereParts.push('clients.companyId = ?')
     params.push(companyId)
 
     // PIC filter - Only show files assigned to this user
-    whereParts.push('files.pic = ?')
-    params.push(userName)
+    whereParts.push('files.picId = ?')
+    params.push(session.user.id)
 
     // Department-based file type filtering (Conveyancing only sees SPA, LOAN, POT, POC, Developer)
     if (department === 'Conveyancing') {
@@ -178,7 +182,7 @@ export default async function MyFilesPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {totalRevenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+              {formatCurrency(totalRevenue, false)}
             </div>
             <p className="text-xs text-muted-foreground">From your files</p>
           </CardContent>
@@ -253,123 +257,9 @@ export default async function MyFilesPage() {
         <CardContent>
           {assignedFiles.length > 0 ? (
             <div className="space-y-4">
-              {assignedFiles.map((file) => {
-                const latestStage = file.fileStages[0]
-                const statusColor =
-                  file.fileStatus === 'Completed' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
-                  file.fileStatus === 'Cancelled' ? 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200' :
-                  'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-200'
-
-                return (
-                  <Link
-                    key={file.id}
-                    href={`/dashboard/files/${file.id}`}
-                    className="block p-4 rounded-lg border border-border hover:border-primary hover:bg-muted/50 transition-all"
-                    suppressHydrationWarning
-                  >
-                    <div className="space-y-3">
-                      {/* File Header */}
-                      <div className="flex items-start justify-between">
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2 mb-1">
-                            <h3 className="font-semibold text-foreground">{file.refNumber}</h3>
-                            <Badge className={statusColor}>
-                              {file.fileStatus || 'Unknown'}
-                            </Badge>
-                          </div>
-                          <p className="text-sm text-muted-foreground">{file.client.name}</p>
-                        </div>
-                        <Badge variant="outline" className="ml-2">
-                          {file.fileType}
-                        </Badge>
-                      </div>
-
-                      {/* File Details Grid */}
-                      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-sm">
-                        <div className="flex items-center gap-2">
-                          <Calendar className="h-4 w-4 text-muted-foreground" />
-                          <div>
-                            <p className="text-xs text-muted-foreground">Date of File</p>
-                            <p className="font-medium text-foreground">
-                              {file.dof ? new Date(file.dof).toLocaleDateString('en-MY') : 'N/A'}
-                            </p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <User className="h-4 w-4 text-muted-foreground" />
-                          <div>
-                            <p className="text-xs text-muted-foreground">PIC</p>
-                            <p className="font-medium text-foreground">{file.pic || 'Unassigned'}</p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <Building2 className="h-4 w-4 text-muted-foreground" />
-                          <div>
-                            <p className="text-xs text-muted-foreground">Department</p>
-                            <p className="font-medium text-foreground">{file.department || 'N/A'}</p>
-                          </div>
-                        </div>
-
-                        <div className="flex items-center gap-2">
-                          <DollarSign className="h-4 w-4 text-muted-foreground" />
-                          <div>
-                            <p className="text-xs text-muted-foreground">Balance</p>
-                            <p className="font-medium text-foreground">
-                              RM {Number(file.financial?.balanceUnpaid || 0).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Latest Stage Progress */}
-                      {latestStage && (
-                        <div className="pt-3 border-t border-border">
-                          <p className="text-xs font-semibold text-muted-foreground mb-2">Latest Stage Update:</p>
-                          <div className="space-y-2">
-                            <div className="flex items-start justify-between gap-2">
-                              <div className="flex-1">
-                                <p className="text-sm font-medium text-foreground">
-                                  {latestStage.stage.stageName}
-                                </p>
-                                <div className="flex items-center gap-2 mt-1">
-                                  <Badge
-                                    variant="outline"
-                                    className={`text-xs ${
-                                      latestStage.status === 'Completed' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-300' :
-                                      latestStage.status === 'In Progress' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300' :
-                                      latestStage.status === 'Overdue' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-300' :
-                                      'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-900/20 dark:text-gray-300'
-                                    }`}
-                                  >
-                                    {latestStage.status || 'Pending'}
-                                  </Badge>
-                                  {latestStage.date && (
-                                    <span className="text-xs text-muted-foreground">
-                                      • {new Date(latestStage.date).toLocaleDateString('en-MY')}
-                                    </span>
-                                  )}
-                                </div>
-                              </div>
-                            </div>
-                            {latestStage.remarks && (
-                              <p className="text-xs text-muted-foreground italic pl-3 border-l-2 border-muted">
-                                {latestStage.remarks}
-                              </p>
-                            )}
-                            {file.fileStages.length > 1 && (
-                              <p className="text-xs text-muted-foreground">
-                                +{file.fileStages.length - 1} more stage{file.fileStages.length - 1 > 1 ? 's' : ''}
-                              </p>
-                            )}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </Link>
-                )
-              })}
+              {assignedFiles.map((file) => (
+                <FileCardWithSubmit key={file.id} file={file} />
+              ))}
             </div>
           ) : (
             <div className="text-center py-12">

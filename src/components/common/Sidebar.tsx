@@ -206,6 +206,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
         { href: '/dashboard/my-files', label: 'My Files', icon: <FolderOpen size={20} />, badge: stats.files },
         { href: '/dashboard/stages', label: 'Update Stages', icon: <ListChecks size={20} /> },
         { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} /> },
+        { href: '/dashboard/trash', label: 'History Bin', icon: <Trash2 size={20} /> },
       ];
     }
 
@@ -477,6 +478,30 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                               {stats.files}
                             </span>
                           )}
+                        </Link>
+                        <Link
+                          href="/dashboard/files/assign-pic"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/files/assign-pic'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Users2 size={16} />
+                          <span>Assign PIC</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/files/edit-pic"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/files/edit-pic'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Users2 size={16} className="text-orange-500" />
+                          <span>Edit PIC</span>
                         </Link>
                         <Link
                           href="/dashboard/stages"
@@ -1464,6 +1489,15 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   onClick={handleLinkClick}
                   className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
                     pathname.startsWith('/dashboard/recycle-bin')
+            {/* History Bin - For Admin, Manager, PIC roles */}
+            {(userRole === 'Admin' || userRole === 'Manager' || userRole === 'PIC') && matchesSearch('History Bin') && (
+              <div className="mb-3">
+                <Link
+                  suppressHydrationWarning
+                  href="/dashboard/trash"
+                  onClick={handleLinkClick}
+                  className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                    pathname === '/dashboard/trash'
                       ? 'bg-gray-800 text-white font-medium'
                       : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                   } ${isCollapsed ? 'justify-center' : ''}`}
@@ -1484,6 +1518,15 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   {isCollapsed && (
                     <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
                       Recycle Bin {stats.recycleBin > 0 ? `(${stats.recycleBin})` : ''}
+                  <span className={pathname === '/dashboard/trash' ? 'text-red-500' : ''}>
+                    <Trash2 size={20} />
+                  </span>
+                  {!isCollapsed && <span className="flex-1">History Bin</span>}
+
+                  {/* Tooltip for collapsed mode */}
+                  {isCollapsed && (
+                    <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                      History Bin
                     </div>
                   )}
                 </Link>

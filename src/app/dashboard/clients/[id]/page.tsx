@@ -261,7 +261,7 @@ export default function ClientDetailsPage() {
               <FileText className="mr-2 h-5 w-5" />
               Associated Files ({client.files.length})
             </span>
-            {session.user.role !== 'User' && session.user.role !== 'SuperAdmin' && (
+            {session.user.role !== 'User' && session.user.role !== 'SuperAdmin' && session.user.department !== 'Conveyancing' && (
               <Button asChild size="sm">
                 <Link href="/dashboard/files/new">
                   Add New File

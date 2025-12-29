@@ -17,6 +17,7 @@ import {
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
+import { AnimatedNumber } from '@/components/ui/animated-number';
 
 interface DashboardStats {
   totalUsers: number;
@@ -167,7 +168,7 @@ export default function AdminDashboardPage() {
               </CardHeader>
               <CardContent>
                 <div className="text-2xl font-bold">
-                  {loading ? '...' : stat.value}
+                  {loading ? '...' : <AnimatedNumber value={stat.value} duration={2000} />}
                 </div>
                 <p className="mt-1 text-xs text-muted-foreground">{stat.change}</p>
               </CardContent>

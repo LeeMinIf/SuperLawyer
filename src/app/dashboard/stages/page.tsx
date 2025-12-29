@@ -49,6 +49,7 @@ export default function StagesPage() {
   const [stages, setStages] = useState<Stage[]>([])
   const [loading, setLoading] = useState(true)
   const [categoryFilter, setCategoryFilter] = useState<string>("all")
+  const [allStages, setAllStages] = useState<Stage[]>([]) // Store all fetched stages
 
   // Dialog state
   const [dialogOpen, setDialogOpen] = useState(false)
@@ -74,22 +75,51 @@ export default function StagesPage() {
     if (status === "authenticated") {
       fetchStages()
     }
-  }, [status, categoryFilter])
+  }, [status])
+
+  // Filter stages based on department and category filter
+  useEffect(() => {
+    if (allStages.length === 0) return
+
+    const userDepartment = session?.user?.department || ""
+    const userRole = session?.user?.role || ""
+
+    let filtered = [...allStages]
+
+    // For PICs: Filter by department first
+    if (userRole === "PIC") {
+      if (userDepartment === "Conveyancing") {
+        // Conveyancing PICs only see CONVEYANCING and POT_POC stages
+        filtered = filtered.filter(stage =>
+          ["CONVEYANCING", "POT_POC"].includes(stage.category)
+        )
+      } else if (userDepartment === "Litigation") {
+        // Litigation PICs only see litigation-related stages
+        filtered = filtered.filter(stage =>
+          ["CIVIL_SYARIAH", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND"].includes(stage.category)
+        )
+      }
+    }
+
+    // Then apply category filter
+    if (categoryFilter !== "all") {
+      filtered = filtered.filter(stage => stage.category === categoryFilter)
+    }
+
+    setStages(filtered)
+  }, [allStages, categoryFilter, session])
 
   async function fetchStages() {
     try {
       setLoading(true)
 
-      const params = new URLSearchParams()
-      if (categoryFilter !== "all") {
-        params.append("category", categoryFilter)
-      }
-
-      const response = await fetch(`/api/stages?${params.toString()}`)
+      // Fetch all stages (no category filter in API call)
+      const response = await fetch('/api/stages')
       const data = await response.json()
 
       if (data.success) {
-        setStages(data.data)
+        setAllStages(data.data)
+        // Stages will be filtered by the useEffect hook
       } else {
         console.error("Failed to fetch stages:", data.error)
       }
@@ -283,12 +313,20 @@ export default function StagesPage() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="all">All Categories</SelectItem>
-              <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
-              <SelectItem value="POT_POC">POT/POC</SelectItem>
-              <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
-              <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
-              <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
-              <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
+              {(isAdmin || session?.user?.department === "Conveyancing") && (
+                <>
+                  <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
+                  <SelectItem value="POT_POC">POT/POC</SelectItem>
+                </>
+              )}
+              {(isAdmin || session?.user?.department === "Litigation") && (
+                <>
+                  <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
+                  <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
+                  <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
+                  <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
+                </>
+              )}
             </SelectContent>
           </Select>
         </CardContent>
@@ -363,12 +401,20 @@ export default function StagesPage() {
                   <SelectValue placeholder="Select category" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
-                  <SelectItem value="POT_POC">POT/POC</SelectItem>
-                  <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
-                  <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
-                  <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
-                  <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
+                  {(isAdmin || session?.user?.department === "Conveyancing") && (
+                    <>
+                      <SelectItem value="CONVEYANCING">Conveyancing</SelectItem>
+                      <SelectItem value="POT_POC">POT/POC</SelectItem>
+                    </>
+                  )}
+                  {(isAdmin || session?.user?.department === "Litigation") && (
+                    <>
+                      <SelectItem value="CIVIL_SYARIAH">Civil/Syariah</SelectItem>
+                      <SelectItem value="SMALL_ESTATE">Small Estate</SelectItem>
+                      <SelectItem value="ORDER_FOR_SALE">Order for Sale</SelectItem>
+                      <SelectItem value="LETTER_OF_DEMAND">Letter of Demand</SelectItem>
+                    </>
+                  )}
                 </SelectContent>
               </Select>
               <p className="text-xs text-muted-foreground">

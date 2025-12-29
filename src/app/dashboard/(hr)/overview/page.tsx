@@ -21,6 +21,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { format } from "date-fns"
+import { AnimatedNumber } from "@/components/ui/animated-number"
 
 interface HRAnalytics {
   summary: {
@@ -138,7 +139,7 @@ export default function HROverviewPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-orange-600">
-              {analytics?.summary.totalActiveUsers || 0}
+              <AnimatedNumber value={analytics?.summary.totalActiveUsers || 0} duration={2000} />
             </div>
             <p className="text-xs text-muted-foreground">Active users</p>
           </CardContent>
@@ -151,7 +152,7 @@ export default function HROverviewPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-green-600">
-              {analytics?.summary.activeInTimeframe || 0}
+              <AnimatedNumber value={analytics?.summary.activeInTimeframe || 0} duration={2000} />
             </div>
             <p className="text-xs text-muted-foreground">
               In {timeframe === "today" ? "today" : `last ${timeframe}`}
@@ -166,7 +167,7 @@ export default function HROverviewPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-blue-600">
-              {analytics?.summary.totalActivities || 0}
+              <AnimatedNumber value={analytics?.summary.totalActivities || 0} duration={2000} />
             </div>
             <p className="text-xs text-muted-foreground">Actions performed</p>
           </CardContent>

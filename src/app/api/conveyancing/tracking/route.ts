@@ -64,10 +64,10 @@ export async function GET(req: NextRequest) {
           THEN DATEDIFF(f.dateClosedFile, f.dof)
         END), 1) AS avgCompletionDays
       FROM users u
-      LEFT JOIN files f ON f.pic = u.name AND f.department = 'Conveyancing' AND f.companyId = ?
+      LEFT JOIN files f ON f.picId = u.id AND f.department = 'Conveyancing' AND f.companyId = ?
       LEFT JOIN file_stages fs ON fs.fileId = f.id
       WHERE u.departmentId = ?
-        AND u.role IN ('PIC', 'Manager')
+        AND u.role = 'PIC'
         AND u.isActive = TRUE
         AND u.companyId = ?
       GROUP BY u.id, u.name
@@ -103,16 +103,17 @@ export async function GET(req: NextRequest) {
         f.refNumber,
         f.fileType,
         f.fileStatus,
-        f.pic,
+        u.name AS pic,
         c.name AS clientName,
         COUNT(DISTINCT fs.id) AS overdueStagesCount
       FROM files f
       INNER JOIN file_stages fs ON fs.fileId = f.id
       LEFT JOIN clients c ON c.id = f.clientId
+      LEFT JOIN users u ON f.picId = u.id
       WHERE f.department = 'Conveyancing'
         AND f.companyId = ?
         AND fs.status = 'Overdue'
-      GROUP BY f.id, f.refNumber, f.fileType, f.fileStatus, f.pic, c.name
+      GROUP BY f.id, f.refNumber, f.fileType, f.fileStatus, u.name, c.name
       ORDER BY overdueStagesCount DESC, f.refNumber
       LIMIT 20
     `
@@ -125,13 +126,14 @@ export async function GET(req: NextRequest) {
         f.id,
         f.refNumber,
         f.fileType,
-        f.pic,
+        u.name AS pic,
         f.dateClosedFile,
         f.dof,
         c.name AS clientName,
         DATEDIFF(f.dateClosedFile, f.dof) AS completionDays
       FROM files f
       LEFT JOIN clients c ON c.id = f.clientId
+      LEFT JOIN users u ON f.picId = u.id
       WHERE f.department = 'Conveyancing'
         AND f.companyId = ?
         AND f.fileStatus = 'Completed'

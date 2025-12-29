@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { queryOne } from "@/lib/db"
+import { query, queryOne } from "@/lib/db"
+import { getAllowedStageCategories } from "@/lib/rbac"
 
 /**
  * GET /api/stats/sidebar
  * Get counts for sidebar badges (Files, Clients, Stages)
+ * Stage count is filtered based on user's department permissions
  */
 export async function GET(req: NextRequest) {
   try {
@@ -37,6 +39,8 @@ export async function GET(req: NextRequest) {
     } else if (companyId !== null) {
       // Regular users see only their company's data
       const [filesResult, clientsResult, stagesResult, recycleBinResult] = await Promise.all([
+      // Regular users see only their company's data (excluding soft-deleted)
+      const [filesResult, clientsResult] = await Promise.all([
         queryOne(`
           SELECT COUNT(*) as count
           FROM files
@@ -56,6 +60,39 @@ export async function GET(req: NextRequest) {
       clientsCount = clientsResult?.count || 0
       stagesCount = stagesResult?.count || 0
       recycleBinCount = recycleBinResult?.count || 0
+          WHERE clients.companyId = ?
+            AND files.deletedAt IS NULL
+            AND clients.deletedAt IS NULL
+        `, [companyId]),
+        queryOne('SELECT COUNT(*) as count FROM clients WHERE companyId = ? AND deletedAt IS NULL', [companyId])
+      ])
+      filesCount = filesResult?.count || 0
+      clientsCount = clientsResult?.count || 0
+
+      // Filter stages count based on user's department (for Managers)
+      if (userRole === 'Manager') {
+        const allowedCategories = getAllowedStageCategories(session)
+        if (allowedCategories.length > 0) {
+          // Get stages filtered by allowed categories
+          const stages = await query(
+            'SELECT id FROM stage_masters WHERE companyId = ?',
+            [companyId]
+          )
+          // Filter by allowed categories
+          const filteredStages = await query(
+            `SELECT COUNT(*) as count FROM stage_masters
+             WHERE companyId = ? AND category IN (${allowedCategories.map(() => '?').join(',')})`,
+            [companyId, ...allowedCategories]
+          )
+          stagesCount = filteredStages[0]?.count || 0
+        } else {
+          stagesCount = 0
+        }
+      } else {
+        // Admin, PIC, User see all stages
+        const stagesResult = await queryOne('SELECT COUNT(*) as count FROM stage_masters WHERE companyId = ?', [companyId])
+        stagesCount = stagesResult?.count || 0
+      }
     }
 
     return NextResponse.json({

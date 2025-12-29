@@ -44,19 +44,22 @@ export async function GET(req: NextRequest) {
         WHERE role != 'SuperAdmin'
       `),
 
-      // Total files across all companies
+      // Total files across all companies (excluding soft-deleted)
       queryOne<{ count: number }>(`
-        SELECT COUNT(*) as count FROM files
+        SELECT COUNT(*) as count FROM files WHERE deletedAt IS NULL
       `),
 
-      // Total clients across all companies
+      // Total clients across all companies (excluding soft-deleted)
       queryOne<{ count: number }>(`
-        SELECT COUNT(*) as count FROM clients
+        SELECT COUNT(*) as count FROM clients WHERE deletedAt IS NULL
       `),
 
-      // Total revenue across all companies
+      // Total revenue across all companies (excluding soft-deleted files)
       queryOne<{ total: number }>(`
-        SELECT COALESCE(SUM(paidToDate), 0) as total FROM financials
+        SELECT COALESCE(SUM(financials.paidToDate), 0) as total
+        FROM financials
+        INNER JOIN files ON financials.id = files.financialId
+        WHERE files.deletedAt IS NULL
       `),
 
       // Active subscriptions
@@ -66,21 +69,25 @@ export async function GET(req: NextRequest) {
         WHERE isActive = TRUE
       `),
 
-      // Companies with detailed stats
+      // Companies with detailed stats (excluding soft-deleted)
       query(`
         SELECT
           companies.id,
           companies.name,
           (SELECT COUNT(*) FROM users WHERE users.companyId = companies.id) as userCount,
-          (SELECT COUNT(*) FROM clients WHERE clients.companyId = companies.id) as clientCount,
+          (SELECT COUNT(*) FROM clients WHERE clients.companyId = companies.id AND deletedAt IS NULL) as clientCount,
           (SELECT COUNT(*) FROM files
            INNER JOIN clients ON files.clientId = clients.id
-           WHERE clients.companyId = companies.id) as fileCount,
+           WHERE clients.companyId = companies.id
+             AND files.deletedAt IS NULL
+             AND clients.deletedAt IS NULL) as fileCount,
           (SELECT COALESCE(SUM(financials.paidToDate), 0)
            FROM files
            INNER JOIN clients ON files.clientId = clients.id
            LEFT JOIN financials ON files.financialId = financials.id
-           WHERE clients.companyId = companies.id) as totalRevenue,
+           WHERE clients.companyId = companies.id
+             AND files.deletedAt IS NULL
+             AND clients.deletedAt IS NULL) as totalRevenue,
           subscriptions.isActive as subscriptionActive,
           subscriptions.moduleMarketing,
           subscriptions.moduleConvey,
@@ -94,7 +101,7 @@ export async function GET(req: NextRequest) {
         ORDER BY companies.id
       `),
 
-      // Recent activities (last 20 files created)
+      // Recent activities (last 20 files created, excluding soft-deleted)
       query(`
         SELECT
           files.id,
@@ -109,6 +116,8 @@ export async function GET(req: NextRequest) {
         INNER JOIN clients ON files.clientId = clients.id
         INNER JOIN companies ON clients.companyId = companies.id
         LEFT JOIN users ON files.createdBy = users.id
+        WHERE files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
         ORDER BY files.createdAt DESC
         LIMIT 20
       `)

@@ -10,9 +10,10 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { FolderOpen, Search, Calendar, User, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp } from "lucide-react"
+import { FolderOpen, Search, Calendar, User, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp, Send } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import { getFileCategoryByType } from "@/lib/utils"
 
 interface File {
   id: number
@@ -20,6 +21,8 @@ interface File {
   fileType: string
   fileStatus: string
   pic: string | null
+  submittedToPIC: boolean
+  submittedDate: string | null
   client: {
     id: number
     name: string
@@ -39,6 +42,7 @@ interface FileStage {
     stageCode: string
     stageName: string
     category: string
+    sequenceOrder: number
   }
 }
 
@@ -140,17 +144,38 @@ export default function UpdateStagesPage() {
     }
   }
 
-  // Get available stages for selected file (filter by file type and category)
+  // Get available stages for selected file (filter by category based on file type)
   const getAvailableStages = () => {
     if (!selectedFile) return stageMasters
 
-    return stageMasters.filter(stage => {
-      // If stage has no specific fileType requirement, it's available for all file types
-      if (!stage.fileType) return true
+    // Get the category for this file type (e.g., SPA/LOAN → CONVEYANCING)
+    const fileCategory = getFileCategoryByType(selectedFile.fileType)
+    const userDepartment = session?.user?.department || ""
+    const fileType = selectedFile.fileType
 
-      // If stage has fileType, check if it matches (support comma-separated values)
-      const allowedFileTypes = stage.fileType.split(',').map(ft => ft.trim())
-      return allowedFileTypes.includes(selectedFile.fileType)
+    // Filter stages based on file type and user's department
+    return stageMasters.filter(stage => {
+      // For Conveyancing department
+      if (userDepartment === "Conveyancing") {
+        if (fileType === "SPA" || fileType === "LOAN" || fileType === "Developer") {
+          return stage.category === "CONVEYANCING"
+        } else if (fileType === "POT" || fileType === "POC" || fileType === "POT&POC") {
+          return stage.category === "POT_POC"
+        }
+        return false
+      }
+
+      // For Litigation department
+      if (userDepartment === "Litigation") {
+        if (fileType === "Litigation") {
+          return ["CIVIL_SYARIAH", "SMALL_ESTATE", "ORDER_FOR_SALE", "LETTER_OF_DEMAND"].includes(stage.category)
+        }
+        return false
+      }
+
+      // For other departments or legacy logic
+      // Filter stages by matching category
+      return stage.category === fileCategory
     })
   }
 
@@ -179,10 +204,11 @@ export default function UpdateStagesPage() {
     const categoryMap: { [key: string]: { name: string; emoji: string } } = {
       'CONVEYANCING': { name: 'Conveyancing', emoji: '🏡' },
       'POT_POC': { name: 'POT/POC', emoji: '📜' },
-      'LITIGATION': { name: 'Litigation', emoji: '⚖️' },
+      'CIVIL_SYARIAH': { name: 'Civil/Syariah', emoji: '⚖️' },
       'SMALL_ESTATE': { name: 'Small Estate', emoji: '🏛️' },
       'ORDER_FOR_SALE': { name: 'Order for Sale', emoji: '🔨' },
       'LETTER_OF_DEMAND': { name: 'Letter of Demand', emoji: '📧' },
+      'LITIGATION': { name: 'Litigation', emoji: '⚖️' }, // Legacy
     }
     return categoryMap[category] || { name: category, emoji: '📋' }
   }
@@ -230,6 +256,19 @@ export default function UpdateStagesPage() {
     return currentStage || null
   }
 
+  // Reset form when file selection changes (IMPORTANT: Prevent cross-file data leakage)
+  useEffect(() => {
+    if (selectedFile) {
+      // Reset form to default values when switching files
+      setFormData({
+        stageId: "",
+        date: new Date().toISOString().split('T')[0],
+        status: "Completed",
+        remarks: "" // Clear remarks to prevent wrong file remarks
+      })
+    }
+  }, [selectedFile?.id]) // Only trigger when file ID changes
+
   // Auto-create Stage 1 as "In Progress" when file is selected with no stages
   useEffect(() => {
     async function autoCreateFirstStage() {
@@ -239,12 +278,11 @@ export default function UpdateStagesPage() {
 
       // Only auto-create if file has NO stages yet
       if (fileStages.length === 0) {
-        // Get first available stage for this file type
-        const availableStages = stageMasters.filter(stage => {
-          if (!stage.fileType) return true
-          const allowedFileTypes = stage.fileType.split(',').map(ft => ft.trim())
-          return allowedFileTypes.includes(selectedFile.fileType)
-        }).sort((a, b) => a.sequenceOrder - b.sequenceOrder)
+        // Get first available stage for this file type (by category)
+        const fileCategory = getFileCategoryByType(selectedFile.fileType)
+        const availableStages = stageMasters
+          .filter(stage => stage.category === fileCategory)
+          .sort((a, b) => a.sequenceOrder - b.sequenceOrder)
 
         const firstStage = availableStages[0]
 
@@ -294,6 +332,16 @@ export default function UpdateStagesPage() {
       toast({
         title: "Error",
         description: "Please select a file and stage",
+        variant: "destructive"
+      })
+      return
+    }
+
+    // Check if file has been submitted
+    if (!selectedFile.submittedToPIC) {
+      toast({
+        title: "File Not Submitted",
+        description: "Please submit this file from 'My Files' page before completing stages.",
         variant: "destructive"
       })
       return
@@ -410,6 +458,63 @@ export default function UpdateStagesPage() {
       toast({
         title: "Error",
         description: "Failed to update stage",
+        variant: "destructive"
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  // Handle file submission
+  async function handleSubmitFile() {
+    if (!selectedFile) {
+      toast({
+        title: "Error",
+        description: "No file selected",
+        variant: "destructive"
+      })
+      return
+    }
+
+    try {
+      setSubmitting(true)
+
+      const response = await fetch(`/api/files/${selectedFile.id}/submit`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        }
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        toast({
+          title: "File Submitted Successfully",
+          description: data.message || "The file has been submitted and Stage 1 is now in progress.",
+        })
+
+        // Refresh file data to show submitted status
+        const fileResponse = await fetch(`/api/files/${selectedFile.id}`)
+        const fileData = await fileResponse.json()
+
+        if (fileData.success) {
+          setSelectedFile(fileData.data)
+          setFiles(prevFiles =>
+            prevFiles.map(f => f.id === selectedFile.id ? fileData.data : f)
+          )
+        }
+      } else {
+        toast({
+          title: "Submission Failed",
+          description: data.error || "Failed to submit file. Please try again.",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to submit file",
         variant: "destructive"
       })
     } finally {
@@ -545,7 +650,7 @@ export default function UpdateStagesPage() {
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Left Column - File Selection */}
         <div className="space-y-4">
-          <Card>
+          <Card className="sticky top-4 self-start">
             <CardHeader>
               <CardTitle>Select File</CardTitle>
               <CardDescription>Choose a file to update its stages</CardDescription>
@@ -563,22 +668,22 @@ export default function UpdateStagesPage() {
               </div>
 
               {/* Files List */}
-              <div className="space-y-2 max-h-[600px] overflow-y-auto">
+              <div className="space-y-2 max-h-[calc(100vh-20rem)] overflow-y-auto">
                 {filteredFiles.length > 0 ? (
                   filteredFiles.map((file) => (
                     <button
                       key={file.id}
                       onClick={() => setSelectedFile(file)}
-                      className={`w-full text-left p-4 rounded-lg border transition-all ${
+                      className={`w-full text-left p-4 rounded-lg border transition-all duration-300 ease-in-out group ${
                         selectedFile?.id === file.id
-                          ? 'border-primary bg-primary/5'
-                          : 'border-border hover:border-primary/50 hover:bg-muted/50'
+                          ? 'border-primary bg-primary/5 shadow-md'
+                          : 'border-border hover:border-primary/50 hover:bg-muted/50 hover:shadow-lg hover:scale-[1.01]'
                       }`}
                     >
                       <div className="space-y-2">
                         <div className="flex items-start justify-between">
                           <div className="flex-1">
-                            <h3 className="font-semibold text-foreground">{file.refNumber}</h3>
+                            <h3 className="font-semibold text-foreground group-hover:text-primary transition-colors duration-200">{file.refNumber}</h3>
                             <p className="text-sm text-muted-foreground">{file.client.name}</p>
                           </div>
                           <Badge variant="outline">{file.fileType}</Badge>
@@ -651,6 +756,37 @@ export default function UpdateStagesPage() {
                       }>
                         {selectedFile.fileStatus || 'Active'}
                       </Badge>
+                    </div>
+
+                    {/* Submission Status */}
+                    <div className="pt-3 border-t border-border">
+                      <div className="flex items-center justify-between">
+                        <span className="text-sm font-medium text-muted-foreground">Submission Status:</span>
+                        {selectedFile.submittedToPIC ? (
+                          <div className="flex flex-col items-end gap-1">
+                            <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
+                              <CheckCircle2 className="h-3 w-3 mr-1" />
+                              Submitted
+                            </Badge>
+                            {selectedFile.submittedDate && (
+                              <span className="text-xs text-muted-foreground">
+                                {new Date(selectedFile.submittedDate).toLocaleDateString('en-MY')} at{' '}
+                                {new Date(selectedFile.submittedDate).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-300">
+                            <AlertCircle className="h-3 w-3 mr-1" />
+                            Not Submitted
+                          </Badge>
+                        )}
+                      </div>
+                      {!selectedFile.submittedToPIC && (
+                        <p className="text-xs text-muted-foreground mt-2 italic">
+                          ⚠️ You must submit this file from "My Files" page before you can complete stages.
+                        </p>
+                      )}
                     </div>
                   </div>
                 </CardContent>
@@ -794,11 +930,48 @@ export default function UpdateStagesPage() {
                       </p>
                     </div>
 
-                    <Button type="submit" className="w-full" disabled={submitting}>
+                    {/* Submit File Button - Only show if not submitted */}
+                    {!selectedFile.submittedToPIC && (
+                      <div className="space-y-2">
+                        <Button
+                          type="button"
+                          onClick={handleSubmitFile}
+                          className="w-full bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
+                          disabled={submitting}
+                        >
+                          {submitting ? (
+                            <>
+                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                              Submitting File...
+                            </>
+                          ) : (
+                            <>
+                              <Send className="h-4 w-4 mr-2" />
+                              Submit File to Start Stages
+                            </>
+                          )}
+                        </Button>
+                        <p className="text-xs text-center text-blue-700 dark:text-blue-400">
+                          📋 Submit this file first before you can complete stages
+                        </p>
+                      </div>
+                    )}
+
+                    {/* Complete Stage Button - Disabled if not submitted */}
+                    <Button
+                      type="submit"
+                      className="w-full bg-green-600 hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] disabled:bg-gray-400 disabled:hover:bg-gray-400 disabled:hover:shadow-none disabled:hover:scale-100 dark:disabled:bg-gray-600 dark:disabled:hover:bg-gray-600 transition-all duration-200 ease-in-out"
+                      disabled={submitting || !selectedFile.submittedToPIC}
+                    >
                       {submitting ? (
                         <>
                           <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
                           Completing Stage...
+                        </>
+                      ) : !selectedFile.submittedToPIC ? (
+                        <>
+                          <AlertCircle className="h-4 w-4 mr-2" />
+                          File Not Submitted
                         </>
                       ) : (
                         <>
@@ -807,6 +980,12 @@ export default function UpdateStagesPage() {
                         </>
                       )}
                     </Button>
+
+                    {selectedFile.submittedToPIC && (
+                      <p className="text-xs text-center text-green-700 dark:text-green-400">
+                        ✅ File submitted - You can now complete stages
+                      </p>
+                    )}
                   </form>
                     )
                   })()}
@@ -822,7 +1001,10 @@ export default function UpdateStagesPage() {
                 <CardContent>
                   {selectedFile.fileStages && selectedFile.fileStages.length > 0 ? (
                     <div className="space-y-3">
-                      {selectedFile.fileStages.map((stage, index) => (
+                      {/* Sort stages by sequenceOrder before displaying */}
+                      {[...selectedFile.fileStages]
+                        .sort((a, b) => (a.stage.sequenceOrder || 0) - (b.stage.sequenceOrder || 0))
+                        .map((stage, index) => (
                         <div
                           key={stage.id}
                           className="flex items-start gap-3 p-3 rounded-lg border border-border"

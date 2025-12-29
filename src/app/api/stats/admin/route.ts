@@ -53,19 +53,22 @@ export async function GET(req: NextRequest) {
           AND lastActivity > DATE_SUB(NOW(), INTERVAL 24 HOUR)
       `, [companyId]),
 
-      // Total files
+      // Total files (excluding soft-deleted)
       queryOne<{ count: number }>(`
         SELECT COUNT(*) as count
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
         WHERE clients.companyId = ?
+          AND files.deletedAt IS NULL
+          AND clients.deletedAt IS NULL
       `, [companyId]),
 
-      // Total clients
+      // Total clients (excluding soft-deleted)
       queryOne<{ count: number }>(`
         SELECT COUNT(*) as count
         FROM clients
         WHERE companyId = ?
+          AND deletedAt IS NULL
       `, [companyId]),
 
       // Total departments

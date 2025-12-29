@@ -5,7 +5,7 @@
 
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
-import { query, execute, insert, beginTransaction } from '@/lib/db'
+import { query, queryOne, execute, insert, beginTransaction } from '@/lib/db'
 
 export async function POST(req: NextRequest) {
   try {
@@ -36,9 +36,9 @@ export async function POST(req: NextRequest) {
     const { fileIds, pic, reason } = body
 
     // Validate required fields
-    if (!fileIds || !Array.isArray(fileIds) || fileIds.length === 0 || !pic) {
+    if (!fileIds || !Array.isArray(fileIds) || fileIds.length === 0) {
       return NextResponse.json(
-        { success: false, error: 'fileIds (array) and pic are required' },
+        { success: false, error: 'fileIds (array) is required' },
         { status: 400 }
       )
     }
@@ -51,10 +51,43 @@ export async function POST(req: NextRequest) {
       )
     }
 
+    // If pic is null or empty, we're unassigning
+    let picUser = null
+    if (pic !== null && pic !== undefined && pic !== '') {
+      // Get PIC user details (pic can be either user ID or name)
+      // Try to parse as number first, if it fails treat as name
+      const picId = !isNaN(parseInt(pic)) && pic.trim() !== '' ? parseInt(pic) : null
+
+      let query_sql: string
+      let query_params: any[]
+
+      if (picId !== null) {
+        // Search by ID
+        query_sql = `SELECT id, name FROM users WHERE id = ? AND role = 'PIC' AND companyId = ? LIMIT 1`
+        query_params = [picId, companyId]
+      } else {
+        // Search by name
+        query_sql = `SELECT id, name FROM users WHERE name = ? AND role = 'PIC' AND companyId = ? LIMIT 1`
+        query_params = [pic, companyId]
+      }
+
+      picUser = await queryOne<any>(query_sql, query_params)
+
+      if (!picUser) {
+        return NextResponse.json(
+          { success: false, error: 'Invalid PIC selected. User not found or not a valid PIC.' },
+          { status: 400 }
+        )
+      }
+    }
+
     // Check if all files exist and belong to the user's company
     const placeholders = fileIds.map(() => '?').join(',')
     const files = await query<any[]>(
-      `SELECT id, refNumber, pic, department FROM files WHERE id IN (${placeholders}) AND companyId = ?`,
+      `SELECT f.id, f.refNumber, f.picId, f.department, u.name as picName
+       FROM files f
+       LEFT JOIN users u ON f.picId = u.id
+       WHERE f.id IN (${placeholders}) AND f.companyId = ?`,
       [...fileIds, companyId]
     )
 
@@ -85,47 +118,54 @@ export async function POST(req: NextRequest) {
 
     try {
       let updatedCount = 0
-      const assignmentResults: Array<{ fileId: number; oldPIC: string; newPIC: string }> = []
+      const assignmentResults: Array<{ fileId: number; oldPIC: string | null; newPIC: string | null }> = []
 
       for (const file of files) {
         const fileData = file as any
-        const oldPIC = fileData.pic
+        const oldPIC = fileData.picName
 
-        // Update file with new PIC
+        // Update file with new PIC (only picId field) - null for unassignment
         await tx.execute(
-          `UPDATE files SET pic = ?, updatedAt = NOW() WHERE id = ?`,
-          [pic, fileData.id]
+          `UPDATE files SET picId = ?, updatedAt = NOW() WHERE id = ?`,
+          [picUser ? picUser.id : null, fileData.id]
         )
 
         updatedCount++
         assignmentResults.push({
           fileId: fileData.id,
           oldPIC,
-          newPIC: pic,
+          newPIC: picUser ? picUser.name : null,
         })
 
-        // Log the PIC assignment/reassignment in activity_logs
-        const action = oldPIC ? 'PIC_REASSIGNMENT' : 'PIC_ASSIGNMENT'
-        const details = oldPIC
-          ? JSON.stringify({ oldPIC, newPIC: pic, reason: reason || 'Bulk reassignment' })
-          : JSON.stringify({ newPIC: pic, reason: reason || 'Bulk assignment' })
+        // Log the PIC assignment/reassignment/unassignment in activity_logs
+        const action = picUser === null ? 'PIC_UNASSIGNMENT' : oldPIC ? 'PIC_REASSIGNMENT' : 'PIC_ASSIGNMENT'
+        const details = picUser === null
+          ? JSON.stringify({ oldPIC, newPIC: null, reason: reason || 'Bulk PIC removal' })
+          : oldPIC
+          ? JSON.stringify({ oldPIC, newPIC: picUser.name, reason: reason || 'Bulk reassignment' })
+          : JSON.stringify({ newPIC: picUser.name, reason: reason || 'Bulk assignment' })
 
         await tx.insert(
-          `INSERT INTO activity_logs (userId, action, entityType, entityId, details, companyId, createdAt)
-           VALUES (?, ?, ?, ?, ?, ?, NOW())`,
-          [userId, action, 'file', fileData.id, details, companyId]
+          `INSERT INTO activity_logs (userId, action, entityType, entityId, details, createdAt)
+           VALUES (?, ?, ?, ?, ?, NOW())`,
+          [userId, action, 'file', fileData.id, details]
         )
       }
 
       // Commit transaction
       await tx.commit()
 
+      const message = picUser === null
+        ? `Successfully removed PIC from ${updatedCount} file(s)`
+        : `Successfully assigned ${picUser.name} to ${updatedCount} file(s)`
+
       return NextResponse.json({
         success: true,
-        message: `Successfully assigned ${pic} to ${updatedCount} file(s)`,
+        message,
         data: {
           updatedCount,
-          pic,
+          pic: picUser ? picUser.name : null,
+          picId: picUser ? picUser.id : null,
           assignmentResults,
         },
       })

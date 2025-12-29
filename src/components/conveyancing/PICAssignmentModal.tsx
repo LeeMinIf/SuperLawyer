@@ -5,7 +5,7 @@
  * Modal for assigning PIC to file(s) with reason tracking
  */
 
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import { UserPlus } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import {
@@ -50,14 +50,27 @@ export function PICAssignmentModal({
 
   const isBulkAssignment = fileIds.length > 1
 
+  // Reset state when modal closes
+  useEffect(() => {
+    if (!isOpen) {
+      setLoading(false)
+      setSelectedPIC(currentPIC || "")
+      setReason("")
+    }
+  }, [isOpen, currentPIC])
+
   const handleAssign = async () => {
-    if (!selectedPIC) {
-      toast.error("Please select a PIC")
+    // Allow empty selectedPIC for unassignment
+    if (!selectedPIC && selectedPIC !== "UNASSIGN") {
+      toast.error("Please select a PIC or choose to unassign")
       return
     }
 
+    setLoading(true)
+
     try {
-      setLoading(true)
+      // If unassigning, set pic to null
+      const picValue = selectedPIC === "UNASSIGN" ? null : selectedPIC
 
       let response
       if (isBulkAssignment) {
@@ -67,7 +80,7 @@ export function PICAssignmentModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             fileIds,
-            pic: selectedPIC,
+            pic: picValue,
             reason,
           }),
         })
@@ -78,7 +91,7 @@ export function PICAssignmentModal({
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
             fileId: fileIds[0],
-            pic: selectedPIC,
+            pic: picValue,
             reason,
           }),
         })
@@ -88,16 +101,27 @@ export function PICAssignmentModal({
 
       if (data.success) {
         toast.success(data.message || "PIC assigned successfully")
-        onSuccess()
+
+        // Reset state and close modal
+        setLoading(false)
+        setSelectedPIC(currentPIC || "")
+        setReason("")
+
+        // Close modal first
         onClose()
+
+        // Trigger refresh after modal closes
+        setTimeout(() => {
+          onSuccess()
+        }, 100)
       } else {
+        setLoading(false)
         toast.error(data.error || "Failed to assign PIC")
       }
     } catch (error) {
       console.error("Error assigning PIC:", error)
-      toast.error("An error occurred while assigning PIC")
-    } finally {
       setLoading(false)
+      toast.error("An error occurred while assigning PIC")
     }
   }
 
@@ -188,7 +212,13 @@ export function PICAssignmentModal({
             Cancel
           </Button>
           <Button onClick={handleAssign} disabled={loading || !selectedPIC}>
-            {loading ? "Assigning..." : currentPIC ? "Reassign PIC" : "Assign PIC"}
+            {loading
+              ? "Processing..."
+              : selectedPIC === "UNASSIGN"
+              ? "Remove PIC"
+              : currentPIC
+              ? "Reassign PIC"
+              : "Assign PIC"}
           </Button>
         </DialogFooter>
       </DialogContent>

@@ -61,9 +61,9 @@ const fileIntakeSchema = z.object({
   clients: z.array(
     z.object({
       name: z.string().min(1, "Client name is required"),
-      nric: z.string().min(1, "NRIC/Registration No. is required"),
-      phone: z.string().min(1, "Phone number is required"),
-      email: z.string().min(1, "Email is required").email("Invalid email format"),
+      nric: z.string().optional(),
+      phone: z.string().regex(/^[0-9+\-\s()]*$/, "Phone can only contain digits and +()-").optional().or(z.literal("")),
+      email: z.string().optional(),
       address: z.string().optional(),
     })
   ).min(1, "At least one client is required"),
@@ -961,21 +961,14 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                         <FormLabel>Phone Number *</FormLabel>
                         <FormControl>
                           <Input
-                            placeholder="018-2041876"
-                            maxLength={12}
+                            placeholder="+60123456789"
                             {...field}
-                            onChange={(e) => {
-                              // Auto-format phone: XXX-XXXXXXX (max 12 chars with dash)
-                              let value = e.target.value.replace(/\D/g, '') // Remove non-digits
-
-                              if (value.length > 3) {
-                                value = value.slice(0, 3) + '-' + value.slice(3)
+                            pattern="[0-9+\-\s()]*"
+                            inputMode="tel"
+                            onKeyPress={(e) => {
+                              if (!/[0-9+\-\s()]/.test(e.key)) {
+                                e.preventDefault()
                               }
-                              if (value.length > 12) {
-                                value = value.slice(0, 12)
-                              }
-
-                              field.onChange(value)
                             }}
                           />
                         </FormControl>

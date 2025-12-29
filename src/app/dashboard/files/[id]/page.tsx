@@ -24,7 +24,7 @@ import {
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import { format } from "date-fns"
+import { formatCurrency, formatDate } from "@/lib/utils"
 
 interface FileData {
   id: number
@@ -203,20 +203,6 @@ export default function FileDetailsPage() {
       Cancelled: "bg-red-100 text-red-800 border-red-200",
     }
     return colors[status] || "bg-gray-100 text-gray-800 border-gray-200"
-  }
-
-  function formatDate(date?: string) {
-    if (!date) return "N/A"
-    try {
-      return format(new Date(date), "dd MMM yyyy")
-    } catch {
-      return "Invalid date"
-    }
-  }
-
-  function formatCurrency(amount?: number) {
-    if (!amount) return "RM 0.00"
-    return `RM ${amount.toLocaleString("en-MY", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
   }
 
   if (status === "loading" || loading) {
