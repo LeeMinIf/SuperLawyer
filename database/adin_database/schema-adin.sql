@@ -477,6 +477,7 @@ CREATE TABLE notifications (
   message TEXT NOT NULL,
   relatedEntityType VARCHAR(50) COMMENT 'file, client, etc.',
   relatedEntityId INT COMMENT 'ID of related entity',
+  actionUrl VARCHAR(255) DEFAULT NULL COMMENT 'URL to navigate when notification is clicked',
   isRead BOOLEAN DEFAULT FALSE,
   readAt DATETIME NULL,
   createdBy INT COMMENT 'User who triggered this notification',

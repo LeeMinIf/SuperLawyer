@@ -586,12 +586,12 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                     <button
                       onClick={() => !isCollapsed && toggleSection('teamManagement')}
                       className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
-                        (pathname.startsWith('/dashboard/conveyancing/pic-management') || pathname.startsWith('/dashboard/conveyancing/tracking') || pathname.startsWith('/dashboard/conveyancing/tat-compliance'))
+                        (pathname.startsWith('/dashboard/conveyancing/pic-management') || pathname.startsWith('/dashboard/conveyancing/tracking') || pathname.startsWith('/dashboard/conveyancing/tat-compliance') || pathname.startsWith('/dashboard/conveyancing/pending-approvals'))
                           ? 'bg-gray-800 text-white font-medium'
                           : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                       } ${isCollapsed ? 'justify-center' : ''}`}
                     >
-                      <span className={(pathname.startsWith('/dashboard/conveyancing/pic-management') || pathname.startsWith('/dashboard/conveyancing/tracking') || pathname.startsWith('/dashboard/conveyancing/tat-compliance')) ? 'text-blue-500' : ''}>
+                      <span className={(pathname.startsWith('/dashboard/conveyancing/pic-management') || pathname.startsWith('/dashboard/conveyancing/tracking') || pathname.startsWith('/dashboard/conveyancing/tat-compliance') || pathname.startsWith('/dashboard/conveyancing/pending-approvals')) ? 'text-blue-500' : ''}>
                         <Users2 size={20} />
                       </span>
                       {!isCollapsed && (
@@ -644,6 +644,18 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                         >
                           <AlertCircle size={16} />
                           <span>TAT Compliance</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/conveyancing/pending-approvals"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/conveyancing/pending-approvals'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <FileCheck size={16} />
+                          <span>Pending Approvals</span>
                         </Link>
                       </div>
                     )}

@@ -8,9 +8,8 @@ import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Badge } from "@/components/ui/badge"
-import { FolderOpen, Search, Calendar, User, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp, Send } from "lucide-react"
+import { FolderOpen, Search, Calendar, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp, Send, Clock, XCircle } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import { getFileCategoryByType } from "@/lib/utils"
@@ -37,6 +36,7 @@ interface FileStage {
   completedDate: string | null
   status: string
   remarks: string | null
+  requiresApproval: boolean
   stage: {
     id: number
     stageCode: string
@@ -44,6 +44,17 @@ interface FileStage {
     category: string
     sequenceOrder: number
   }
+  submission?: StageSubmission
+}
+
+interface StageSubmission {
+  id: number
+  status: 'pending' | 'approved' | 'rejected'
+  submissionRemarks: string | null
+  documentPath: string | null
+  reviewRemarks: string | null
+  reviewedAt: string | null
+  submittedAt: string
 }
 
 interface StageMaster {
@@ -68,6 +79,7 @@ export default function UpdateStagesPage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
+  const [uploadedDocument, setUploadedDocument] = useState<globalThis.File | null>(null)
 
   // Form state
   const [formData, setFormData] = useState({
@@ -465,6 +477,123 @@ export default function UpdateStagesPage() {
     }
   }
 
+  // Handle stage submission for approval
+  async function handleSubmitForApproval(e: React.FormEvent) {
+    console.log('🚀 [Submit for Approval] Button clicked!')
+    e.preventDefault()
+
+    if (!selectedFile || !formData.stageId) {
+      toast({
+        title: "Error",
+        description: "Please select a file and stage",
+        variant: "destructive"
+      })
+      return
+    }
+
+    // Check if file has been submitted
+    if (!selectedFile.submittedToPIC) {
+      toast({
+        title: "File Not Submitted",
+        description: "Please submit this file from 'My Files' page before submitting stages.",
+        variant: "destructive"
+      })
+      return
+    }
+
+    try {
+      setSubmitting(true)
+
+      // Find the current stage
+      const currentStageMaster = stageMasters.find(sm => sm.id.toString() === formData.stageId)
+      if (!currentStageMaster) {
+        toast({
+          title: "Error",
+          description: "Stage not found",
+          variant: "destructive"
+        })
+        return
+      }
+
+      // Find existing file stage
+      const existingStage = selectedFile.fileStages?.find(
+        fs => fs.stage?.stageName === currentStageMaster.stageName
+      )
+
+      if (!existingStage) {
+        toast({
+          title: "Error",
+          description: "Stage not started yet. Please start the stage first.",
+          variant: "destructive"
+        })
+        return
+      }
+
+      // Prepare FormData for file upload
+      const formDataToSend = new FormData()
+      formDataToSend.append('fileStageId', existingStage.id.toString())
+      formDataToSend.append('fileId', selectedFile.id.toString())
+      formDataToSend.append('submissionRemarks', formData.remarks || '')
+
+      if (uploadedDocument) {
+        formDataToSend.append('document', uploadedDocument)
+      }
+
+      console.log('📤 [Submit for Approval] Sending POST request to /api/stages/submit')
+
+      const response = await fetch('/api/stages/submit', {
+        method: 'POST',
+        body: formDataToSend
+      })
+
+      const data = await response.json()
+
+      console.log('📥 [Submit for Approval] Response:', data)
+
+      if (data.success) {
+        toast({
+          title: "Success",
+          description: "Stage submitted for approval. Manager Convey will review your submission.",
+        })
+
+        // Reset form and file
+        setFormData({
+          stageId: "",
+          date: new Date().toISOString().split('T')[0],
+          status: "Completed",
+          remarks: ""
+        })
+        setUploadedDocument(null)
+
+        // Refresh file data
+        const fileResponse = await fetch(`/api/files/${selectedFile.id}`)
+        const fileData = await fileResponse.json()
+
+        if (fileData.success) {
+          setSelectedFile(fileData.data)
+          setFiles(prevFiles =>
+            prevFiles.map(f => f.id === selectedFile.id ? fileData.data : f)
+          )
+        }
+      } else {
+        toast({
+          title: "Error",
+          description: data.error || "Failed to submit stage for approval",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      console.error('❌ [Submit for Approval] Error:', error)
+      toast({
+        title: "Error",
+        description: "Failed to submit stage for approval",
+        variant: "destructive"
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
   // Handle file submission
   async function handleSubmitFile() {
     if (!selectedFile) {
@@ -757,37 +886,6 @@ export default function UpdateStagesPage() {
                         {selectedFile.fileStatus || 'Active'}
                       </Badge>
                     </div>
-
-                    {/* Submission Status */}
-                    <div className="pt-3 border-t border-border">
-                      <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium text-muted-foreground">Submission Status:</span>
-                        {selectedFile.submittedToPIC ? (
-                          <div className="flex flex-col items-end gap-1">
-                            <Badge className="bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200">
-                              <CheckCircle2 className="h-3 w-3 mr-1" />
-                              Submitted
-                            </Badge>
-                            {selectedFile.submittedDate && (
-                              <span className="text-xs text-muted-foreground">
-                                {new Date(selectedFile.submittedDate).toLocaleDateString('en-MY')} at{' '}
-                                {new Date(selectedFile.submittedDate).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })}
-                              </span>
-                            )}
-                          </div>
-                        ) : (
-                          <Badge variant="outline" className="bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-300">
-                            <AlertCircle className="h-3 w-3 mr-1" />
-                            Not Submitted
-                          </Badge>
-                        )}
-                      </div>
-                      {!selectedFile.submittedToPIC && (
-                        <p className="text-xs text-muted-foreground mt-2 italic">
-                          ⚠️ You must submit this file from "My Files" page before you can complete stages.
-                        </p>
-                      )}
-                    </div>
                   </div>
                 </CardContent>
               </Card>
@@ -916,20 +1014,6 @@ export default function UpdateStagesPage() {
                       </p>
                     </div>
 
-                    <div className="space-y-2">
-                      <Label htmlFor="remarks">Remarks</Label>
-                      <Textarea
-                        id="remarks"
-                        placeholder="Add notes about this stage completion..."
-                        value={formData.remarks}
-                        onChange={(e) => setFormData(prev => ({ ...prev, remarks: e.target.value }))}
-                        rows={3}
-                      />
-                      <p className="text-xs text-muted-foreground">
-                        Add completion details or notes for this stage
-                      </p>
-                    </div>
-
                     {/* Submit File Button - Only show if not submitted */}
                     {!selectedFile.submittedToPIC && (
                       <div className="space-y-2">
@@ -952,40 +1036,194 @@ export default function UpdateStagesPage() {
                           )}
                         </Button>
                         <p className="text-xs text-center text-blue-700 dark:text-blue-400">
-                          📋 Submit this file first before you can complete stages
+                          📋 Submit this file first before you can work on stages
                         </p>
                       </div>
                     )}
 
-                    {/* Complete Stage Button - Disabled if not submitted */}
-                    <Button
-                      type="submit"
-                      className="w-full bg-green-600 hover:bg-green-700 dark:bg-green-600 dark:hover:bg-green-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] disabled:bg-gray-400 disabled:hover:bg-gray-400 disabled:hover:shadow-none disabled:hover:scale-100 dark:disabled:bg-gray-600 dark:disabled:hover:bg-gray-600 transition-all duration-200 ease-in-out"
-                      disabled={submitting || !selectedFile.submittedToPIC}
-                    >
-                      {submitting ? (
-                        <>
-                          <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                          Completing Stage...
-                        </>
-                      ) : !selectedFile.submittedToPIC ? (
-                        <>
-                          <AlertCircle className="h-4 w-4 mr-2" />
-                          File Not Submitted
-                        </>
-                      ) : (
-                        <>
-                          <CheckCircle2 className="h-4 w-4 mr-2" />
-                          Complete Stage
-                        </>
-                      )}
-                    </Button>
+                    {/* Check submission status */}
+                    {(() => {
+                      const hasSubmission = existingStage?.submission
+                      const submissionStatus = hasSubmission?.status
 
-                    {selectedFile.submittedToPIC && (
-                      <p className="text-xs text-center text-green-700 dark:text-green-400">
-                        ✅ File submitted - You can now complete stages
-                      </p>
-                    )}
+                      return (
+                        <>
+                          {/* Show form fields ONLY if no submission yet */}
+                          {!hasSubmission && (
+                            <>
+                              <div className="space-y-2">
+                                <Label htmlFor="remarks">Remarks</Label>
+                                <Textarea
+                                  id="remarks"
+                                  placeholder="Add notes about this stage submission..."
+                                  value={formData.remarks}
+                                  onChange={(e) => setFormData(prev => ({ ...prev, remarks: e.target.value }))}
+                                  rows={3}
+                                />
+                                <p className="text-xs text-muted-foreground">
+                                  Add submission notes or details for Manager review
+                                </p>
+                              </div>
+
+                              {/* Document Upload */}
+                              <div className="space-y-2">
+                                <Label htmlFor="document">Upload Document (Optional)</Label>
+                                <Input
+                                  id="document"
+                                  type="file"
+                                  onChange={(e) => {
+                                    const file = e.target.files?.[0]
+                                    if (file) {
+                                      setUploadedDocument(file)
+                                    }
+                                  }}
+                                  accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
+                                />
+                                {uploadedDocument && (
+                                  <p className="text-xs text-green-600 dark:text-green-400">
+                                    ✓ Selected: {uploadedDocument.name}
+                                  </p>
+                                )}
+                                <p className="text-xs text-muted-foreground">
+                                  Upload supporting documents (PDF, DOC, DOCX, JPG, PNG)
+                                </p>
+                              </div>
+                            </>
+                          )}
+
+                          {/* Show different buttons based on submission status */}
+                          {submissionStatus === 'pending' && (
+                            <div className="space-y-2">
+                              <div className="p-4 rounded-lg border border-yellow-200 bg-yellow-50 dark:border-yellow-900 dark:bg-yellow-950/20">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <Clock className="h-5 w-5 text-yellow-600 dark:text-yellow-400" />
+                                  <span className="font-medium text-yellow-900 dark:text-yellow-100">
+                                    Pending Manager Approval
+                                  </span>
+                                </div>
+                                <p className="text-sm text-yellow-700 dark:text-yellow-300">
+                                  Your submission is awaiting Manager Convey approval. You will be notified once it's reviewed.
+                                </p>
+                                {hasSubmission?.submittedAt && (
+                                  <p className="text-xs text-yellow-600 dark:text-yellow-400 mt-2">
+                                    Submitted: {new Date(hasSubmission.submittedAt).toLocaleString('en-MY')}
+                                  </p>
+                                )}
+                              </div>
+                              <Button
+                                type="button"
+                                disabled={true}
+                                className="w-full bg-gray-400 cursor-not-allowed"
+                              >
+                                <CheckCircle2 className="h-4 w-4 mr-2" />
+                                Complete Stage (Waiting for Approval)
+                              </Button>
+                            </div>
+                          )}
+
+                          {submissionStatus === 'approved' && (
+                            <div className="space-y-2">
+                              <div className="p-3 rounded-lg border border-green-200 bg-green-50 dark:border-green-900 dark:bg-green-950/20 mb-3">
+                                <div className="flex items-center gap-2">
+                                  <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
+                                  <span className="text-sm font-medium text-green-900 dark:text-green-100">
+                                    Submission Approved!
+                                  </span>
+                                </div>
+                                {hasSubmission?.reviewRemarks && (
+                                  <p className="text-xs text-green-700 dark:text-green-300 mt-1 ml-6">
+                                    Manager notes: {hasSubmission.reviewRemarks}
+                                  </p>
+                                )}
+                              </div>
+                              <Button
+                                type="submit"
+                                onClick={handleUpdateStage}
+                                className="w-full bg-green-600 hover:bg-green-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
+                                disabled={submitting || !selectedFile.submittedToPIC}
+                              >
+                                {submitting ? (
+                                  <>
+                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                                    Completing Stage...
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-4 w-4 mr-2" />
+                                    Complete Stage
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          )}
+
+                          {submissionStatus === 'rejected' && (
+                            <div className="space-y-2">
+                              <div className="p-4 rounded-lg border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/20 mb-3">
+                                <div className="flex items-center gap-2 mb-2">
+                                  <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
+                                  <span className="font-medium text-red-900 dark:text-red-100">
+                                    Submission Rejected
+                                  </span>
+                                </div>
+                                {hasSubmission?.reviewRemarks && (
+                                  <p className="text-sm text-red-700 dark:text-red-300">
+                                    Reason: {hasSubmission.reviewRemarks}
+                                  </p>
+                                )}
+                                <p className="text-xs text-red-600 dark:text-red-400 mt-2">
+                                  Please address the issues and resubmit.
+                                </p>
+                              </div>
+                              <Button
+                                type="button"
+                                onClick={handleSubmitForApproval}
+                                className="w-full bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
+                                disabled={submitting || !selectedFile.submittedToPIC}
+                              >
+                                {submitting ? (
+                                  <>
+                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                                    Resubmitting...
+                                  </>
+                                ) : (
+                                  <>
+                                    <Send className="h-4 w-4 mr-2" />
+                                    Resubmit for Approval
+                                  </>
+                                )}
+                              </Button>
+                            </div>
+                          )}
+
+                          {!hasSubmission && (
+                            <Button
+                              type="button"
+                              onClick={handleSubmitForApproval}
+                              className="w-full bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] disabled:bg-gray-400 disabled:hover:bg-gray-400 disabled:hover:shadow-none disabled:hover:scale-100 transition-all duration-200 ease-in-out"
+                              disabled={submitting || !selectedFile.submittedToPIC}
+                            >
+                              {submitting ? (
+                                <>
+                                  <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                                  Submitting...
+                                </>
+                              ) : !selectedFile.submittedToPIC ? (
+                                <>
+                                  <AlertCircle className="h-4 w-4 mr-2" />
+                                  File Not Submitted
+                                </>
+                              ) : (
+                                <>
+                                  <Send className="h-4 w-4 mr-2" />
+                                  Submit for Approval
+                                </>
+                              )}
+                            </Button>
+                          )}
+                        </>
+                      )
+                    })()}
                   </form>
                     )
                   })()}
