@@ -126,35 +126,42 @@ export async function POST(req: NextRequest) {
       [fileStageId]
     )
 
-    // Get all Manager Convey users in this company
+    // Get all Manager in Conveyancing department in this company
     const managers = await query(
-      `SELECT id FROM users
-       WHERE role = 'Manager Convey' AND companyId = ? AND isActive = TRUE`,
+      `SELECT u.id, u.name
+       FROM users u
+       JOIN departments d ON u.departmentId = d.id
+       WHERE u.role = 'Manager'
+       AND d.name = 'Conveyancing'
+       AND u.companyId = ?
+       AND u.isActive = TRUE`,
       [companyId]
     )
 
     // Get stage name for notification
     const stageName = fileStage.stageName || `Stage ${fileStage.stageNumber}`
 
-    // Create notifications for all Manager Convey users
-    const notificationPromises = managers.map((manager: any) => {
-      return insert(
-        `INSERT INTO notifications
-         (userId, type, title, message, relatedEntityType, relatedEntityId, createdBy, companyId, actionUrl)
-         VALUES (?, 'stage_submitted', ?, ?, 'stage_submission', ?, ?, ?, ?)`,
-        [
-          manager.id,
-          'New Stage Submission',
-          `PIC ${session.user.name} submitted "${stageName}" for file ${fileStage.refNumber}`,
-          submissionId,
-          userId,
-          companyId,
-          `/dashboard/manager-convey/pending-approvals`
-        ]
-      )
-    })
+    // Create notifications for all Manager Conveyancing users
+    if (managers.length > 0) {
+      const notificationPromises = managers.map((manager: any) => {
+        return insert(
+          `INSERT INTO notifications
+           (userId, type, title, message, relatedEntityType, relatedEntityId, createdBy, companyId, actionUrl)
+           VALUES (?, 'stage_submitted', ?, ?, 'stage_submission', ?, ?, ?, ?)`,
+          [
+            manager.id,
+            'New Stage Submission',
+            `PIC ${session.user.name} submitted "${stageName}" for file ${fileStage.refNumber}. Please review and approve.`,
+            submissionId,
+            userId,
+            companyId,
+            `/dashboard/conveyancing/pending-approvals`
+          ]
+        )
+      })
 
-    await Promise.all(notificationPromises)
+      await Promise.all(notificationPromises)
+    }
 
     return NextResponse.json({
       success: true,

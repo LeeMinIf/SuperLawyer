@@ -76,7 +76,7 @@ export async function GET(req: NextRequest) {
         documentPath: sub.documentPath,
         submissionRemarks: sub.submissionRemarks,
         status: sub.status,
-        submittedAt: sub.submittedAt,
+        submittedAt: sub.createdAt, // Use createdAt as submittedAt
         createdAt: sub.createdAt,
         reviewedBy: sub.reviewedBy,
         reviewRemarks: sub.reviewRemarks,
