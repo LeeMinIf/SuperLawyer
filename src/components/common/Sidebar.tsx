@@ -200,6 +200,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
     // PIC Role - Person In Charge / File Handlers
     // PICs can view and update files they're assigned to
+    // Property link removed as requested - PICs don't need direct property access
     if (userRole === 'PIC') {
       return [
         { href: '/dashboard', label: 'My Dashboard', icon: <LayoutDashboard size={20} /> },
@@ -980,7 +981,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                             )}
                           </Link>
                         )}
-                        {matchesSearch('Property') && (
+                        {/* Property link removed for PIC role - they don't need direct property access */}
+                        {userRole !== 'PIC' && matchesSearch('Property') && (
                           <Link
                             href="/dashboard/property"
                             onClick={handleLinkClick}
