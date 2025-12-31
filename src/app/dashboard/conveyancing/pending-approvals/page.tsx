@@ -429,7 +429,7 @@ export default function PendingApprovalsPage() {
                     <div className="flex md:flex-col gap-2">
                       <Button
                         onClick={() => openApprovalModal(submission, 'approve')}
-                        className="bg-green-600 hover:bg-green-700 flex-1 md:flex-none"
+                        className="bg-green-600 hover:bg-green-700 hover:shadow-lg hover:shadow-green-500/50 hover:scale-105 active:scale-95 transition-all duration-200 flex-1 md:flex-none"
                         disabled={processing}
                       >
                         <CheckCircle2 className="h-4 w-4 mr-2" />
@@ -437,8 +437,7 @@ export default function PendingApprovalsPage() {
                       </Button>
                       <Button
                         onClick={() => openApprovalModal(submission, 'reject')}
-                        variant="destructive"
-                        className="flex-1 md:flex-none"
+                        className="bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white hover:shadow-lg hover:shadow-red-500/50 hover:scale-105 active:scale-95 transition-all duration-200 flex-1 md:flex-none border-0"
                         disabled={processing}
                       >
                         <XCircle className="h-4 w-4 mr-2" />
@@ -507,14 +506,18 @@ export default function PendingApprovalsPage() {
               variant="outline"
               onClick={() => setShowApprovalModal(false)}
               disabled={processing}
+              className="hover:bg-gray-100 hover:scale-105 active:scale-95 transition-all duration-200"
             >
               Cancel
             </Button>
             <Button
               onClick={handleApprovalSubmit}
               disabled={processing || (approvalAction === 'reject' && !reviewRemarks.trim())}
-              className={approvalAction === 'approve' ? 'bg-green-600 hover:bg-green-700' : ''}
-              variant={approvalAction === 'reject' ? 'destructive' : 'default'}
+              className={
+                approvalAction === 'approve'
+                  ? 'bg-green-600 hover:bg-green-700 hover:shadow-lg hover:shadow-green-500/50 hover:scale-105 active:scale-95 transition-all duration-200'
+                  : 'bg-gradient-to-r from-red-500 to-red-600 hover:from-red-600 hover:to-red-700 text-white hover:shadow-lg hover:shadow-red-500/50 hover:scale-105 active:scale-95 transition-all duration-200 border-0'
+              }
             >
               {processing ? (
                 <>

@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { FolderOpen, Search, Calendar, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp, Send, Clock, XCircle, Undo2 } from "lucide-react"
+import { FolderOpen, Search, Calendar, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp, Send, Clock, XCircle, Undo2, FileText, User, Eye } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
@@ -22,6 +22,13 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
 import { getFileCategoryByType } from "@/lib/utils"
 
 interface File {
@@ -94,6 +101,9 @@ export default function UpdateStagesPage() {
   // Undo dialog states
   const [undoSubmissionDialog, setUndoSubmissionDialog] = useState<{ open: boolean; submissionId: number | null }>({ open: false, submissionId: null })
   const [undoStageDialog, setUndoStageDialog] = useState<{ open: boolean; fileStageId: number | null }>({ open: false, fileStageId: null })
+
+  // Stage detail dialog state
+  const [stageDetailDialog, setStageDetailDialog] = useState<{ open: boolean; stage: FileStage | null }>({ open: false, stage: null })
 
   // Form state
   const [formData, setFormData] = useState({
@@ -1287,11 +1297,11 @@ export default function UpdateStagesPage() {
                                   type="button"
                                   onClick={() => hasSubmission && setUndoSubmissionDialog({ open: true, submissionId: hasSubmission.id })}
                                   variant="outline"
-                                  className="border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20"
+                                  className="border-orange-500 text-orange-600 hover:bg-orange-50 hover:scale-105 active:scale-95 dark:hover:bg-orange-950/20 transition-all duration-200"
                                   disabled={submitting}
                                 >
                                   <Undo2 className="h-4 w-4 mr-2" />
-                                  Undo Approval
+                                  Clear & Resubmit
                                 </Button>
                               </div>
                             </div>
@@ -1312,39 +1322,18 @@ export default function UpdateStagesPage() {
                                   </p>
                                 )}
                                 <p className="text-xs text-red-600 dark:text-red-400 mt-2">
-                                  Please address the issues and resubmit.
+                                  Click "Clear & Resubmit" to upload new documents and try again.
                                 </p>
                               </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                  type="button"
-                                  onClick={handleSubmitForApproval}
-                                  className="bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
-                                  disabled={submitting || !selectedFile.submittedToPIC}
-                                >
-                                  {submitting ? (
-                                    <>
-                                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                                      Resubmitting...
-                                    </>
-                                  ) : (
-                                    <>
-                                      <Send className="h-4 w-4 mr-2" />
-                                      Resubmit
-                                    </>
-                                  )}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  onClick={() => hasSubmission && setUndoSubmissionDialog({ open: true, submissionId: hasSubmission.id })}
-                                  variant="outline"
-                                  className="border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20"
-                                  disabled={submitting}
-                                >
-                                  <Undo2 className="h-4 w-4 mr-2" />
-                                  Undo Rejection
-                                </Button>
-                              </div>
+                              <Button
+                                type="button"
+                                onClick={() => hasSubmission && setUndoSubmissionDialog({ open: true, submissionId: hasSubmission.id })}
+                                className="w-full bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 text-white hover:shadow-lg hover:shadow-orange-500/50 hover:scale-105 active:scale-95 transition-all duration-200"
+                                disabled={submitting}
+                              >
+                                <Undo2 className="h-4 w-4 mr-2" />
+                                Clear & Resubmit
+                              </Button>
                             </div>
                           )}
 
@@ -1401,10 +1390,19 @@ export default function UpdateStagesPage() {
                           return stage.status === 'Completed' ? index : latestIndex
                         }, -1)
 
-                        return sortedStages.map((stage, index) => (
+                        return sortedStages.map((stage, index) => {
+                          const hasRejectedSubmission = stage.status === 'In Progress' && stage.submission?.status === 'rejected'
+                          const isClickable = stage.status === 'Completed' || hasRejectedSubmission
+
+                          return (
                           <div
                             key={stage.id}
-                            className="flex items-start gap-3 p-3 rounded-lg border border-border"
+                            className={`flex items-start gap-3 p-3 rounded-lg border ${
+                              hasRejectedSubmission ? 'border-red-300 dark:border-red-800 cursor-pointer hover:border-red-500 transition-colors' :
+                              stage.status === 'Completed' ? 'border-border cursor-pointer hover:border-green-400 transition-colors' :
+                              'border-border'
+                            }`}
+                            onClick={() => isClickable && setStageDetailDialog({ open: true, stage })}
                           >
                             <div className={`mt-0.5 rounded-full p-1 ${
                               stage.status === 'Completed' ? 'bg-green-100 text-green-600' :
@@ -1421,7 +1419,12 @@ export default function UpdateStagesPage() {
                             <div className="flex-1">
                               <div className="flex items-start justify-between gap-2">
                                 <div className="flex-1">
-                                  <h4 className="font-medium text-foreground">{stage.stage.stageName}</h4>
+                                  <div className="flex items-center gap-2">
+                                    <h4 className="font-medium text-foreground">{stage.stage.stageName}</h4>
+                                    {isClickable && (
+                                      <Eye className="h-3 w-3 text-muted-foreground" />
+                                    )}
+                                  </div>
                                   <p className="text-xs text-muted-foreground mt-1">
                                     {stage.completedDate ? new Date(stage.completedDate).toLocaleDateString('en-MY') :
                                      stage.startDate ? new Date(stage.startDate).toLocaleDateString('en-MY') :
@@ -1430,6 +1433,18 @@ export default function UpdateStagesPage() {
                                   {stage.remarks && (
                                     <p className="text-sm text-muted-foreground mt-2 italic">
                                       {stage.remarks}
+                                    </p>
+                                  )}
+                                  {hasRejectedSubmission && (
+                                    <p className="text-xs text-red-600 mt-1 flex items-center gap-1">
+                                      <XCircle className="h-3 w-3" />
+                                      Rejected - Click to view reason
+                                    </p>
+                                  )}
+                                  {stage.status === 'Completed' && stage.submission && (
+                                    <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
+                                      <CheckCircle2 className="h-3 w-3" />
+                                      Click to view details
                                     </p>
                                   )}
                                 </div>
@@ -1442,7 +1457,10 @@ export default function UpdateStagesPage() {
                                     <Button
                                       size="sm"
                                       variant="ghost"
-                                      onClick={() => setUndoStageDialog({ open: true, fileStageId: stage.id })}
+                                      onClick={(e) => {
+                                        e.stopPropagation()
+                                        setUndoStageDialog({ open: true, fileStageId: stage.id })
+                                      }}
                                       className="h-6 w-6 p-0 text-orange-600 hover:text-orange-700 hover:bg-orange-50"
                                       title="Undo this completed stage"
                                     >
@@ -1453,7 +1471,8 @@ export default function UpdateStagesPage() {
                               </div>
                             </div>
                           </div>
-                        ))
+                          )
+                        })
                       })()}
                     </div>
                   ) : (
@@ -1481,18 +1500,18 @@ export default function UpdateStagesPage() {
         </div>
       </div>
 
-      {/* Undo Submission Dialog */}
+      {/* Clear & Resubmit Dialog */}
       <AlertDialog open={undoSubmissionDialog.open} onOpenChange={(open) => setUndoSubmissionDialog({ open, submissionId: null })}>
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle className="flex items-center gap-2">
               <Undo2 className="h-5 w-5 text-orange-600" />
-              Undo Submission?
+              Clear & Resubmit?
             </AlertDialogTitle>
             <AlertDialogDescription asChild>
               <div className="space-y-2 pt-2">
-                <p>This will delete your current submission and allow you to resubmit with new documents or remarks.</p>
-                <p className="text-sm font-medium">Do you want to continue?</p>
+                <p>This will clear your current submission and allow you to upload new documents with updated remarks.</p>
+                <p className="text-sm font-medium">Ready to start fresh?</p>
               </div>
             </AlertDialogDescription>
           </AlertDialogHeader>
@@ -1501,9 +1520,9 @@ export default function UpdateStagesPage() {
             <AlertDialogAction
               onClick={confirmUndoSubmission}
               disabled={submitting}
-              className="bg-orange-600 hover:bg-orange-700"
+              className="bg-gradient-to-r from-orange-500 to-orange-600 hover:from-orange-600 hover:to-orange-700 hover:shadow-lg hover:shadow-orange-500/50 hover:scale-105 active:scale-95 transition-all duration-200"
             >
-              {submitting ? "Undoing..." : "Yes, Undo Submission"}
+              {submitting ? "Clearing..." : "Yes, Clear & Resubmit"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -1541,6 +1560,252 @@ export default function UpdateStagesPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
+
+      {/* Stage Detail Dialog */}
+      <Dialog open={stageDetailDialog.open} onOpenChange={(open) => setStageDetailDialog({ open, stage: null })}>
+        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-xl">
+              {stageDetailDialog.stage?.status === 'Completed' ? (
+                <CheckCircle2 className="h-6 w-6 text-green-600" />
+              ) : stageDetailDialog.stage?.submission?.status === 'rejected' ? (
+                <XCircle className="h-6 w-6 text-red-600" />
+              ) : (
+                <Info className="h-6 w-6 text-blue-600" />
+              )}
+              Stage Details
+            </DialogTitle>
+            <DialogDescription>
+              {stageDetailDialog.stage?.status === 'Completed'
+                ? 'View submission and completion details for this stage'
+                : stageDetailDialog.stage?.submission?.status === 'rejected'
+                ? 'This submission was rejected - view rejection details below'
+                : 'View stage information'}
+            </DialogDescription>
+          </DialogHeader>
+
+          {stageDetailDialog.stage && (
+            <div className="space-y-6 pt-4">
+              {/* Rejection Warning (for rejected In Progress stages) */}
+              {stageDetailDialog.stage.status === 'In Progress' && stageDetailDialog.stage.submission?.status === 'rejected' && (
+                <div className="bg-red-50 dark:bg-red-950/20 border-2 border-red-500 dark:border-red-800 rounded-lg p-4">
+                  <div className="flex items-start gap-3">
+                    <XCircle className="h-6 w-6 text-red-600 flex-shrink-0 mt-0.5" />
+                    <div className="flex-1">
+                      <h4 className="font-semibold text-red-900 dark:text-red-100 text-lg mb-2">
+                        Submission Rejected by Manager
+                      </h4>
+                      <p className="text-sm text-red-800 dark:text-red-200 mb-3">
+                        Your submission for this stage was rejected. Please review the feedback below, make necessary corrections, and resubmit.
+                      </p>
+                      {stageDetailDialog.stage.submission.reviewRemarks && (
+                        <div className="bg-white dark:bg-gray-900 rounded border border-red-300 dark:border-red-800 p-3">
+                          <p className="text-xs font-medium text-red-900 dark:text-red-100 mb-1">Manager's Feedback:</p>
+                          <p className="text-sm text-red-800 dark:text-red-200">
+                            {stageDetailDialog.stage.submission.reviewRemarks}
+                          </p>
+                        </div>
+                      )}
+                      {stageDetailDialog.stage.submission.reviewedAt && (
+                        <p className="text-xs text-red-700 dark:text-red-300 mt-2">
+                          Rejected on: {new Date(stageDetailDialog.stage.submission.reviewedAt).toLocaleString('en-MY', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </p>
+                      )}
+                      <div className="mt-3 pt-3 border-t border-red-300 dark:border-red-800">
+                        <p className="text-sm font-medium text-red-900 dark:text-red-100 flex items-center gap-2">
+                          <AlertCircle className="h-4 w-4" />
+                          Action Required: Use the "Undo Rejection" button in the form to resubmit with corrections
+                        </p>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              {/* Stage Info */}
+              <div className="space-y-3">
+                <h3 className="font-semibold text-lg border-b pb-2">{stageDetailDialog.stage.stage.stageName}</h3>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  <div>
+                    <p className="text-muted-foreground">Stage Code</p>
+                    <p className="font-medium">{stageDetailDialog.stage.stage.stageCode}</p>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Category</p>
+                    <Badge variant="outline">{stageDetailDialog.stage.stage.category}</Badge>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Status</p>
+                    <Badge className={
+                      stageDetailDialog.stage.status === 'Completed' ? 'bg-green-500' :
+                      stageDetailDialog.stage.status === 'In Progress' && stageDetailDialog.stage.submission?.status === 'rejected' ? 'bg-red-500' :
+                      stageDetailDialog.stage.status === 'In Progress' ? 'bg-blue-500' :
+                      'bg-gray-500'
+                    }>
+                      {stageDetailDialog.stage.status}
+                      {stageDetailDialog.stage.submission?.status === 'rejected' && ' (Rejected)'}
+                    </Badge>
+                  </div>
+                  <div>
+                    <p className="text-muted-foreground">Sequence Order</p>
+                    <p className="font-medium">#{stageDetailDialog.stage.stage.sequenceOrder}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Dates */}
+              <div className="space-y-3">
+                <h4 className="font-semibold flex items-center gap-2">
+                  <Calendar className="h-4 w-4" />
+                  Important Dates
+                </h4>
+                <div className="grid grid-cols-2 gap-4 text-sm">
+                  {stageDetailDialog.stage.startDate && (
+                    <div>
+                      <p className="text-muted-foreground">Start Date</p>
+                      <p className="font-medium">
+                        {new Date(stageDetailDialog.stage.startDate).toLocaleString('en-MY', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </p>
+                    </div>
+                  )}
+                  {stageDetailDialog.stage.completedDate && (
+                    <div>
+                      <p className="text-muted-foreground">Completed Date</p>
+                      <p className="font-medium text-green-600">
+                        {new Date(stageDetailDialog.stage.completedDate).toLocaleString('en-MY', {
+                          year: 'numeric',
+                          month: 'short',
+                          day: 'numeric',
+                          hour: '2-digit',
+                          minute: '2-digit'
+                        })}
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Submission Details */}
+              {stageDetailDialog.stage.submission && (
+                <div className="space-y-3">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <FileText className="h-4 w-4" />
+                    Submission Information
+                  </h4>
+
+                  <div className="bg-blue-50 dark:bg-blue-950/20 p-4 rounded-lg border border-blue-200 dark:border-blue-900 space-y-3">
+                    <div className="grid grid-cols-2 gap-4 text-sm">
+                      <div>
+                        <p className="text-muted-foreground">Submission Status</p>
+                        <Badge className={
+                          stageDetailDialog.stage.submission.status === 'approved' ? 'bg-green-600' :
+                          stageDetailDialog.stage.submission.status === 'rejected' ? 'bg-red-600' :
+                          'bg-yellow-600'
+                        }>
+                          {stageDetailDialog.stage.submission.status.toUpperCase()}
+                        </Badge>
+                      </div>
+                      <div>
+                        <p className="text-muted-foreground">Submitted Date</p>
+                        <p className="font-medium">
+                          {new Date(stageDetailDialog.stage.submission.submittedAt).toLocaleString('en-MY', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </p>
+                      </div>
+                    </div>
+
+                    {stageDetailDialog.stage.submission.submissionRemarks && (
+                      <div>
+                        <p className="text-muted-foreground text-sm mb-1">Your Remarks</p>
+                        <p className="text-sm bg-white dark:bg-gray-900 p-3 rounded border">
+                          {stageDetailDialog.stage.submission.submissionRemarks}
+                        </p>
+                      </div>
+                    )}
+
+                    {stageDetailDialog.stage.submission.documentPath && (
+                      <div>
+                        <p className="text-muted-foreground text-sm mb-1">Uploaded Document</p>
+                        <div className="flex items-center gap-2 bg-white dark:bg-gray-900 p-3 rounded border">
+                          <FileText className="h-4 w-4 text-blue-600" />
+                          <span className="text-sm font-medium">{stageDetailDialog.stage.submission.documentPath.split('/').pop()}</span>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Review Details (if approved/rejected) */}
+              {stageDetailDialog.stage.submission && (stageDetailDialog.stage.submission.status === 'approved' || stageDetailDialog.stage.submission.status === 'rejected') && (
+                <div className="space-y-3">
+                  <h4 className="font-semibold flex items-center gap-2">
+                    <User className="h-4 w-4" />
+                    Manager Review
+                  </h4>
+
+                  <div className={`p-4 rounded-lg border space-y-3 ${
+                    stageDetailDialog.stage.submission.status === 'approved'
+                      ? 'bg-green-50 dark:bg-green-950/20 border-green-200 dark:border-green-900'
+                      : 'bg-red-50 dark:bg-red-950/20 border-red-200 dark:border-red-900'
+                  }`}>
+                    {stageDetailDialog.stage.submission.reviewedAt && (
+                      <div>
+                        <p className="text-muted-foreground text-sm">Reviewed Date</p>
+                        <p className="font-medium text-sm">
+                          {new Date(stageDetailDialog.stage.submission.reviewedAt).toLocaleString('en-MY', {
+                            year: 'numeric',
+                            month: 'short',
+                            day: 'numeric',
+                            hour: '2-digit',
+                            minute: '2-digit'
+                          })}
+                        </p>
+                      </div>
+                    )}
+
+                    {stageDetailDialog.stage.submission.reviewRemarks && (
+                      <div>
+                        <p className="text-muted-foreground text-sm mb-1">Manager Feedback</p>
+                        <p className="text-sm bg-white dark:bg-gray-900 p-3 rounded border">
+                          {stageDetailDialog.stage.submission.reviewRemarks}
+                        </p>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {/* Stage Remarks */}
+              {stageDetailDialog.stage.remarks && (
+                <div className="space-y-2">
+                  <h4 className="font-semibold text-sm">Stage Remarks</h4>
+                  <p className="text-sm bg-gray-50 dark:bg-gray-900 p-3 rounded border italic">
+                    {stageDetailDialog.stage.remarks}
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
+        </DialogContent>
+      </Dialog>
     </div>
   )
 }
