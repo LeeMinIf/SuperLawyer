@@ -12,7 +12,7 @@ import path from "path"
  * - fileStageId: number
  * - fileId: number
  * - submissionRemarks: string (optional)
- * - document: File (optional)
+ * - documents: File[] (optional, multiple files)
  */
 export async function POST(req: NextRequest) {
   try {
@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
     const fileStageId = parseInt(formData.get("fileStageId") as string)
     const fileId = parseInt(formData.get("fileId") as string)
     const submissionRemarks = formData.get("submissionRemarks") as string || ""
-    const documentFile = formData.get("document") as File | null
+    const documentFiles = formData.getAll("documents") as File[]
 
     if (!fileStageId || !fileId) {
       return NextResponse.json(
@@ -80,18 +80,9 @@ export async function POST(req: NextRequest) {
       )
     }
 
-    // Handle document upload (optional)
-    let documentPath = null
-    if (documentFile && documentFile.size > 0) {
-      const bytes = await documentFile.arrayBuffer()
-      const buffer = Buffer.from(bytes)
-
-      // Create unique filename
-      const timestamp = Date.now()
-      const originalName = documentFile.name
-      const fileExtension = path.extname(originalName)
-      const fileName = `stage-${fileStageId}-${timestamp}${fileExtension}`
-
+    // Handle multiple document uploads (optional)
+    let documentPaths: string[] = []
+    if (documentFiles && documentFiles.length > 0) {
       // Upload directory
       const uploadDir = path.join(process.cwd(), "public/uploads/stage-documents")
 
@@ -102,20 +93,39 @@ export async function POST(req: NextRequest) {
         // Directory might already exist, ignore error
       }
 
-      // Save file
-      const filePath = path.join(uploadDir, fileName)
-      await writeFile(filePath, buffer)
+      // Process each file
+      for (let i = 0; i < documentFiles.length; i++) {
+        const documentFile = documentFiles[i]
 
-      // Store relative path for database
-      documentPath = `/uploads/stage-documents/${fileName}`
+        if (documentFile && documentFile.size > 0) {
+          const bytes = await documentFile.arrayBuffer()
+          const buffer = Buffer.from(bytes)
+
+          // Create unique filename
+          const timestamp = Date.now()
+          const originalName = documentFile.name
+          const fileExtension = path.extname(originalName)
+          const fileName = `stage-${fileStageId}-${timestamp}-${i}${fileExtension}`
+
+          // Save file
+          const filePath = path.join(uploadDir, fileName)
+          await writeFile(filePath, buffer)
+
+          // Store relative path
+          documentPaths.push(`/uploads/stage-documents/${fileName}`)
+        }
+      }
     }
+
+    // Convert document paths array to JSON string for storage
+    const documentPathJSON = documentPaths.length > 0 ? JSON.stringify(documentPaths) : null
 
     // Insert stage submission
     const submissionId = await insert(
       `INSERT INTO stage_submissions
        (fileStageId, fileId, submittedBy, documentPath, submissionRemarks, status, companyId)
        VALUES (?, ?, ?, ?, ?, 'pending', ?)`,
-      [fileStageId, fileId, userId, documentPath, submissionRemarks, companyId]
+      [fileStageId, fileId, userId, documentPathJSON, submissionRemarks, companyId]
     )
 
     // Update file_stage to mark as requiring approval
@@ -169,7 +179,8 @@ export async function POST(req: NextRequest) {
       data: {
         submissionId,
         status: 'pending',
-        documentPath
+        documentPaths: documentPaths,
+        documentCount: documentPaths.length
       }
     })
 

@@ -410,16 +410,53 @@ export default function PendingApprovalsPage() {
                     )}
 
                     {submission.documentPath && (
-                      <div className="flex items-center gap-2 text-sm">
-                        <FileText className="h-4 w-4 text-blue-600" />
-                        <a
-                          href={submission.documentPath}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="text-blue-600 hover:underline"
-                        >
-                          View Uploaded Document
-                        </a>
+                      <div className="space-y-2">
+                        <p className="text-sm font-medium flex items-center gap-2">
+                          <FileText className="h-4 w-4 text-blue-600" />
+                          Uploaded Document{(() => {
+                            try {
+                              const paths = JSON.parse(submission.documentPath)
+                              return Array.isArray(paths) && paths.length > 1 ? 's' : ''
+                            } catch {
+                              return ''
+                            }
+                          })()}:
+                        </p>
+                        <div className="space-y-1">
+                          {(() => {
+                            try {
+                              // Try to parse as JSON array (multiple files)
+                              const paths = JSON.parse(submission.documentPath)
+                              if (Array.isArray(paths)) {
+                                return paths.map((docPath, index) => (
+                                  <a
+                                    key={index}
+                                    href={docPath}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center gap-2 text-sm text-blue-600 hover:underline"
+                                  >
+                                    <FileText className="h-3 w-3" />
+                                    {docPath.split('/').pop()}
+                                  </a>
+                                ))
+                              }
+                            } catch {
+                              // If parsing fails, treat as single file (legacy format)
+                              return (
+                                <a
+                                  href={submission.documentPath}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-2 text-sm text-blue-600 hover:underline"
+                                >
+                                  <FileText className="h-3 w-3" />
+                                  View Uploaded Document
+                                </a>
+                              )
+                            }
+                          })()}
+                        </div>
                       </div>
                     )}
                   </div>
@@ -483,6 +520,58 @@ export default function PendingApprovalsPage() {
           </DialogHeader>
 
           <div className="space-y-4 py-4">
+            {/* Show uploaded documents */}
+            {selectedSubmission?.documentPath && (
+              <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900">
+                <p className="text-sm font-medium mb-2 flex items-center gap-2">
+                  <FileText className="h-4 w-4 text-blue-600" />
+                  Uploaded Document{(() => {
+                    try {
+                      const paths = JSON.parse(selectedSubmission.documentPath)
+                      return Array.isArray(paths) && paths.length > 1 ? 's' : ''
+                    } catch {
+                      return ''
+                    }
+                  })()}:
+                </p>
+                <div className="space-y-1">
+                  {(() => {
+                    try {
+                      // Try to parse as JSON array (multiple files)
+                      const paths = JSON.parse(selectedSubmission.documentPath)
+                      if (Array.isArray(paths)) {
+                        return paths.map((docPath, index) => (
+                          <a
+                            key={index}
+                            href={docPath}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="flex items-center gap-2 text-sm text-blue-600 hover:underline bg-white dark:bg-gray-900 p-2 rounded"
+                          >
+                            <FileText className="h-3 w-3" />
+                            {docPath.split('/').pop()}
+                          </a>
+                        ))
+                      }
+                    } catch {
+                      // If parsing fails, treat as single file (legacy format)
+                      return (
+                        <a
+                          href={selectedSubmission.documentPath}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center gap-2 text-sm text-blue-600 hover:underline bg-white dark:bg-gray-900 p-2 rounded"
+                        >
+                          <FileText className="h-3 w-3" />
+                          {selectedSubmission.documentPath.split('/').pop()}
+                        </a>
+                      )
+                    }
+                  })()}
+                </div>
+              </div>
+            )}
+
             <div className="space-y-2">
               <Label htmlFor="reviewRemarks">
                 {approvalAction === 'approve' ? 'Approval Notes (Optional)' : 'Rejection Reason (Required)'}

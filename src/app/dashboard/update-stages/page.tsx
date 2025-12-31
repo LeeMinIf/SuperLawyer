@@ -96,7 +96,7 @@ export default function UpdateStagesPage() {
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
-  const [uploadedDocument, setUploadedDocument] = useState<globalThis.File | null>(null)
+  const [uploadedDocuments, setUploadedDocuments] = useState<globalThis.File[]>([])
 
   // Undo dialog states
   const [undoSubmissionDialog, setUndoSubmissionDialog] = useState<{ open: boolean; submissionId: number | null }>({ open: false, submissionId: null })
@@ -559,8 +559,11 @@ export default function UpdateStagesPage() {
       formDataToSend.append('fileId', selectedFile.id.toString())
       formDataToSend.append('submissionRemarks', formData.remarks || '')
 
-      if (uploadedDocument) {
-        formDataToSend.append('document', uploadedDocument)
+      // Append multiple documents
+      if (uploadedDocuments.length > 0) {
+        uploadedDocuments.forEach((doc, index) => {
+          formDataToSend.append(`documents`, doc)
+        })
       }
 
       console.log('📤 [Submit for Approval] Sending POST request to /api/stages/submit')
@@ -580,14 +583,14 @@ export default function UpdateStagesPage() {
           description: "Stage submitted for approval. Manager Convey will review your submission.",
         })
 
-        // Reset form and file
+        // Reset form and files
         setFormData({
           stageId: "",
           date: new Date().toISOString().split('T')[0],
           status: "Completed",
           remarks: ""
         })
-        setUploadedDocument(null)
+        setUploadedDocuments([])
 
         // Refresh file data
         const fileResponse = await fetch(`/api/files/${selectedFile.id}`)
@@ -1191,27 +1194,48 @@ export default function UpdateStagesPage() {
                                 </p>
                               </div>
 
-                              {/* Document Upload */}
+                              {/* Document Upload - Multiple Files */}
                               <div className="space-y-2">
-                                <Label htmlFor="document">Upload Document (Optional)</Label>
+                                <Label htmlFor="document">Upload Documents (Optional)</Label>
                                 <Input
                                   id="document"
                                   type="file"
+                                  multiple
                                   onChange={(e) => {
-                                    const file = e.target.files?.[0]
-                                    if (file) {
-                                      setUploadedDocument(file)
+                                    const files = Array.from(e.target.files || [])
+                                    if (files.length > 0) {
+                                      setUploadedDocuments(prev => [...prev, ...files])
                                     }
                                   }}
                                   accept=".pdf,.doc,.docx,.jpg,.jpeg,.png"
                                 />
-                                {uploadedDocument && (
-                                  <p className="text-xs text-green-600 dark:text-green-400">
-                                    ✓ Selected: {uploadedDocument.name}
-                                  </p>
+                                {uploadedDocuments.length > 0 && (
+                                  <div className="space-y-1">
+                                    <p className="text-xs font-medium text-green-600 dark:text-green-400">
+                                      ✓ {uploadedDocuments.length} file(s) selected:
+                                    </p>
+                                    <div className="space-y-1 max-h-32 overflow-y-auto">
+                                      {uploadedDocuments.map((file, index) => (
+                                        <div key={index} className="flex items-center justify-between gap-2 text-xs bg-green-50 dark:bg-green-950/20 p-2 rounded border border-green-200 dark:border-green-800">
+                                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                                            <FileText className="h-3 w-3 text-green-600 flex-shrink-0" />
+                                            <span className="truncate text-green-700 dark:text-green-300">{file.name}</span>
+                                          </div>
+                                          <button
+                                            type="button"
+                                            onClick={() => setUploadedDocuments(prev => prev.filter((_, i) => i !== index))}
+                                            className="text-red-600 hover:text-red-700 flex-shrink-0"
+                                            title="Remove file"
+                                          >
+                                            <XCircle className="h-4 w-4" />
+                                          </button>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  </div>
                                 )}
                                 <p className="text-xs text-muted-foreground">
-                                  Upload supporting documents (PDF, DOC, DOCX, JPG, PNG)
+                                  Upload multiple supporting documents (PDF, DOC, DOCX, JPG, PNG)
                                 </p>
                               </div>
                             </>
@@ -1362,27 +1386,70 @@ export default function UpdateStagesPage() {
                                     </div>
                                   )}
 
-                                  {/* Uploaded Document */}
+                                  {/* Uploaded Documents */}
                                   {hasSubmission?.documentPath && (
                                     <div>
-                                      <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Your Document:</p>
-                                      <a
-                                        href={hasSubmission.documentPath}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="flex items-center justify-between gap-2 bg-white dark:bg-gray-800 p-2 rounded border border-gray-200 dark:border-gray-700 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors cursor-pointer group"
-                                      >
-                                        <div className="flex items-center gap-2 flex-1 min-w-0">
-                                          <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
-                                          <span className="text-sm font-medium truncate text-gray-900 dark:text-gray-100">
-                                            {hasSubmission.documentPath.split('/').pop()}
-                                          </span>
-                                        </div>
-                                        <div className="flex items-center gap-1 flex-shrink-0">
-                                          <ExternalLink className="h-3 w-3 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
-                                          <Download className="h-3 w-3 text-blue-600" />
-                                        </div>
-                                      </a>
+                                      <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">
+                                        Your Document{(() => {
+                                          try {
+                                            const paths = JSON.parse(hasSubmission.documentPath)
+                                            return Array.isArray(paths) && paths.length > 1 ? 's' : ''
+                                          } catch {
+                                            return ''
+                                          }
+                                        })()}:
+                                      </p>
+                                      <div className="space-y-2">
+                                        {(() => {
+                                          try {
+                                            // Try to parse as JSON array (multiple files)
+                                            const paths = JSON.parse(hasSubmission.documentPath)
+                                            if (Array.isArray(paths)) {
+                                              return paths.map((docPath, index) => (
+                                                <a
+                                                  key={index}
+                                                  href={docPath}
+                                                  target="_blank"
+                                                  rel="noopener noreferrer"
+                                                  className="flex items-center justify-between gap-2 bg-white dark:bg-gray-800 p-2 rounded border border-gray-200 dark:border-gray-700 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors cursor-pointer group"
+                                                >
+                                                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                                                    <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                                                    <span className="text-sm font-medium truncate text-gray-900 dark:text-gray-100">
+                                                      {docPath.split('/').pop()}
+                                                    </span>
+                                                  </div>
+                                                  <div className="flex items-center gap-1 flex-shrink-0">
+                                                    <ExternalLink className="h-3 w-3 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                    <Download className="h-3 w-3 text-blue-600" />
+                                                  </div>
+                                                </a>
+                                              ))
+                                            }
+                                          } catch {
+                                            // If parsing fails, treat as single file (legacy format)
+                                            return (
+                                              <a
+                                                href={hasSubmission.documentPath}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                className="flex items-center justify-between gap-2 bg-white dark:bg-gray-800 p-2 rounded border border-gray-200 dark:border-gray-700 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors cursor-pointer group"
+                                              >
+                                                <div className="flex items-center gap-2 flex-1 min-w-0">
+                                                  <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                                                  <span className="text-sm font-medium truncate text-gray-900 dark:text-gray-100">
+                                                    {hasSubmission.documentPath.split('/').pop()}
+                                                  </span>
+                                                </div>
+                                                <div className="flex items-center gap-1 flex-shrink-0">
+                                                  <ExternalLink className="h-3 w-3 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                                  <Download className="h-3 w-3 text-blue-600" />
+                                                </div>
+                                              </a>
+                                            )
+                                          }
+                                        })()}
+                                      </div>
                                     </div>
                                   )}
 
@@ -1822,22 +1889,63 @@ export default function UpdateStagesPage() {
 
                     {stageDetailDialog.stage.submission.documentPath && (
                       <div>
-                        <p className="text-muted-foreground text-sm mb-1">Uploaded Document</p>
-                        <a
-                          href={stageDetailDialog.stage.submission.documentPath}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="flex items-center justify-between gap-2 bg-white dark:bg-gray-900 p-3 rounded border hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors cursor-pointer group"
-                        >
-                          <div className="flex items-center gap-2 flex-1 min-w-0">
-                            <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
-                            <span className="text-sm font-medium truncate">{stageDetailDialog.stage.submission.documentPath.split('/').pop()}</span>
-                          </div>
-                          <div className="flex items-center gap-1 flex-shrink-0">
-                            <ExternalLink className="h-4 w-4 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
-                            <Download className="h-4 w-4 text-blue-600" />
-                          </div>
-                        </a>
+                        <p className="text-muted-foreground text-sm mb-1">
+                          Uploaded Document{(() => {
+                            try {
+                              const paths = JSON.parse(stageDetailDialog.stage.submission.documentPath)
+                              return Array.isArray(paths) && paths.length > 1 ? 's' : ''
+                            } catch {
+                              return ''
+                            }
+                          })()}
+                        </p>
+                        <div className="space-y-2">
+                          {(() => {
+                            try {
+                              // Try to parse as JSON array (multiple files)
+                              const paths = JSON.parse(stageDetailDialog.stage.submission.documentPath)
+                              if (Array.isArray(paths)) {
+                                return paths.map((docPath, index) => (
+                                  <a
+                                    key={index}
+                                    href={docPath}
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    className="flex items-center justify-between gap-2 bg-white dark:bg-gray-900 p-3 rounded border hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors cursor-pointer group"
+                                  >
+                                    <div className="flex items-center gap-2 flex-1 min-w-0">
+                                      <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                                      <span className="text-sm font-medium truncate">{docPath.split('/').pop()}</span>
+                                    </div>
+                                    <div className="flex items-center gap-1 flex-shrink-0">
+                                      <ExternalLink className="h-4 w-4 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                      <Download className="h-4 w-4 text-blue-600" />
+                                    </div>
+                                  </a>
+                                ))
+                              }
+                            } catch {
+                              // If parsing fails, treat as single file (legacy format)
+                              return (
+                                <a
+                                  href={stageDetailDialog.stage.submission.documentPath}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center justify-between gap-2 bg-white dark:bg-gray-900 p-3 rounded border hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors cursor-pointer group"
+                                >
+                                  <div className="flex items-center gap-2 flex-1 min-w-0">
+                                    <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                                    <span className="text-sm font-medium truncate">{stageDetailDialog.stage.submission.documentPath.split('/').pop()}</span>
+                                  </div>
+                                  <div className="flex items-center gap-1 flex-shrink-0">
+                                    <ExternalLink className="h-4 w-4 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                    <Download className="h-4 w-4 text-blue-600" />
+                                  </div>
+                                </a>
+                              )
+                            }
+                          })()}
+                        </div>
                       </div>
                     )}
                   </div>
