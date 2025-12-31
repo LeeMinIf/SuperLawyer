@@ -9,9 +9,19 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { FolderOpen, Search, Calendar, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp, Send, Clock, XCircle } from "lucide-react"
+import { FolderOpen, Search, Calendar, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp, Send, Clock, XCircle, Undo2 } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
 import { getFileCategoryByType } from "@/lib/utils"
 
 interface File {
@@ -80,6 +90,10 @@ export default function UpdateStagesPage() {
   const [submitting, setSubmitting] = useState(false)
   const [showGuide, setShowGuide] = useState(false)
   const [uploadedDocument, setUploadedDocument] = useState<globalThis.File | null>(null)
+
+  // Undo dialog states
+  const [undoSubmissionDialog, setUndoSubmissionDialog] = useState<{ open: boolean; submissionId: number | null }>({ open: false, submissionId: null })
+  const [undoStageDialog, setUndoStageDialog] = useState<{ open: boolean; fileStageId: number | null }>({ open: false, fileStageId: null })
 
   // Form state
   const [formData, setFormData] = useState({
@@ -651,6 +665,108 @@ export default function UpdateStagesPage() {
     }
   }
 
+  // Handle undo submission - confirm action
+  async function confirmUndoSubmission() {
+    if (!undoSubmissionDialog.submissionId) return
+
+    try {
+      setSubmitting(true)
+
+      const response = await fetch('/api/stages/submit/undo', {
+        method: 'DELETE',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ submissionId: undoSubmissionDialog.submissionId })
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        toast({
+          title: "Submission Undone",
+          description: "You can now resubmit with updated documents/remarks.",
+        })
+
+        // Refresh file data
+        if (selectedFile) {
+          const fileResponse = await fetch(`/api/files/${selectedFile.id}`)
+          const fileData = await fileResponse.json()
+
+          if (fileData.success) {
+            setSelectedFile(fileData.data)
+            setFiles(prevFiles =>
+              prevFiles.map(f => f.id === selectedFile.id ? fileData.data : f)
+            )
+          }
+        }
+      } else {
+        toast({
+          title: "Error",
+          description: data.error || "Failed to undo submission",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to undo submission",
+        variant: "destructive"
+      })
+    } finally {
+      setSubmitting(false)
+      setUndoSubmissionDialog({ open: false, submissionId: null })
+    }
+  }
+
+  // Handle undo complete stage - confirm action
+  async function confirmUndoCompleteStage() {
+    if (!undoStageDialog.fileStageId || !selectedFile) return
+
+    try {
+      setSubmitting(true)
+
+      const response = await fetch(`/api/files/${selectedFile.id}/stages/undo`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fileStageId: undoStageDialog.fileStageId })
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        toast({
+          title: "Stage Undone",
+          description: data.message || "Stage reverted to In Progress",
+        })
+
+        // Refresh file data
+        const fileResponse = await fetch(`/api/files/${selectedFile.id}`)
+        const fileData = await fileResponse.json()
+
+        if (fileData.success) {
+          setSelectedFile(fileData.data)
+          setFiles(prevFiles =>
+            prevFiles.map(f => f.id === selectedFile.id ? fileData.data : f)
+          )
+        }
+      } else {
+        toast({
+          title: "Error",
+          description: data.error || "Failed to undo complete stage",
+          variant: "destructive"
+        })
+      }
+    } catch (error) {
+      toast({
+        title: "Error",
+        description: "Failed to undo complete stage",
+        variant: "destructive"
+      })
+    } finally {
+      setSubmitting(false)
+      setUndoStageDialog({ open: false, fileStageId: null })
+    }
+  }
+
   // Filter files by search query
   const filteredFiles = files.filter(file =>
     file.refNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
@@ -1110,14 +1226,26 @@ export default function UpdateStagesPage() {
                                   </p>
                                 )}
                               </div>
-                              <Button
-                                type="button"
-                                disabled={true}
-                                className="w-full bg-gray-400 cursor-not-allowed"
-                              >
-                                <CheckCircle2 className="h-4 w-4 mr-2" />
-                                Complete Stage (Waiting for Approval)
-                              </Button>
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                  type="button"
+                                  disabled={true}
+                                  className="bg-gray-400 cursor-not-allowed"
+                                >
+                                  <CheckCircle2 className="h-4 w-4 mr-2" />
+                                  Complete Stage
+                                </Button>
+                                <Button
+                                  type="button"
+                                  onClick={() => hasSubmission && setUndoSubmissionDialog({ open: true, submissionId: hasSubmission.id })}
+                                  variant="outline"
+                                  className="border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20"
+                                  disabled={submitting}
+                                >
+                                  <Undo2 className="h-4 w-4 mr-2" />
+                                  Undo Submission
+                                </Button>
+                              </div>
                             </div>
                           )}
 
@@ -1136,24 +1264,36 @@ export default function UpdateStagesPage() {
                                   </p>
                                 )}
                               </div>
-                              <Button
-                                type="submit"
-                                onClick={handleUpdateStage}
-                                className="w-full bg-green-600 hover:bg-green-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
-                                disabled={submitting || !selectedFile.submittedToPIC}
-                              >
-                                {submitting ? (
-                                  <>
-                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                                    Completing Stage...
-                                  </>
-                                ) : (
-                                  <>
-                                    <CheckCircle2 className="h-4 w-4 mr-2" />
-                                    Complete Stage
-                                  </>
-                                )}
-                              </Button>
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                  type="submit"
+                                  onClick={handleUpdateStage}
+                                  className="bg-green-600 hover:bg-green-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
+                                  disabled={submitting || !selectedFile.submittedToPIC}
+                                >
+                                  {submitting ? (
+                                    <>
+                                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                                      Completing...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CheckCircle2 className="h-4 w-4 mr-2" />
+                                      Complete Stage
+                                    </>
+                                  )}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  onClick={() => hasSubmission && setUndoSubmissionDialog({ open: true, submissionId: hasSubmission.id })}
+                                  variant="outline"
+                                  className="border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20"
+                                  disabled={submitting}
+                                >
+                                  <Undo2 className="h-4 w-4 mr-2" />
+                                  Undo Approval
+                                </Button>
+                              </div>
                             </div>
                           )}
 
@@ -1175,24 +1315,36 @@ export default function UpdateStagesPage() {
                                   Please address the issues and resubmit.
                                 </p>
                               </div>
-                              <Button
-                                type="button"
-                                onClick={handleSubmitForApproval}
-                                className="w-full bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
-                                disabled={submitting || !selectedFile.submittedToPIC}
-                              >
-                                {submitting ? (
-                                  <>
-                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                                    Resubmitting...
-                                  </>
-                                ) : (
-                                  <>
-                                    <Send className="h-4 w-4 mr-2" />
-                                    Resubmit for Approval
-                                  </>
-                                )}
-                              </Button>
+                              <div className="grid grid-cols-2 gap-2">
+                                <Button
+                                  type="button"
+                                  onClick={handleSubmitForApproval}
+                                  className="bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
+                                  disabled={submitting || !selectedFile.submittedToPIC}
+                                >
+                                  {submitting ? (
+                                    <>
+                                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                                      Resubmitting...
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Send className="h-4 w-4 mr-2" />
+                                      Resubmit
+                                    </>
+                                  )}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  onClick={() => hasSubmission && setUndoSubmissionDialog({ open: true, submissionId: hasSubmission.id })}
+                                  variant="outline"
+                                  className="border-orange-500 text-orange-600 hover:bg-orange-50 dark:hover:bg-orange-950/20"
+                                  disabled={submitting}
+                                >
+                                  <Undo2 className="h-4 w-4 mr-2" />
+                                  Undo Rejection
+                                </Button>
+                              </div>
                             </div>
                           )}
 
@@ -1240,45 +1392,69 @@ export default function UpdateStagesPage() {
                   {selectedFile.fileStages && selectedFile.fileStages.length > 0 ? (
                     <div className="space-y-3">
                       {/* Sort stages by sequenceOrder before displaying */}
-                      {[...selectedFile.fileStages]
-                        .sort((a, b) => (a.stage.sequenceOrder || 0) - (b.stage.sequenceOrder || 0))
-                        .map((stage, index) => (
-                        <div
-                          key={stage.id}
-                          className="flex items-start gap-3 p-3 rounded-lg border border-border"
-                        >
-                          <div className={`mt-0.5 rounded-full p-1 ${
-                            stage.status === 'Completed' ? 'bg-green-100 text-green-600' :
-                            stage.status === 'In Progress' ? 'bg-blue-100 text-blue-600' :
-                            stage.status === 'Overdue' ? 'bg-red-100 text-red-600' :
-                            'bg-gray-100 text-gray-600'
-                          }`}>
-                            {stage.status === 'Completed' ? (
-                              <CheckCircle2 className="h-4 w-4" />
-                            ) : (
-                              <AlertCircle className="h-4 w-4" />
-                            )}
-                          </div>
-                          <div className="flex-1">
-                            <div className="flex items-start justify-between">
-                              <h4 className="font-medium text-foreground">{stage.stage.stageName}</h4>
-                              <Badge variant="outline" className="text-xs">
-                                {stage.status}
-                              </Badge>
+                      {(() => {
+                        const sortedStages = [...selectedFile.fileStages]
+                          .sort((a, b) => (a.stage.sequenceOrder || 0) - (b.stage.sequenceOrder || 0))
+
+                        // Find the latest completed stage (last in sequence with status "Completed")
+                        const latestCompletedStageIndex = sortedStages.reduce((latestIndex, stage, index) => {
+                          return stage.status === 'Completed' ? index : latestIndex
+                        }, -1)
+
+                        return sortedStages.map((stage, index) => (
+                          <div
+                            key={stage.id}
+                            className="flex items-start gap-3 p-3 rounded-lg border border-border"
+                          >
+                            <div className={`mt-0.5 rounded-full p-1 ${
+                              stage.status === 'Completed' ? 'bg-green-100 text-green-600' :
+                              stage.status === 'In Progress' ? 'bg-blue-100 text-blue-600' :
+                              stage.status === 'Overdue' ? 'bg-red-100 text-red-600' :
+                              'bg-gray-100 text-gray-600'
+                            }`}>
+                              {stage.status === 'Completed' ? (
+                                <CheckCircle2 className="h-4 w-4" />
+                              ) : (
+                                <AlertCircle className="h-4 w-4" />
+                              )}
                             </div>
-                            <p className="text-xs text-muted-foreground mt-1">
-                              {stage.completedDate ? new Date(stage.completedDate).toLocaleDateString('en-MY') :
-                               stage.startDate ? new Date(stage.startDate).toLocaleDateString('en-MY') :
-                               'No date'}
-                            </p>
-                            {stage.remarks && (
-                              <p className="text-sm text-muted-foreground mt-2 italic">
-                                {stage.remarks}
-                              </p>
-                            )}
+                            <div className="flex-1">
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="flex-1">
+                                  <h4 className="font-medium text-foreground">{stage.stage.stageName}</h4>
+                                  <p className="text-xs text-muted-foreground mt-1">
+                                    {stage.completedDate ? new Date(stage.completedDate).toLocaleDateString('en-MY') :
+                                     stage.startDate ? new Date(stage.startDate).toLocaleDateString('en-MY') :
+                                     'No date'}
+                                  </p>
+                                  {stage.remarks && (
+                                    <p className="text-sm text-muted-foreground mt-2 italic">
+                                      {stage.remarks}
+                                    </p>
+                                  )}
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <Badge variant="outline" className="text-xs">
+                                    {stage.status}
+                                  </Badge>
+                                  {/* Show undo button ONLY for the latest completed stage */}
+                                  {stage.status === 'Completed' && index === latestCompletedStageIndex && (
+                                    <Button
+                                      size="sm"
+                                      variant="ghost"
+                                      onClick={() => setUndoStageDialog({ open: true, fileStageId: stage.id })}
+                                      className="h-6 w-6 p-0 text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                      title="Undo this completed stage"
+                                    >
+                                      <Undo2 className="h-3 w-3" />
+                                    </Button>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
                           </div>
-                        </div>
-                      ))}
+                        ))
+                      })()}
                     </div>
                   ) : (
                     <div className="text-center py-8">
@@ -1304,6 +1480,67 @@ export default function UpdateStagesPage() {
           )}
         </div>
       </div>
+
+      {/* Undo Submission Dialog */}
+      <AlertDialog open={undoSubmissionDialog.open} onOpenChange={(open) => setUndoSubmissionDialog({ open, submissionId: null })}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Undo2 className="h-5 w-5 text-orange-600" />
+              Undo Submission?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-2 pt-2">
+                <p>This will delete your current submission and allow you to resubmit with new documents or remarks.</p>
+                <p className="text-sm font-medium">Do you want to continue?</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={submitting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmUndoSubmission}
+              disabled={submitting}
+              className="bg-orange-600 hover:bg-orange-700"
+            >
+              {submitting ? "Undoing..." : "Yes, Undo Submission"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Undo Complete Stage Dialog */}
+      <AlertDialog open={undoStageDialog.open} onOpenChange={(open) => setUndoStageDialog({ open, fileStageId: null })}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2">
+              <Undo2 className="h-5 w-5 text-orange-600" />
+              Undo Completed Stage?
+            </AlertDialogTitle>
+            <AlertDialogDescription asChild>
+              <div className="space-y-3 pt-2">
+                <p>This action will:</p>
+                <ul className="list-disc list-inside space-y-1 text-sm">
+                  <li>Revert this stage to &quot;In Progress&quot;</li>
+                  <li>Delete all next stages (if any)</li>
+                  <li>Remove stage submissions</li>
+                </ul>
+                <p className="text-sm font-medium pt-2">You will need to complete this stage again. Do you want to continue?</p>
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={submitting}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={confirmUndoCompleteStage}
+              disabled={submitting}
+              className="bg-orange-600 hover:bg-orange-700"
+            >
+              {submitting ? "Undoing..." : "Yes, Undo Stage"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }
