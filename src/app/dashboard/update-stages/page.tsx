@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
-import { FolderOpen, Search, Calendar, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp, Send, Clock, XCircle, Undo2, FileText, User, Eye } from "lucide-react"
+import { FolderOpen, Search, Calendar, ListChecks, ArrowRight, CheckCircle2, AlertCircle, Info, ChevronDown, ChevronUp, Send, Clock, XCircle, Undo2, FileText, User, Eye, Download, ExternalLink } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from "@/components/ui/collapsible"
 import {
@@ -1308,8 +1308,9 @@ export default function UpdateStagesPage() {
                           )}
 
                           {submissionStatus === 'rejected' && (
-                            <div className="space-y-2">
-                              <div className="p-4 rounded-lg border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/20 mb-3">
+                            <div className="space-y-3">
+                              {/* Rejection Alert */}
+                              <div className="p-4 rounded-lg border border-red-200 bg-red-50 dark:border-red-900 dark:bg-red-950/20">
                                 <div className="flex items-center gap-2 mb-2">
                                   <XCircle className="h-5 w-5 text-red-600 dark:text-red-400" />
                                   <span className="font-medium text-red-900 dark:text-red-100">
@@ -1317,14 +1318,93 @@ export default function UpdateStagesPage() {
                                   </span>
                                 </div>
                                 {hasSubmission?.reviewRemarks && (
-                                  <p className="text-sm text-red-700 dark:text-red-300">
-                                    Reason: {hasSubmission.reviewRemarks}
-                                  </p>
+                                  <div className="mt-3">
+                                    <p className="text-xs font-medium text-red-900 dark:text-red-100 mb-1">Manager's Feedback:</p>
+                                    <p className="text-sm text-red-700 dark:text-red-300 bg-white dark:bg-gray-900 p-2 rounded border border-red-300">
+                                      {hasSubmission.reviewRemarks}
+                                    </p>
+                                  </div>
                                 )}
-                                <p className="text-xs text-red-600 dark:text-red-400 mt-2">
-                                  Click "Clear & Resubmit" to upload new documents and try again.
+                                <p className="text-xs text-red-600 dark:text-red-400 mt-3">
+                                  Review your previous submission below, then click "Clear & Resubmit" to try again.
                                 </p>
                               </div>
+
+                              {/* Rejected Submission Details */}
+                              <div className="p-4 rounded-lg border border-gray-300 bg-gray-50 dark:border-gray-700 dark:bg-gray-900/50">
+                                <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3 flex items-center gap-2">
+                                  <Info className="h-4 w-4" />
+                                  Your Previous Submission (Rejected)
+                                </h4>
+
+                                <div className="space-y-3">
+                                  {/* Submission Date */}
+                                  <div>
+                                    <p className="text-xs text-gray-600 dark:text-gray-400">Submitted On:</p>
+                                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                                      {hasSubmission?.submittedAt && new Date(hasSubmission.submittedAt).toLocaleString('en-MY', {
+                                        year: 'numeric',
+                                        month: 'short',
+                                        day: 'numeric',
+                                        hour: '2-digit',
+                                        minute: '2-digit'
+                                      })}
+                                    </p>
+                                  </div>
+
+                                  {/* Your Remarks */}
+                                  {hasSubmission?.submissionRemarks && (
+                                    <div>
+                                      <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Your Remarks:</p>
+                                      <p className="text-sm text-gray-700 dark:text-gray-300 bg-white dark:bg-gray-800 p-2 rounded border border-gray-200 dark:border-gray-700 italic">
+                                        {hasSubmission.submissionRemarks}
+                                      </p>
+                                    </div>
+                                  )}
+
+                                  {/* Uploaded Document */}
+                                  {hasSubmission?.documentPath && (
+                                    <div>
+                                      <p className="text-xs text-gray-600 dark:text-gray-400 mb-1">Your Document:</p>
+                                      <a
+                                        href={hasSubmission.documentPath}
+                                        target="_blank"
+                                        rel="noopener noreferrer"
+                                        className="flex items-center justify-between gap-2 bg-white dark:bg-gray-800 p-2 rounded border border-gray-200 dark:border-gray-700 hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors cursor-pointer group"
+                                      >
+                                        <div className="flex items-center gap-2 flex-1 min-w-0">
+                                          <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                                          <span className="text-sm font-medium truncate text-gray-900 dark:text-gray-100">
+                                            {hasSubmission.documentPath.split('/').pop()}
+                                          </span>
+                                        </div>
+                                        <div className="flex items-center gap-1 flex-shrink-0">
+                                          <ExternalLink className="h-3 w-3 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+                                          <Download className="h-3 w-3 text-blue-600" />
+                                        </div>
+                                      </a>
+                                    </div>
+                                  )}
+
+                                  {/* Rejected Date */}
+                                  {hasSubmission?.reviewedAt && (
+                                    <div>
+                                      <p className="text-xs text-gray-600 dark:text-gray-400">Rejected On:</p>
+                                      <p className="text-sm font-medium text-red-600 dark:text-red-400">
+                                        {new Date(hasSubmission.reviewedAt).toLocaleString('en-MY', {
+                                          year: 'numeric',
+                                          month: 'short',
+                                          day: 'numeric',
+                                          hour: '2-digit',
+                                          minute: '2-digit'
+                                        })}
+                                      </p>
+                                    </div>
+                                  )}
+                                </div>
+                              </div>
+
+                              {/* Clear & Resubmit Button */}
                               <Button
                                 type="button"
                                 onClick={() => hasSubmission && setUndoSubmissionDialog({ open: true, submissionId: hasSubmission.id })}
@@ -1743,10 +1823,21 @@ export default function UpdateStagesPage() {
                     {stageDetailDialog.stage.submission.documentPath && (
                       <div>
                         <p className="text-muted-foreground text-sm mb-1">Uploaded Document</p>
-                        <div className="flex items-center gap-2 bg-white dark:bg-gray-900 p-3 rounded border">
-                          <FileText className="h-4 w-4 text-blue-600" />
-                          <span className="text-sm font-medium">{stageDetailDialog.stage.submission.documentPath.split('/').pop()}</span>
-                        </div>
+                        <a
+                          href={stageDetailDialog.stage.submission.documentPath}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="flex items-center justify-between gap-2 bg-white dark:bg-gray-900 p-3 rounded border hover:border-blue-400 hover:bg-blue-50 dark:hover:bg-blue-950/20 transition-colors cursor-pointer group"
+                        >
+                          <div className="flex items-center gap-2 flex-1 min-w-0">
+                            <FileText className="h-4 w-4 text-blue-600 flex-shrink-0" />
+                            <span className="text-sm font-medium truncate">{stageDetailDialog.stage.submission.documentPath.split('/').pop()}</span>
+                          </div>
+                          <div className="flex items-center gap-1 flex-shrink-0">
+                            <ExternalLink className="h-4 w-4 text-blue-600 opacity-0 group-hover:opacity-100 transition-opacity" />
+                            <Download className="h-4 w-4 text-blue-600" />
+                          </div>
+                        </a>
                       </div>
                     )}
                   </div>
