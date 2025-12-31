@@ -52,9 +52,10 @@ export async function POST(req: NextRequest) {
 
     // Verify file stage exists and belongs to this company
     const fileStage = await queryOne(
-      `SELECT fs.*, f.refNumber, f.companyId
+      `SELECT fs.*, f.refNumber, f.companyId, sm.stageName, sm.stageCode
        FROM file_stages fs
        JOIN files f ON fs.fileId = f.id
+       JOIN stage_masters sm ON fs.stageId = sm.id
        WHERE fs.id = ? AND f.companyId = ?`,
       [fileStageId, companyId]
     )
@@ -149,7 +150,7 @@ export async function POST(req: NextRequest) {
     )
 
     // Get stage name for notification
-    const stageName = fileStage.stageName || `Stage ${fileStage.stageNumber}`
+    const stageName = fileStage.stageName || fileStage.stageCode || 'the stage'
 
     // Create notifications for all Manager Conveyancing users
     if (managers.length > 0) {

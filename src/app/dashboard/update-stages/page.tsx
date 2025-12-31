@@ -1289,7 +1289,7 @@ export default function UpdateStagesPage() {
                                 <div className="flex items-center gap-2">
                                   <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400" />
                                   <span className="text-sm font-medium text-green-900 dark:text-green-100">
-                                    Submission Approved!
+                                    Submission Approved by Manager!
                                   </span>
                                 </div>
                                 {hasSubmission?.reviewRemarks && (
@@ -1297,37 +1297,29 @@ export default function UpdateStagesPage() {
                                     Manager notes: {hasSubmission.reviewRemarks}
                                   </p>
                                 )}
+                                <p className="text-xs text-green-600 dark:text-green-400 mt-2 ml-6">
+                                  You can now complete this stage.
+                                </p>
                               </div>
-                              <div className="grid grid-cols-2 gap-2">
-                                <Button
-                                  type="submit"
-                                  onClick={handleUpdateStage}
-                                  className="bg-green-600 hover:bg-green-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
-                                  disabled={submitting || !selectedFile.submittedToPIC}
-                                >
-                                  {submitting ? (
-                                    <>
-                                      <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                                      Completing...
-                                    </>
-                                  ) : (
-                                    <>
-                                      <CheckCircle2 className="h-4 w-4 mr-2" />
-                                      Complete Stage
-                                    </>
-                                  )}
-                                </Button>
-                                <Button
-                                  type="button"
-                                  onClick={() => hasSubmission && setUndoSubmissionDialog({ open: true, submissionId: hasSubmission.id })}
-                                  variant="outline"
-                                  className="border-orange-500 text-orange-600 hover:bg-orange-50 hover:scale-105 active:scale-95 dark:hover:bg-orange-950/20 transition-all duration-200"
-                                  disabled={submitting}
-                                >
-                                  <Undo2 className="h-4 w-4 mr-2" />
-                                  Clear & Resubmit
-                                </Button>
-                              </div>
+                              {/* Only show Complete Stage button for approved submissions */}
+                              <Button
+                                type="submit"
+                                onClick={handleUpdateStage}
+                                className="w-full bg-green-600 hover:bg-green-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
+                                disabled={submitting || !selectedFile.submittedToPIC}
+                              >
+                                {submitting ? (
+                                  <>
+                                    <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
+                                    Completing...
+                                  </>
+                                ) : (
+                                  <>
+                                    <CheckCircle2 className="h-4 w-4 mr-2" />
+                                    Complete Stage
+                                  </>
+                                )}
+                              </Button>
                             </div>
                           )}
 
@@ -1537,6 +1529,15 @@ export default function UpdateStagesPage() {
                           return stage.status === 'Completed' ? index : latestIndex
                         }, -1)
 
+                        // Check if there are any approved submissions AFTER the latest completed stage
+                        const hasApprovedStageAfter = latestCompletedStageIndex !== -1 && sortedStages.some((stage, index) => {
+                          return index > latestCompletedStageIndex &&
+                                 stage.submission?.status === 'approved'
+                        })
+
+                        // Can only undo if there are NO approved stages after this one
+                        const canUndoLatestCompletedStage = !hasApprovedStageAfter
+
                         return sortedStages.map((stage, index) => {
                           const hasRejectedSubmission = stage.status === 'In Progress' && stage.submission?.status === 'rejected'
                           const isClickable = stage.status === 'Completed' || hasRejectedSubmission
@@ -1599,8 +1600,8 @@ export default function UpdateStagesPage() {
                                   <Badge variant="outline" className="text-xs">
                                     {stage.status}
                                   </Badge>
-                                  {/* Show undo button ONLY for the latest completed stage */}
-                                  {stage.status === 'Completed' && index === latestCompletedStageIndex && (
+                                  {/* Show undo button ONLY for the latest completed stage if no approved stages after it */}
+                                  {stage.status === 'Completed' && index === latestCompletedStageIndex && canUndoLatestCompletedStage && (
                                     <Button
                                       size="sm"
                                       variant="ghost"
@@ -1608,7 +1609,7 @@ export default function UpdateStagesPage() {
                                         e.stopPropagation()
                                         setUndoStageDialog({ open: true, fileStageId: stage.id })
                                       }}
-                                      className="h-6 w-6 p-0 text-orange-600 hover:text-orange-700 hover:bg-orange-50"
+                                      className="h-6 w-6 p-0 text-orange-600 hover:text-orange-700 hover:bg-orange-50 cursor-pointer"
                                       title="Undo this completed stage"
                                     >
                                       <Undo2 className="h-3 w-3" />

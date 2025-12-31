@@ -48,6 +48,7 @@ export async function GET(req: NextRequest) {
         f.fileType,
         sm.stageName,
         sm.stageCode,
+        sm.sequenceOrder,
         submitter.name AS submittedByName,
         submitter.email AS submittedByEmail,
         reviewer.name AS reviewedByName,
@@ -90,7 +91,8 @@ export async function GET(req: NextRequest) {
         },
         stage: {
           stageName: sub.stageName,
-          stageCode: sub.stageCode
+          stageCode: sub.stageCode,
+          sequenceOrder: sub.sequenceOrder
         },
         submitter: {
           name: sub.submittedByName,

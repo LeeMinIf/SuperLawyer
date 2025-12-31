@@ -10,7 +10,7 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { Badge } from "@/components/ui/badge"
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogFooter } from "@/components/ui/dialog"
-import { Clock, CheckCircle2, XCircle, FileText, User, Calendar, AlertTriangle, Search, Filter } from "lucide-react"
+import { Clock, CheckCircle2, XCircle, FileText, User, Calendar, AlertTriangle, Search, Filter, ChevronDown, ChevronUp } from "lucide-react"
 import { useToast } from "@/hooks/use-toast"
 
 interface PendingSubmission {
@@ -32,6 +32,7 @@ interface PendingSubmission {
   stage: {
     stageName: string
     stageCode: string
+    sequenceOrder: number
   }
   submitter: {
     name: string
@@ -57,6 +58,10 @@ export default function PendingApprovalsPage() {
   const [showApprovalModal, setShowApprovalModal] = useState(false)
   const [approvalAction, setApprovalAction] = useState<'approve' | 'reject'>('approve')
   const [reviewRemarks, setReviewRemarks] = useState("")
+
+  // Document expansion state (track which submissions have expanded docs)
+  const [expandedDocs, setExpandedDocs] = useState<Set<number>>(new Set())
+  const [modalDocsExpanded, setModalDocsExpanded] = useState(false)
 
   // Stats
   const [stats, setStats] = useState({
@@ -175,6 +180,7 @@ export default function PendingApprovalsPage() {
     setSelectedSubmission(submission)
     setApprovalAction(action)
     setReviewRemarks("")
+    setModalDocsExpanded(false) // Reset modal docs to collapsed
     setShowApprovalModal(true)
   }
 
@@ -381,7 +387,10 @@ export default function PendingApprovalsPage() {
                       <div className="flex items-center gap-2">
                         <FileText className="h-4 w-4 text-muted-foreground" />
                         <span className="font-medium">Stage:</span>
-                        <span>{submission.stage.stageName}</span>
+                        <span>
+                          <Badge variant="outline" className="mr-2">#{submission.stage.sequenceOrder}</Badge>
+                          {submission.stage.stageName}
+                        </span>
                       </div>
                       <div className="flex items-center gap-2">
                         <User className="h-4 w-4 text-muted-foreground" />
@@ -409,56 +418,71 @@ export default function PendingApprovalsPage() {
                       </div>
                     )}
 
-                    {submission.documentPath && (
-                      <div className="space-y-2">
-                        <p className="text-sm font-medium flex items-center gap-2">
-                          <FileText className="h-4 w-4 text-blue-600" />
-                          Uploaded Document{(() => {
-                            try {
-                              const paths = JSON.parse(submission.documentPath)
-                              return Array.isArray(paths) && paths.length > 1 ? 's' : ''
-                            } catch {
-                              return ''
-                            }
-                          })()}:
-                        </p>
-                        <div className="space-y-1">
-                          {(() => {
-                            try {
-                              // Try to parse as JSON array (multiple files)
-                              const paths = JSON.parse(submission.documentPath)
-                              if (Array.isArray(paths)) {
-                                return paths.map((docPath, index) => (
-                                  <a
-                                    key={index}
-                                    href={docPath}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="flex items-center gap-2 text-sm text-blue-600 hover:underline"
-                                  >
-                                    <FileText className="h-3 w-3" />
-                                    {docPath.split('/').pop()}
-                                  </a>
-                                ))
+                    {submission.documentPath && (() => {
+                      const isExpanded = expandedDocs.has(submission.id)
+                      let docPaths: string[] = []
+                      let docCount = 0
+
+                      try {
+                        const parsed = JSON.parse(submission.documentPath)
+                        if (Array.isArray(parsed)) {
+                          docPaths = parsed
+                          docCount = parsed.length
+                        } else {
+                          docPaths = [submission.documentPath]
+                          docCount = 1
+                        }
+                      } catch {
+                        docPaths = [submission.documentPath]
+                        docCount = 1
+                      }
+
+                      return (
+                        <div className="space-y-2">
+                          {/* Collapsible Header */}
+                          <button
+                            onClick={() => {
+                              const newExpanded = new Set(expandedDocs)
+                              if (isExpanded) {
+                                newExpanded.delete(submission.id)
+                              } else {
+                                newExpanded.add(submission.id)
                               }
-                            } catch {
-                              // If parsing fails, treat as single file (legacy format)
-                              return (
+                              setExpandedDocs(newExpanded)
+                            }}
+                            className="flex items-center gap-2 text-sm font-medium hover:text-blue-600 transition-colors"
+                          >
+                            <FileText className="h-4 w-4 text-blue-600" />
+                            <span>
+                              {docCount} Document{docCount > 1 ? 's' : ''} Uploaded
+                            </span>
+                            {isExpanded ? (
+                              <ChevronUp className="h-4 w-4 text-blue-600" />
+                            ) : (
+                              <ChevronDown className="h-4 w-4 text-blue-600" />
+                            )}
+                          </button>
+
+                          {/* Collapsible Content */}
+                          {isExpanded && (
+                            <div className="space-y-1 pl-6 animate-in slide-in-from-top-2">
+                              {docPaths.map((docPath, index) => (
                                 <a
-                                  href={submission.documentPath}
+                                  key={index}
+                                  href={docPath}
                                   target="_blank"
                                   rel="noopener noreferrer"
                                   className="flex items-center gap-2 text-sm text-blue-600 hover:underline"
                                 >
                                   <FileText className="h-3 w-3" />
-                                  View Uploaded Document
+                                  {docPath.split('/').pop()}
                                 </a>
-                              )
-                            }
-                          })()}
+                              ))}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                    )}
+                      )
+                    })()}
                   </div>
 
                   {/* Right Side - Actions */}
@@ -513,7 +537,7 @@ export default function PendingApprovalsPage() {
             <DialogDescription>
               {selectedSubmission && (
                 <span>
-                  {selectedSubmission.file.refNumber} - {selectedSubmission.stage.stageName}
+                  {selectedSubmission.file.refNumber} - Stage #{selectedSubmission.stage.sequenceOrder}: {selectedSubmission.stage.stageName}
                 </span>
               )}
             </DialogDescription>
@@ -521,56 +545,62 @@ export default function PendingApprovalsPage() {
 
           <div className="space-y-4 py-4">
             {/* Show uploaded documents */}
-            {selectedSubmission?.documentPath && (
-              <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900">
-                <p className="text-sm font-medium mb-2 flex items-center gap-2">
-                  <FileText className="h-4 w-4 text-blue-600" />
-                  Uploaded Document{(() => {
-                    try {
-                      const paths = JSON.parse(selectedSubmission.documentPath)
-                      return Array.isArray(paths) && paths.length > 1 ? 's' : ''
-                    } catch {
-                      return ''
-                    }
-                  })()}:
-                </p>
-                <div className="space-y-1">
-                  {(() => {
-                    try {
-                      // Try to parse as JSON array (multiple files)
-                      const paths = JSON.parse(selectedSubmission.documentPath)
-                      if (Array.isArray(paths)) {
-                        return paths.map((docPath, index) => (
-                          <a
-                            key={index}
-                            href={docPath}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="flex items-center gap-2 text-sm text-blue-600 hover:underline bg-white dark:bg-gray-900 p-2 rounded"
-                          >
-                            <FileText className="h-3 w-3" />
-                            {docPath.split('/').pop()}
-                          </a>
-                        ))
-                      }
-                    } catch {
-                      // If parsing fails, treat as single file (legacy format)
-                      return (
+            {selectedSubmission?.documentPath && (() => {
+              let docPaths: string[] = []
+              let docCount = 0
+
+              try {
+                const parsed = JSON.parse(selectedSubmission.documentPath)
+                if (Array.isArray(parsed)) {
+                  docPaths = parsed
+                  docCount = parsed.length
+                } else {
+                  docPaths = [selectedSubmission.documentPath]
+                  docCount = 1
+                }
+              } catch {
+                docPaths = [selectedSubmission.documentPath]
+                docCount = 1
+              }
+
+              return (
+                <div className="p-3 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900 space-y-2">
+                  {/* Collapsible Header */}
+                  <button
+                    onClick={() => setModalDocsExpanded(!modalDocsExpanded)}
+                    className="flex items-center gap-2 text-sm font-medium hover:text-blue-700 transition-colors w-full"
+                  >
+                    <FileText className="h-4 w-4 text-blue-600" />
+                    <span>
+                      {docCount} Document{docCount > 1 ? 's' : ''} Uploaded
+                    </span>
+                    {modalDocsExpanded ? (
+                      <ChevronUp className="h-4 w-4 text-blue-600 ml-auto" />
+                    ) : (
+                      <ChevronDown className="h-4 w-4 text-blue-600 ml-auto" />
+                    )}
+                  </button>
+
+                  {/* Collapsible Content */}
+                  {modalDocsExpanded && (
+                    <div className="space-y-1 animate-in slide-in-from-top-2">
+                      {docPaths.map((docPath, index) => (
                         <a
-                          href={selectedSubmission.documentPath}
+                          key={index}
+                          href={docPath}
                           target="_blank"
                           rel="noopener noreferrer"
                           className="flex items-center gap-2 text-sm text-blue-600 hover:underline bg-white dark:bg-gray-900 p-2 rounded"
                         >
                           <FileText className="h-3 w-3" />
-                          {selectedSubmission.documentPath.split('/').pop()}
+                          {docPath.split('/').pop()}
                         </a>
-                      )
-                    }
-                  })()}
+                      ))}
+                    </div>
+                  )}
                 </div>
-              </div>
-            )}
+              )
+            })()}
 
             <div className="space-y-2">
               <Label htmlFor="reviewRemarks">
