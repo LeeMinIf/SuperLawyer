@@ -50,8 +50,6 @@ const fileEditSchema = z.object({
   pic: z.string().optional(),
   dof: z.string().optional(),
   handoverDate: z.string().optional(),
-  denningNumber: z.string().optional(),
-  quotationNumber: z.string().optional(),
   fileStatus: z.string().optional(),
 
   // Client Information
@@ -229,8 +227,6 @@ export default function FileEditPage() {
           pic: file.pic || "",
           dof: formatDate(file.dof),
           handoverDate: formatDate(file.handoverDate),
-          denningNumber: file.denningNumber || "",
-          quotationNumber: file.quotationNumber || "",
           fileStatus: file.fileStatus || "",
 
           // Client Information
@@ -322,8 +318,6 @@ export default function FileEditPage() {
         pic: data.pic,
         dof: data.dof,
         handoverDate: data.handoverDate,
-        denningNumber: data.denningNumber,
-        quotationNumber: data.quotationNumber,
         fileStatus: data.fileStatus,
         typeOfMatter: data.typeOfMatter,
         projectName: data.projectName,
@@ -380,6 +374,8 @@ export default function FileEditPage() {
         },
       }
 
+      console.log('📤 Sending file update request:', updateData)
+
       const response = await fetch(`/api/files/${fileId}/update`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -387,15 +383,19 @@ export default function FileEditPage() {
       })
 
       const result = await response.json()
+      console.log('📥 File update response:', result)
 
       if (!response.ok) {
+        console.error('❌ Response not OK:', response.status, result)
         throw new Error(result.error || "Failed to update file")
       }
 
       if (result.success) {
+        console.log('✅ File updated successfully!')
         toast.success("File updated successfully")
         router.push(`/dashboard/files/${fileId}`)
       } else {
+        console.error('❌ Update failed:', result)
         throw new Error(result.error || "Failed to update file")
       }
     } catch (err) {
@@ -598,36 +598,6 @@ export default function FileEditPage() {
                       <FormLabel>Handover Date</FormLabel>
                       <FormControl>
                         <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Denning Number */}
-                <FormField
-                  control={form.control}
-                  name="denningNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Denning Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Enter denning number" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Quotation Number */}
-                <FormField
-                  control={form.control}
-                  name="quotationNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Quotation Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Enter quotation number" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1381,7 +1351,7 @@ export default function FileEditPage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => router.push('/dashboard/files')}
+              onClick={() => router.push(`/dashboard/files/${fileId}`)}
               disabled={isSubmitting}
               className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
             >

@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select"
+import { useToast } from "@/hooks/use-toast"
 
 // Validation schema
 const clientFormSchema = z.object({
@@ -49,6 +50,7 @@ interface ClientFormProps {
 
 export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
   const router = useRouter()
+  const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const { data: session } = useSession()
   const [companies, setCompanies] = useState<Company[]>([])
@@ -113,6 +115,11 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
       const result = await response.json()
 
       if (result.success) {
+        toast({
+          title: "Success",
+          description: mode === "create" ? "Client created successfully" : "Client updated successfully",
+        })
+
         // Redirect to clients list page after create, or back to detail page after edit
         if (mode === "create") {
           router.push("/dashboard/clients")
@@ -121,11 +128,19 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
         }
         router.refresh()
       } else {
-        alert(`Failed to ${mode} client: ${result.error}`)
+        toast({
+          title: "Error",
+          description: result.error || `Failed to ${mode} client`,
+          variant: "destructive"
+        })
       }
     } catch (error) {
       console.error(`Error ${mode}ing client:`, error)
-      alert(`An error occurred while ${mode}ing the client`)
+      toast({
+        title: "Error",
+        description: `An error occurred while ${mode}ing the client`,
+        variant: "destructive"
+      })
     } finally {
       setLoading(false)
     }

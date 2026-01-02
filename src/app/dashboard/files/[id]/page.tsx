@@ -119,6 +119,12 @@ export default function FileDetailsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Determine back URL based on user role
+  const userRole = session?.user?.role
+  const backUrl = (userRole === 'PIC' || userRole === 'PIC Convey')
+    ? '/dashboard/my-files'
+    : '/dashboard/files'
+
   // Redirect if not authenticated
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -223,7 +229,7 @@ export default function FileDetailsPage() {
           <h1 className="text-2xl font-bold text-red-600 mb-4">Error</h1>
           <p className="text-muted-foreground mb-4">{error}</p>
           <Button asChild>
-            <Link href="/dashboard/files">
+            <Link href={backUrl}>
               <ArrowLeft className="mr-2 h-4 w-4" />
               Back to Files
             </Link>
@@ -243,7 +249,7 @@ export default function FileDetailsPage() {
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Button variant="outline" size="sm" asChild className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black">
-            <Link href="/dashboard/files">
+            <Link href={backUrl}>
               <ArrowLeft className="h-4 w-4" />
             </Link>
           </Button>

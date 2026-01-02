@@ -204,6 +204,7 @@ export async function PUT(
 
     // Parse request body
     const body = await req.json()
+    console.log('📝 File Update Request:', { fileId, body })
 
     // Validate input data (partial schema for updates)
     const validatedData = fileSchema.partial().parse(body)
@@ -274,7 +275,29 @@ export async function PUT(
 
     // Update file in database
     const { sql, params: queryParams } = buildUpdateQuery('files', updateData, { id: fileId })
-    await execute(sql, queryParams)
+    console.log('🔄 Executing SQL:', sql, queryParams)
+
+    const result = await execute(sql, queryParams)
+    console.log('✅ Update result:', result)
+
+    // Log activity for file update
+    const userId = session.user.id ? parseInt(session.user.id as string) : null
+    if (userId) {
+      try {
+        const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+        await logActivity(
+          userId,
+          ActivityActions.FILE_UPDATED,
+          EntityTypes.FILE,
+          fileId,
+          `Updated file "${existingFile.refNumber}"`,
+          req
+        )
+      } catch (logError) {
+        console.error("Error logging file update activity:", logError)
+        // Don't fail the request if logging fails
+      }
+    }
 
     // Fetch updated file with relations
     const updatedRows = await query(`
