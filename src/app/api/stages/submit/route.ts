@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth"
 import { query, queryOne, insert } from "@/lib/db"
 import { writeFile, mkdir } from "fs/promises"
 import path from "path"
+import { logActivity, ActivityActions, EntityTypes } from "@/lib/activity-logger"
 
 /**
  * POST /api/stages/submit
@@ -173,6 +174,16 @@ export async function POST(req: NextRequest) {
 
       await Promise.all(notificationPromises)
     }
+
+    // Log activity
+    await logActivity(
+      userId,
+      ActivityActions.STAGE_SUBMITTED,
+      EntityTypes.SUBMISSION,
+      submissionId,
+      `Submitted stage "${stageName}" for approval (File: ${fileStage.refNumber})`,
+      req
+    )
 
     return NextResponse.json({
       success: true,

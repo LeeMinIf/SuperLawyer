@@ -89,6 +89,24 @@ export async function POST(req: NextRequest) {
 
       restoredFilesCount = result || 0
 
+      // Log activity for client restoration
+      if (userId) {
+        try {
+          const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+          await logActivity(
+            userId,
+            ActivityActions.CLIENT_RESTORED,
+            EntityTypes.CLIENT,
+            itemId,
+            `Restored client "${existingItem.name}"${restoredFilesCount > 0 ? ` (with ${restoredFilesCount} file${restoredFilesCount > 1 ? 's' : ''})` : ''}`,
+            req
+          )
+        } catch (logError) {
+          console.error("Error logging client restoration activity:", logError)
+          // Don't fail the request if logging fails
+        }
+      }
+
       // Send notification to the user who restored the client
       if (userId && existingItem.companyId) {
         try {

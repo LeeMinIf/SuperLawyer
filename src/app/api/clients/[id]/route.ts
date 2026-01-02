@@ -308,6 +308,24 @@ export async function DELETE(
       WHERE clientId = ? AND deletedAt IS NULL
     `, [userId, clientId])
 
+    // Log activity for client deletion
+    if (userId) {
+      try {
+        const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+        await logActivity(
+          userId,
+          ActivityActions.CLIENT_DELETED,
+          EntityTypes.CLIENT,
+          clientId,
+          `Deleted client "${existingClient.name}"${filesCount > 0 ? ` (with ${filesCount} file${filesCount > 1 ? 's' : ''})` : ''}`,
+          req
+        )
+      } catch (logError) {
+        console.error("Error logging client deletion activity:", logError)
+        // Don't fail the request if logging fails
+      }
+    }
+
     // Send notification to the user who deleted (confirmation notification)
     if (userId) {
       try {

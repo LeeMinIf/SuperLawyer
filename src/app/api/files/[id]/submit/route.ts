@@ -8,7 +8,7 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
-import { query, queryOne, execute } from "@/lib/db"
+import { queryOne, execute } from "@/lib/db"
 
 export async function POST(
   req: NextRequest,
@@ -120,11 +120,15 @@ export async function POST(
       }
     }
 
-    // Log activity
-    await execute(
-      `INSERT INTO activity_logs (userId, action, entityType, entityId, details, createdAt)
-       VALUES (?, 'submit_file', 'file', ?, ?, NOW())`,
-      [userId, fileId, JSON.stringify({ refNumber: file.refNumber })]
+    // Log activity using standardized action
+    const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+    await logActivity(
+      userId,
+      ActivityActions.FILE_STARTED,
+      EntityTypes.FILE,
+      fileId,
+      `Started working on file ${file.refNumber}`,
+      req
     )
 
     return NextResponse.json({

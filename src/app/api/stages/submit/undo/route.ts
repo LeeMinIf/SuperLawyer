@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { query, execute } from '@/lib/db'
+import { logActivity, ActivityActions, EntityTypes } from '@/lib/activity-logger'
 
 /**
  * DELETE /api/stages/submit/undo
@@ -76,6 +77,16 @@ export async function DELETE(req: NextRequest) {
       userId,
       status: submission.status
     })
+
+    // Log activity
+    await logActivity(
+      userId,
+      ActivityActions.SUBMISSION_CANCELLED,
+      EntityTypes.SUBMISSION,
+      submissionId,
+      `Cancelled submission for file stage ID ${submission.fileStageId}`,
+      req
+    )
 
     return NextResponse.json({
       success: true,
