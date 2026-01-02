@@ -7,6 +7,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne, execute, beginTransaction } from "@/lib/db"
 import { requireAuth, handleApiError, successResponse, errorResponse } from "@/lib/api-utils"
+import { logActivity } from "@/lib/activity-logger"
 
 export async function PUT(
   req: NextRequest,
@@ -268,10 +269,9 @@ export async function PUT(
 
     // Other file fields
     const fileFieldMappings = [
-      { key: 'pic', column: 'pic' },
+      { key: 'pic', column: 'picId' },
       { key: 'dof', column: 'dof' },
       { key: 'handoverDate', column: 'handoverDate' },
-      { key: 'denningNumber', column: 'denningNumber' },
       { key: 'quotationNumber', column: 'quotationNumber' },
       { key: 'fileStatus', column: 'fileStatus' },
       { key: 'typeOfMatter', column: 'typeOfMatter' },
@@ -289,8 +289,6 @@ export async function PUT(
       { key: 'dateClosedFile', column: 'dateClosedFile' },
       { key: 'spaDate', column: 'spaDate' },
       { key: 'completionDate', column: 'completionDate' },
-      { key: 'estimatedCompDate', column: 'estimatedCompDate' },
-      { key: 'pairingFile', column: 'pairingFile' },
     ]
 
     for (const mapping of fileFieldMappings) {
@@ -312,6 +310,27 @@ export async function PUT(
 
     // Commit transaction
     await tx.commit()
+
+    // Log activity after successful file update
+    try {
+      await logActivity({
+        userId: parseInt(session.user.id as string),
+        companyId: existingFile.companyId,
+        action: 'update',
+        module: 'Front Desk',
+        description: `Updated file ${existingFile.refNumber}`,
+        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+        userAgent: req.headers.get('user-agent') || null,
+        metadata: {
+          fileId,
+          refNumber: existingFile.refNumber,
+          updatedFields: Object.keys(body),
+        }
+      })
+    } catch (logError) {
+      console.error('Failed to log activity:', logError)
+      // Don't fail the request if logging fails
+    }
 
     return successResponse(
       { id: fileId },

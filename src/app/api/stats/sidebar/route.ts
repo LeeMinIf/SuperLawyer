@@ -5,7 +5,7 @@ import { getAllowedStageCategories } from "@/lib/rbac"
 
 /**
  * GET /api/stats/sidebar
- * Get counts for sidebar badges (Files, Clients, Stages)
+ * Get counts for sidebar badges (Files, Clients, Stages, History)
  * Stage count is filtered based on user's department permissions
  */
 export async function GET(req: NextRequest) {
@@ -22,11 +22,11 @@ export async function GET(req: NextRequest) {
     let filesCount = 0
     let clientsCount = 0
     let stagesCount = 0
-    let recycleBinCount = 0
+    let historyCount = 0
 
     if (userRole === 'SuperAdmin') {
       // SuperAdmin can see all data
-      const [filesResult, clientsResult, stagesResult, recycleBinResult] = await Promise.all([
+      const [filesResult, clientsResult, stagesResult, historyResult] = await Promise.all([
         queryOne('SELECT COUNT(*) as count FROM files WHERE deletedAt IS NULL'),
         queryOne('SELECT COUNT(*) as count FROM clients'),
         queryOne('SELECT COUNT(*) as count FROM stage_masters'),
@@ -35,10 +35,10 @@ export async function GET(req: NextRequest) {
       filesCount = filesResult?.count || 0
       clientsCount = clientsResult?.count || 0
       stagesCount = stagesResult?.count || 0
-      recycleBinCount = recycleBinResult?.count || 0
+      historyCount = historyResult?.count || 0
     } else if (companyId !== null) {
       // Regular users see only their company's data (excluding soft-deleted)
-      const [filesResult, clientsResult, recycleBinResult] = await Promise.all([
+      const [filesResult, clientsResult, historyResult] = await Promise.all([
         queryOne(`
           SELECT COUNT(*) as count
           FROM files
@@ -57,7 +57,7 @@ export async function GET(req: NextRequest) {
       ])
       filesCount = filesResult?.count || 0
       clientsCount = clientsResult?.count || 0
-      recycleBinCount = recycleBinResult?.count || 0
+      historyCount = historyResult?.count || 0
 
       // Filter stages count based on user's department (for Managers)
       if (userRole === 'Manager') {
@@ -91,7 +91,7 @@ export async function GET(req: NextRequest) {
         files: filesCount,
         clients: clientsCount,
         stages: stagesCount,
-        recycleBin: recycleBinCount,
+        history: historyCount,
       }
     })
   } catch (error: any) {

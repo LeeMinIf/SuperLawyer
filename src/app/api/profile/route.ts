@@ -4,23 +4,16 @@
  */
 
 import { NextRequest, NextResponse } from "next/server"
-import { auth } from "@/lib/auth"
 import { query, execute } from "@/lib/db"
+import { requireAuth, handleApiError, successResponse, errorResponse } from "@/lib/api-utils"
+import { logActivity } from "@/lib/activity-logger"
 import { writeFile, mkdir } from "fs/promises"
 import { existsSync } from "fs"
 import path from "path"
 
 export async function PUT(req: NextRequest) {
   try {
-    const session = await auth()
-
-    if (!session?.user?.id) {
-      return NextResponse.json(
-        { success: false, error: "Unauthorized" },
-        { status: 401 }
-      )
-    }
-
+    const session = await requireAuth()
     const userId = parseInt(session.user.id as string)
     const formData = await req.formData()
     const name = formData.get("name") as string
@@ -29,10 +22,7 @@ export async function PUT(req: NextRequest) {
 
     // Validate name
     if (!name || name.trim().length === 0) {
-      return NextResponse.json(
-        { success: false, error: "Name is required" },
-        { status: 400 }
-      )
+      return errorResponse("Name is required", 400)
     }
 
     let profilePictureUrl: string | null = null
@@ -48,18 +38,12 @@ export async function PUT(req: NextRequest) {
       // Validate file type
       const validTypes = ["image/jpeg", "image/jpg", "image/png", "image/webp"]
       if (!validTypes.includes(profilePicture.type)) {
-        return NextResponse.json(
-          { success: false, error: "Invalid file type. Only JPEG, PNG, and WebP are allowed." },
-          { status: 400 }
-        )
+        return errorResponse("Invalid file type. Only JPEG, PNG, and WebP are allowed.", 400)
       }
 
       // Validate file size (max 5MB)
       if (profilePicture.size > 5 * 1024 * 1024) {
-        return NextResponse.json(
-          { success: false, error: "File size too large. Maximum size is 5MB." },
-          { status: 400 }
-        )
+        return errorResponse("File size too large. Maximum size is 5MB.", 400)
       }
 
       // Create uploads directory if it doesn't exist
@@ -112,16 +96,26 @@ export async function PUT(req: NextRequest) {
       [userId]
     )
 
-    return NextResponse.json({
-      success: true,
-      message: "Profile updated successfully",
-      data: updatedUser[0],
-    })
-  } catch (error) {
-    console.error("Error updating profile:", error)
-    return NextResponse.json(
-      { success: false, error: "Failed to update profile" },
-      { status: 500 }
-    )
+    // Log activity - Update profile
+    const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
+    if (companyId) {
+      logActivity({
+        userId,
+        companyId,
+        action: 'update',
+        module: 'Profile',
+        description: `Updated profile information${shouldUpdateImage ? ' and profile picture' : ''}`,
+        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+        userAgent: req.headers.get('user-agent') || null,
+        metadata: {
+          name: name.trim(),
+          profilePictureUpdated: shouldUpdateImage
+        },
+      })
+    }
+
+    return successResponse(updatedUser[0], "Profile updated successfully")
+  } catch (error: any) {
+    return handleApiError(error)
   }
 }

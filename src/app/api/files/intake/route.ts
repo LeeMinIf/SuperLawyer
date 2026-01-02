@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth"
 import { query, queryOne, insert, beginTransaction } from "@/lib/db"
 import { canCreateFile } from "@/lib/rbac"
 import { generateRefNumber } from "@/lib/ref-number-generator"
+import { logActivity } from "@/lib/activity-logger"
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,16 +29,14 @@ export async function POST(req: NextRequest) {
       fileFrom,
       internalIntroducer,
       typeOfCase,
-      pairingFile,
       actingFor,
       refNumber: manualRefNumber, // Manual ref number if provided
-      pic,
+      picId,
       dof,
       handoverDate,
       fileStatus,
 
       // Front Desk Fields
-      denningNumber,
       quotationNumber,
       typeOfMatter,
       customTypeOfMatter,
@@ -62,6 +61,15 @@ export async function POST(req: NextRequest) {
       vendorNric,
       vendorPhone,
 
+      // SPA-Specific Fields
+      loanSolicitor,
+      purchaserSolicitor,
+      vendorSolicitor,
+      dateReceivedLI,
+      dateClosedFile,
+      spaDate,
+      completionDate,
+
       // Property Information
       propertyType,
       propertyAddress,
@@ -75,6 +83,7 @@ export async function POST(req: NextRequest) {
       titleType,
 
       // Agency/Bank Information
+      bank,
       agencyBank,
       agentBanker,
       agentPhone,
@@ -302,32 +311,39 @@ export async function POST(req: NextRequest) {
       // 5. Create file record with ALL fields
       fileId = await tx.insert(`
         INSERT INTO files (
-          refNumber, fileType, pic, dof, handoverDate, fileStatus, fileFrom,
-          internalIntroducer, typeOfCase, pairingFile, year, department,
+          refNumber, fileType, picId, dof, handoverDate, fileStatus, fileFrom,
+          internalIntroducer, typeOfCase, year, department,
           sourceSheet, actingFor, bank, bankBranch, agentBanker, agencyBank,
-          denningNumber, quotationNumber, typeOfMatter, projectName, sancoBranch,
+          loanSolicitor, purchaserSolicitor, vendorSolicitor,
+          dateReceivedLI, dateClosedFile, spaDate, completionDate,
+          quotationNumber, typeOfMatter, projectName, sancoBranch,
           clientId, propertyId, financialId, lawFirmId, branchId, companyId
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
         refNumber,
         fileType,
-        pic || null,
+        picId ? parseInt(picId) : null,
         dof ? new Date(dof) : new Date(),
         handoverDate ? new Date(handoverDate) : new Date(),
         fileStatus || "NEW",
         fileFrom || null,
         internalIntroducer || null,
         typeOfCase || null,
-        pairingFile || null,
         year,
         user.departmentName || null,
         "FRONT_DESK_FORM",
         actingFor || null,
-        fileType === "LOAN" ? agencyBank : null,
-        fileType === "LOAN" ? bankBranch : null,
+        bank || null,
+        bankBranch || null,
         agentBanker || null,
         agencyBank || null,
-        denningNumber || null,
+        loanSolicitor || null,
+        purchaserSolicitor || null,
+        vendorSolicitor || null,
+        dateReceivedLI ? new Date(dateReceivedLI) : null,
+        dateClosedFile ? new Date(dateClosedFile) : null,
+        spaDate ? new Date(spaDate) : null,
+        completionDate ? new Date(completionDate) : null,
         quotationNumber || null,
         customTypeOfMatter || typeOfMatter || null,
         customProjectName || projectName || null,
@@ -341,6 +357,28 @@ export async function POST(req: NextRequest) {
       ])
 
       await tx.commit()
+
+      // Log activity after successful file creation
+      try {
+        await logActivity({
+          userId: parseInt(session.user.id as string),
+          companyId: user.companyId,
+          action: 'create',
+          module: 'Front Desk',
+          description: `Created new file ${refNumber} (${fileType})`,
+          ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+          userAgent: req.headers.get('user-agent') || null,
+          metadata: {
+            fileId,
+            refNumber,
+            fileType,
+            clientName: finalClientName,
+          }
+        })
+      } catch (logError) {
+        console.error('Failed to log activity:', logError)
+        // Don't fail the request if logging fails
+      }
     } catch (error) {
       await tx.rollback()
       throw error

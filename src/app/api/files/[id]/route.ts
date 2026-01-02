@@ -20,6 +20,7 @@ import {
 import { fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
 import { fileSchema } from "@/lib/validations"
 import { getFileCategoryByType } from "@/lib/utils"
+import { logActivity } from "@/lib/activity-logger"
 
 /**
  * GET /api/files/[id]
@@ -154,6 +155,9 @@ export async function GET(
       allStages: allStagesRows
     }
 
+    // Note: No activity logging for viewing files (Front Desk policy)
+    // Only track create, update, delete, and restore actions
+
     return successResponse(fileWithStages)
   } catch (error: any) {
     return handleApiError(error)
@@ -282,7 +286,7 @@ export async function PUT(
 
 /**
  * DELETE /api/files/[id]
- * Soft delete a file (move to Recycle Bin)
+ * Soft delete a file (move to History)
  */
 export async function DELETE(
   req: NextRequest,
@@ -322,13 +326,34 @@ export async function DELETE(
       return errorResponse("File not found", 404)
     }
 
-    // Soft delete: Set deletedAt timestamp (moves to Recycle Bin)
+    // Soft delete: Set deletedAt timestamp (moves to History)
     await execute(
       'UPDATE files SET deletedAt = NOW() WHERE id = ?',
       [fileId]
     )
 
-    return successResponse(null, "File moved to Recycle Bin")
+    // Log activity for file deletion
+    try {
+      await logActivity({
+        userId: parseInt(session.user.id as string),
+        companyId: companyId || existingFile.companyId,
+        action: 'delete',
+        module: 'Front Desk',
+        description: `Deleted file ${existingFile.refNumber}`,
+        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+        userAgent: req.headers.get('user-agent') || null,
+        metadata: {
+          fileId,
+          refNumber: existingFile.refNumber,
+          fileType: existingFile.fileType,
+        }
+      })
+    } catch (logError) {
+      console.error('Failed to log activity:', logError)
+      // Don't fail the request if logging fails
+    }
+
+    return successResponse(null, "File moved to History")
   } catch (error: any) {
     return handleApiError(error)
   }

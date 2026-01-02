@@ -256,7 +256,6 @@ export function transformFileRow(row: any) {
     spaDate: row.spaDate,
     completionDate: row.completionDate,
     estimatedCompDate: row.estimatedCompDate,
-    denningNumber: row.denningNumber,
     quotationNumber: row.quotationNumber,
     typeOfMatter: row.typeOfMatter,
     projectName: row.projectName,

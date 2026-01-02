@@ -1,6 +1,6 @@
 /**
- * Permanent Delete File from Recycle Bin API
- * DELETE /api/recycle-bin/[id]
+ * Restore File from History API
+ * PUT /api/history/[id]/restore
  */
 
 import { NextRequest } from "next/server"
@@ -11,13 +11,13 @@ import {
   requireAuth,
   handleApiError,
 } from "@/lib/api-utils"
+import { logActivity } from "@/lib/activity-logger"
 
 /**
- * DELETE /api/recycle-bin/[id]
- * Permanently delete a file from Recycle Bin (hard delete)
- * This action cannot be undone
+ * PUT /api/history/[id]/restore
+ * Restore a deleted file (set deletedAt to NULL)
  */
-export async function DELETE(
+export async function PUT(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -25,16 +25,8 @@ export async function DELETE(
     // Require authentication
     const session = await requireAuth()
     const userRole = session.user.role
-    const userDepartment = session.user.department
     const isSuperAdmin = userRole === 'SuperAdmin'
-    const isAdmin = userRole === 'Admin'
-    const isFrontDesk = userRole === 'User' && userDepartment === 'Front Desk'
     const companyId = isSuperAdmin ? null : parseInt(session.user.companyId as string)
-
-    // Admin, SuperAdmin, and Front Desk can permanently delete
-    if (!isAdmin && !isSuperAdmin && !isFrontDesk) {
-      return errorResponse("You do not have permission to permanently delete files", 403)
-    }
 
     const { id } = await params
     const fileId = parseInt(id)
@@ -60,13 +52,30 @@ export async function DELETE(
         `, [fileId, companyId])
 
     if (!existingFile) {
-      return errorResponse("File not found in Recycle Bin", 404)
+      return errorResponse("File not found in History", 404)
     }
 
-    // Hard delete: Remove from database permanently
-    await execute('DELETE FROM files WHERE id = ?', [fileId])
+    // Restore file: Set deletedAt to NULL
+    await execute(
+      'UPDATE files SET deletedAt = NULL WHERE id = ?',
+      [fileId]
+    )
 
-    return successResponse(null, "File permanently deleted")
+    // Log activity - Restore file
+    if (companyId && session.user.id) {
+      logActivity({
+        userId: parseInt(session.user.id as string),
+        companyId,
+        action: 'restore',
+        module: 'Front Desk',
+        description: `Restored file from history: ${existingFile.refNumber}`,
+        ipAddress: _req.headers.get('x-forwarded-for') || _req.headers.get('x-real-ip') || null,
+        userAgent: _req.headers.get('user-agent') || null,
+        metadata: { fileId: existingFile.id, refNumber: existingFile.refNumber },
+      })
+    }
+
+    return successResponse(null, "File restored successfully")
   } catch (error: any) {
     return handleApiError(error)
   }

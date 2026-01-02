@@ -1,9 +1,9 @@
 /**
- * Recycle Bin API Route
+ * History API Route
  * Handles listing deleted files (soft deleted with deletedAt timestamp)
  *
  * Endpoints:
- * - GET /api/recycle-bin - List deleted files
+ * - GET /api/history - List deleted files
  */
 
 import { query } from "@/lib/db"
@@ -15,8 +15,8 @@ import {
 } from "@/lib/api-utils"
 
 /**
- * GET /api/recycle-bin
- * Fetch all deleted files (in Recycle Bin)
+ * GET /api/history
+ * Fetch all deleted files (in History)
  * Shows days remaining before auto-delete (90 days)
  */
 export async function GET() {

@@ -39,6 +39,8 @@ import { Button } from "@/components/ui/button"
 import { Loader2, ArrowLeft } from "lucide-react"
 import { toast } from "sonner"
 import Link from "next/link"
+import { Combobox } from "@/components/ui/combobox"
+import { ClientAutocomplete } from "@/components/ui/client-autocomplete"
 
 // Form validation schema (matching FileIntakeForm)
 const fileEditSchema = z.object({
@@ -47,10 +49,9 @@ const fileEditSchema = z.object({
   lawFirmId: z.string().min(1, "Law firm is required"),
   branchId: z.string().min(1, "Branch is required"),
   refNumber: z.string().min(1, "Reference number is required"),
-  pic: z.string().optional(),
+  picId: z.string().optional(),
   dof: z.string().optional(),
   handoverDate: z.string().optional(),
-  denningNumber: z.string().optional(),
   quotationNumber: z.string().optional(),
   fileStatus: z.string().optional(),
 
@@ -149,6 +150,8 @@ export default function FileEditPage() {
   const [error, setError] = useState<string | null>(null)
   const [lawFirms, setLawFirms] = useState<{ id: number; name: string; shortName: string }[]>([])
   const [branches, setBranches] = useState<{ id: number; name: string; code: string; lawFirmId: number }[]>([])
+  const [users, setUsers] = useState<{ id: number; name: string; department: string }[]>([])
+  const [loadingData, setLoadingData] = useState(false)
 
   const form = useForm<FileEditFormData>({
     resolver: zodResolver(fileEditSchema),
@@ -159,6 +162,103 @@ export default function FileEditPage() {
 
   // Filter branches by selected law firm
   const filteredBranches = branches.filter(b => b.lawFirmId === parseInt(lawFirmId || '0'))
+
+  // Map file type to department for PIC filtering
+  const getDepartmentByFileType = (type: string): string => {
+    switch (type) {
+      case "SPA":
+      case "LOAN":
+      case "POT&POC":
+      case "POT":
+      case "POC":
+      case "Developer":
+      case "DOC/DRR":
+      case "AUCTION":
+        return "Conveyancing"
+      case "Litigation":
+        return "Litigation"
+      default:
+        return ""
+    }
+  }
+
+  // Filter users by department based on file type
+  const getFilteredUsers = () => {
+    if (!fileType) return users
+    const department = getDepartmentByFileType(fileType)
+    if (!department) return users
+    return users.filter(u => u.department === department)
+  }
+
+  // Helper: Create new law firm
+  const createLawFirm = async (name: string) => {
+    try {
+      const response = await fetch('/api/law-firms/quick-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to create law firm')
+      }
+
+      if (result.success && result.data) {
+        // Add to local state
+        setLawFirms([...lawFirms, result.data])
+        // Update form value with new ID
+        form.setValue('lawFirmId', result.data.id.toString())
+      }
+    } catch (error: any) {
+      console.error('Error creating law firm:', error)
+      setError(error.message || 'Failed to create law firm')
+      throw error
+    }
+  }
+
+  // Helper: Create new branch
+  const createBranch = async (name: string) => {
+    if (!lawFirmId) {
+      setError('Please select a law firm first')
+      return
+    }
+
+    try {
+      const response = await fetch('/api/admin/branches/quick-create', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          name,
+          lawFirmId: parseInt(lawFirmId),
+        }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        throw new Error(result.error || 'Failed to create branch')
+      }
+
+      if (result.success && result.data) {
+        // Add to local state
+        const newBranch = {
+          id: result.data.id,
+          name: result.data.name,
+          code: result.data.code,
+          lawFirmId: result.data.lawFirmId,
+        }
+        setBranches([...branches, newBranch])
+        // Update form value with new ID
+        form.setValue('branchId', result.data.id.toString())
+      }
+    } catch (error: any) {
+      console.error('Error creating branch:', error)
+      setError(error.message || 'Failed to create branch')
+      throw error
+    }
+  }
 
   // Load file data, law firms, and branches
   useEffect(() => {
@@ -195,6 +295,19 @@ export default function FileEditPage() {
           })))
         }
 
+        // Fetch all users for PIC selection
+        setLoadingData(true)
+        const usersRes = await fetch('/api/users')
+        const usersData = await usersRes.json()
+        if (usersData.success) {
+          setUsers(usersData.data.map((u: any) => ({
+            id: u.id,
+            name: u.name,
+            department: u.department || '',
+          })))
+        }
+        setLoadingData(false)
+
         // Format dates for input fields
         const formatDate = (date: string | null) => {
           if (!date) return ""
@@ -226,10 +339,9 @@ export default function FileEditPage() {
           lawFirmId: file.lawFirmId?.toString() || "",
           branchId: file.branchId?.toString() || "",
           refNumber: file.refNumber || "",
-          pic: file.pic || "",
+          picId: file.picId?.toString() || "",
           dof: formatDate(file.dof),
           handoverDate: formatDate(file.handoverDate),
-          denningNumber: file.denningNumber || "",
           quotationNumber: file.quotationNumber || "",
           fileStatus: file.fileStatus || "",
 
@@ -319,10 +431,9 @@ export default function FileEditPage() {
         lawFirmId: parseInt(data.lawFirmId),
         branchId: parseInt(data.branchId),
         refNumber: data.refNumber,
-        pic: data.pic,
+        pic: data.picId ? parseInt(data.picId) : null,
         dof: data.dof,
         handoverDate: data.handoverDate,
-        denningNumber: data.denningNumber,
         quotationNumber: data.quotationNumber,
         fileStatus: data.fileStatus,
         typeOfMatter: data.typeOfMatter,
@@ -495,20 +606,23 @@ export default function FileEditPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Company / Law Firm *</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value}>
-                        <FormControl>
-                          <SelectTrigger className="cursor-pointer">
-                            <SelectValue placeholder="Select law firm" />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {lawFirms.map((firm) => (
-                            <SelectItem key={firm.id} value={firm.id.toString()}>
-                              {firm.name} ({firm.shortName})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <FormControl>
+                        <Combobox
+                          options={lawFirms.map((firm) => ({
+                            value: firm.id.toString(),
+                            label: `${firm.name} (${firm.shortName})`,
+                          }))}
+                          value={field.value || ""}
+                          onChange={field.onChange}
+                          onCreateNew={createLawFirm}
+                          placeholder={loadingData ? "Loading..." : "Select or type law firm name"}
+                          searchPlaceholder="Search law firms..."
+                          emptyMessage="No law firms found. Type to create new."
+                          allowCustom={true}
+                          disabled={loadingData}
+                          isLoading={loadingData}
+                        />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -521,24 +635,29 @@ export default function FileEditPage() {
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>Branch *</FormLabel>
-                      <Select
-                        onValueChange={field.onChange}
-                        value={field.value}
-                        disabled={!lawFirmId}
-                      >
-                        <FormControl>
-                          <SelectTrigger className="cursor-pointer">
-                            <SelectValue placeholder={!lawFirmId ? "Select law firm first" : "Select branch"} />
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {filteredBranches.map((branch) => (
-                            <SelectItem key={branch.id} value={branch.id.toString()}>
-                              {branch.name} ({branch.code})
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
+                      <FormControl>
+                        <Combobox
+                          options={filteredBranches.map((branch) => ({
+                            value: branch.id.toString(),
+                            label: `${branch.name} (${branch.code})`,
+                          }))}
+                          value={field.value || ""}
+                          onChange={field.onChange}
+                          onCreateNew={createBranch}
+                          placeholder={
+                            !lawFirmId
+                              ? "Select law firm first"
+                              : loadingData
+                              ? "Loading..."
+                              : "Select or type branch name"
+                          }
+                          searchPlaceholder="Search branches..."
+                          emptyMessage="No branches found. Type to create new."
+                          allowCustom={true}
+                          disabled={!lawFirmId || loadingData}
+                          isLoading={loadingData}
+                        />
+                      </FormControl>
                       <FormMessage />
                     </FormItem>
                   )}
@@ -562,12 +681,25 @@ export default function FileEditPage() {
                 {/* PIC */}
                 <FormField
                   control={form.control}
-                  name="pic"
+                  name="picId"
                   render={({ field }) => (
                     <FormItem>
                       <FormLabel>PIC (Person In Charge)</FormLabel>
                       <FormControl>
-                        <Input placeholder="Assign PIC" {...field} />
+                        <Combobox
+                          options={getFilteredUsers().map((user) => ({
+                            value: user.id.toString(),
+                            label: user.name,
+                          }))}
+                          value={field.value || ""}
+                          onChange={field.onChange}
+                          placeholder={loadingData ? "Loading..." : !fileType ? "Select file type first" : "Select PIC"}
+                          searchPlaceholder="Search PIC..."
+                          emptyMessage={!fileType ? "Please select file type first" : "No users found for this department."}
+                          allowCustom={false}
+                          disabled={loadingData || !fileType}
+                          isLoading={loadingData}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -604,21 +736,6 @@ export default function FileEditPage() {
                   )}
                 />
 
-                {/* Denning Number */}
-                <FormField
-                  control={form.control}
-                  name="denningNumber"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Denning Number</FormLabel>
-                      <FormControl>
-                        <Input placeholder="Enter denning number" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
                 {/* Quotation Number */}
                 <FormField
                   control={form.control}
@@ -633,6 +750,70 @@ export default function FileEditPage() {
                     </FormItem>
                   )}
                 />
+
+                {/* Type of Matter - Only for Litigation (beside Quotation Number) */}
+                {fileType === "Litigation" && (
+                  <FormField
+                    control={form.control}
+                    name="typeOfMatter"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Type of Matter</FormLabel>
+                        <Select onValueChange={field.onChange} value={field.value || ""}>
+                          <FormControl>
+                            <SelectTrigger className="cursor-pointer">
+                              <SelectValue placeholder="Select type of matter">
+                                {field.value || "Select type of matter"}
+                              </SelectValue>
+                            </SelectTrigger>
+                          </FormControl>
+                          <SelectContent>
+                            {TYPE_OF_MATTER_OPTIONS.map((option) => (
+                              <SelectItem key={option} value={option}>
+                                {option}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+
+                {/* Project Name - For Developer (beside Quotation Number) */}
+                {fileType === "Developer" && (
+                  <FormField
+                    control={form.control}
+                    name="projectName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Project Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Enter project name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
+
+                {/* Company Name - For Litigation (beside Type of Matter) */}
+                {fileType === "Litigation" && (
+                  <FormField
+                    control={form.control}
+                    name="projectName"
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Company Name</FormLabel>
+                        <FormControl>
+                          <Input placeholder="Enter company name" {...field} />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                )}
 
                 {/* File Status */}
                 <FormField
@@ -650,11 +831,8 @@ export default function FileEditPage() {
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
-                          <SelectItem value="Active">Active</SelectItem>
                           <SelectItem value="In Progress">In Progress</SelectItem>
                           <SelectItem value="Completed">Completed</SelectItem>
-                          <SelectItem value="Pending">Pending</SelectItem>
-                          <SelectItem value="On Hold">On Hold</SelectItem>
                           <SelectItem value="Cancelled">Cancelled</SelectItem>
                         </SelectContent>
                       </Select>
@@ -663,36 +841,6 @@ export default function FileEditPage() {
                   )}
                 />
               </div>
-
-              {/* Type of Matter - Only for Litigation */}
-              {fileType === "Litigation" && (
-                <FormField
-                  control={form.control}
-                  name="typeOfMatter"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Type of Matter</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || ""}>
-                        <FormControl>
-                          <SelectTrigger className="cursor-pointer">
-                            <SelectValue placeholder="Select type of matter">
-                              {field.value || "Select type of matter"}
-                            </SelectValue>
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          {TYPE_OF_MATTER_OPTIONS.map((option) => (
-                            <SelectItem key={option} value={option}>
-                              {option}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              )}
             </CardContent>
           </Card>
 
@@ -704,7 +852,39 @@ export default function FileEditPage() {
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Client Name */}
+                {/* NRIC - Now First with Autocomplete */}
+                <FormField
+                  control={form.control}
+                  name="clientNric"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>NRIC / Registration No. *</FormLabel>
+                      <FormControl>
+                        <ClientAutocomplete
+                          value={field.value || ''}
+                          onChange={field.onChange}
+                          onClientSelect={(client) => {
+                            // Auto-fill all client fields when selected
+                            form.setValue('clientName', client.name || '')
+                            form.setValue('clientPhone', client.phone || '')
+                            form.setValue('clientEmail', client.email || '')
+                            form.setValue('clientAddress', client.address || '')
+
+                            // Show success toast
+                            toast.success(`Client selected: ${client.name}`, {
+                              description: 'All client information has been auto-filled',
+                              duration: 3000,
+                            })
+                          }}
+                          placeholder="012110-10-0276"
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Client Name - Now Second */}
                 <FormField
                   control={form.control}
                   name="clientName"
@@ -719,22 +899,7 @@ export default function FileEditPage() {
                   )}
                 />
 
-                {/* NRIC */}
-                <FormField
-                  control={form.control}
-                  name="clientNric"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>NRIC / Registration No. *</FormLabel>
-                      <FormControl>
-                        <Input {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Phone */}
+                {/* Phone - Now Third with Formatting */}
                 <FormField
                   control={form.control}
                   name="clientPhone"
@@ -742,7 +907,27 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Phone Number *</FormLabel>
                       <FormControl>
-                        <Input placeholder="018-2041876" {...field} />
+                        <Input
+                          placeholder="012-3456789"
+                          value={field.value}
+                          onChange={(e) => {
+                            let value = e.target.value.replace(/[^0-9]/g, '') // Remove all non-numeric
+
+                            // Limit to 11 digits (012-3456789 = 11 digits)
+                            if (value.length > 11) {
+                              value = value.slice(0, 11)
+                            }
+
+                            // Auto-format: add "-" after 3rd digit
+                            if (value.length > 3) {
+                              value = value.slice(0, 3) + '-' + value.slice(3)
+                            }
+
+                            field.onChange(value)
+                          }}
+                          maxLength={12}
+                          inputMode="tel"
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -903,7 +1088,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Purchase Price (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -918,7 +1129,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Loan Amount (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -933,7 +1170,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Markup Price (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -989,7 +1252,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Total Quotation (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1004,7 +1293,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Legal Fees (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1019,7 +1334,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Disbursement (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1034,7 +1375,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>SST (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1049,7 +1416,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Stamp Duty (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1064,7 +1457,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Balance Unpaid (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1079,7 +1498,33 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Paid to Date (RM)</FormLabel>
                       <FormControl>
-                        <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                        <Input
+                          type="number"
+                          step="0.01"
+                          min="0"
+                          placeholder="0.00"
+                          value={field.value || ""}
+                          onChange={(e) => {
+                            const value = e.target.value
+                            // Check if value has more than 2 decimal places
+                            const parts = value.split('.')
+                            if (parts.length === 2 && parts[1].length > 2) {
+                              return // Prevent input if more than 2 decimal places
+                            }
+                            field.onChange(e.target.value)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                              e.preventDefault()
+                            }
+                          }}
+                          onBlur={(e) => {
+                            const value = parseFloat(e.target.value)
+                            if (!isNaN(value)) {
+                              field.onChange(value.toFixed(2))
+                            }
+                          }}
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

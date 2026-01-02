@@ -2,7 +2,7 @@
  * Auto-Delete Old Files Cron Job API
  * DELETE /api/cron/auto-delete-old-files
  *
- * Automatically deletes files that have been in Recycle Bin for more than 90 days
+ * Automatically deletes files that have been in History for more than 90 days
  * This endpoint should be called by a cron job scheduler (e.g., Vercel Cron, AWS EventBridge)
  */
 
@@ -16,7 +16,7 @@ import { NextRequest } from "next/server"
 
 /**
  * DELETE /api/cron/auto-delete-old-files
- * Permanently delete files older than 90 days in Recycle Bin
+ * Permanently delete files older than 90 days in History
  */
 export async function DELETE(req: NextRequest) {
   try {
@@ -54,7 +54,7 @@ export async function DELETE(req: NextRequest) {
     )
 
     // Log deleted files
-    console.log('🗑️ Auto-deleted old files from Recycle Bin:')
+    console.log('🗑️ Auto-deleted old files from History:')
     filesToDelete.forEach((file: any) => {
       console.log(`  - ${file.refNumber} (deleted ${file.daysInBin} days ago)`)
     })

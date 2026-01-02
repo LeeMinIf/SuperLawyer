@@ -145,6 +145,7 @@ CREATE TABLE users (
   email VARCHAR(255) UNIQUE NOT NULL,
   password VARCHAR(255) NOT NULL COMMENT 'bcrypt hashed',
   name VARCHAR(255) NOT NULL,
+  profilePicture VARCHAR(500) NULL COMMENT 'Profile picture URL (relative path)',
   role VARCHAR(50) NOT NULL COMMENT 'SuperAdmin, Admin, Manager, PIC, User',
   departmentId INT,
   isActive BOOLEAN DEFAULT TRUE,

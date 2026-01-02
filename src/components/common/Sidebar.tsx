@@ -51,13 +51,13 @@ interface SidebarStats {
   files: number;
   clients: number;
   stages: number;
-  recycleBin: number;
+  history: number;
 }
 
 export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0, recycleBin: 0 });
+  const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0, history: 0 });
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Dropdown state management
@@ -206,7 +206,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
         { href: '/dashboard/my-files', label: 'My Files', icon: <FolderOpen size={20} />, badge: stats.files },
         { href: '/dashboard/stages', label: 'Update Stages', icon: <ListChecks size={20} /> },
         { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} /> },
-        { href: '/dashboard/trash', label: 'History Bin', icon: <Trash2 size={20} /> },
+        { href: '/dashboard/history', label: 'History', icon: <Trash2 size={20} /> },
       ];
     }
 
@@ -886,33 +886,56 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                       )}
                     </Link>
 
-                    {/* Recycle Bin Link - For User role */}
-                    {matchesSearch('Recycle Bin') && (
+                    {/* History Link - For User role */}
+                    {matchesSearch('History') && (
                       <Link
-                        href="/dashboard/recycle-bin"
+                        href="/dashboard/history"
                         onClick={handleLinkClick}
                         className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                          pathname.startsWith('/dashboard/recycle-bin')
+                          pathname.startsWith('/dashboard/history')
                             ? 'bg-gray-800 text-white font-medium'
                             : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                         } ${isCollapsed ? 'justify-center' : ''}`}
                       >
-                        <span className={pathname.startsWith('/dashboard/recycle-bin') ? 'text-blue-500' : ''}>
+                        <span className={pathname.startsWith('/dashboard/history') ? 'text-blue-500' : ''}>
                           <Trash2 size={20} />
                         </span>
                         {!isCollapsed && (
                           <>
-                            <span className="flex-1">Recycle Bin</span>
-                            {stats.recycleBin > 0 && (
+                            <span className="flex-1">History</span>
+                            {stats.history > 0 && (
                               <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
-                                {stats.recycleBin}
+                                {stats.history}
                               </span>
                             )}
                           </>
                         )}
                         {isCollapsed && (
                           <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                            Recycle Bin {stats.recycleBin > 0 ? `(${stats.recycleBin})` : ''}
+                            History {stats.history > 0 ? `(${stats.history})` : ''}
+                          </div>
+                        )}
+                      </Link>
+                    )}
+
+                    {/* Activity Logs - For User role (Front Desk) */}
+                    {matchesSearch('Activity Logs') && (
+                      <Link
+                        href="/dashboard/front-desk/activity-logs"
+                        onClick={handleLinkClick}
+                        className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                          pathname.startsWith('/dashboard/front-desk/activity-logs')
+                            ? 'bg-gray-800 text-white font-medium'
+                            : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                        } ${isCollapsed ? 'justify-center' : ''}`}
+                      >
+                        <span className={pathname.startsWith('/dashboard/front-desk/activity-logs') ? 'text-blue-500' : ''}>
+                          <FileText size={20} />
+                        </span>
+                        {!isCollapsed && <span className="flex-1">Activity Logs</span>}
+                        {isCollapsed && (
+                          <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                            Activity Logs
                           </div>
                         )}
                       </Link>
@@ -1481,28 +1504,28 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               </div>
             )}
 
-            {/* History Bin - For Admin, Manager, PIC roles */}
-            {(userRole === 'Admin' || userRole === 'Manager' || userRole === 'PIC') && matchesSearch('History Bin') && (
+            {/* History - For Admin, Manager, PIC roles */}
+            {(userRole === 'Admin' || userRole === 'Manager' || userRole === 'PIC') && matchesSearch('History') && (
               <div className="mb-3">
                 <Link
                   suppressHydrationWarning
-                  href="/dashboard/trash"
+                  href="/dashboard/history"
                   onClick={handleLinkClick}
                   className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                    pathname === '/dashboard/trash'
+                    pathname === '/dashboard/history'
                       ? 'bg-gray-800 text-white font-medium'
                       : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                   } ${isCollapsed ? 'justify-center' : ''}`}
                 >
-                  <span className={pathname === '/dashboard/trash' ? 'text-red-500' : ''}>
+                  <span className={pathname === '/dashboard/history' ? 'text-red-500' : ''}>
                     <Trash2 size={20} />
                   </span>
-                  {!isCollapsed && <span className="flex-1">History Bin</span>}
+                  {!isCollapsed && <span className="flex-1">History</span>}
 
                   {/* Tooltip for collapsed mode */}
                   {isCollapsed && (
                     <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                      History Bin
+                      History
                     </div>
                   )}
                 </Link>

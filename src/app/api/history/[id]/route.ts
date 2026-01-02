@@ -1,6 +1,6 @@
 /**
- * Restore File from Recycle Bin API
- * PUT /api/recycle-bin/[id]/restore
+ * Permanent Delete File from History API
+ * DELETE /api/history/[id]
  */
 
 import { NextRequest } from "next/server"
@@ -13,10 +13,11 @@ import {
 } from "@/lib/api-utils"
 
 /**
- * PUT /api/recycle-bin/[id]/restore
- * Restore a deleted file (set deletedAt to NULL)
+ * DELETE /api/history/[id]
+ * Permanently delete a file from History (hard delete)
+ * This action cannot be undone
  */
-export async function PUT(
+export async function DELETE(
   _req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
@@ -24,8 +25,16 @@ export async function PUT(
     // Require authentication
     const session = await requireAuth()
     const userRole = session.user.role
+    const userDepartment = session.user.department
     const isSuperAdmin = userRole === 'SuperAdmin'
+    const isAdmin = userRole === 'Admin'
+    const isFrontDesk = userRole === 'User' && userDepartment === 'Front Desk'
     const companyId = isSuperAdmin ? null : parseInt(session.user.companyId as string)
+
+    // Admin, SuperAdmin, and Front Desk can permanently delete
+    if (!isAdmin && !isSuperAdmin && !isFrontDesk) {
+      return errorResponse("You do not have permission to permanently delete files", 403)
+    }
 
     const { id } = await params
     const fileId = parseInt(id)
@@ -51,16 +60,13 @@ export async function PUT(
         `, [fileId, companyId])
 
     if (!existingFile) {
-      return errorResponse("File not found in Recycle Bin", 404)
+      return errorResponse("File not found in History", 404)
     }
 
-    // Restore file: Set deletedAt to NULL
-    await execute(
-      'UPDATE files SET deletedAt = NULL WHERE id = ?',
-      [fileId]
-    )
+    // Hard delete: Remove from database permanently
+    await execute('DELETE FROM files WHERE id = ?', [fileId])
 
-    return successResponse(null, "File restored successfully")
+    return successResponse(null, "File permanently deleted")
   } catch (error: any) {
     return handleApiError(error)
   }
