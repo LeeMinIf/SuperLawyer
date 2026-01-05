@@ -85,14 +85,16 @@ export default function ActivityLogsPage() {
       const response = await fetch(`/api/activity-logs?${params}`)
       const data = await response.json()
 
-      if (data.success) {
-        setLogs(data.data)
-        setTotalPages(Math.ceil(data.total / itemsPerPage))
+      if (data.success && data.data) {
+        setLogs(data.data || [])
+        setTotalPages(Math.ceil((data.total || 0) / itemsPerPage))
       } else {
-        toast.error('Failed to load activity logs')
+        setLogs([])
+        toast.error(data.error || 'Failed to load activity logs')
       }
     } catch (error) {
       console.error('Error fetching logs:', error)
+      setLogs([])
       toast.error('Error loading activity logs')
     } finally {
       setIsLoading(false)

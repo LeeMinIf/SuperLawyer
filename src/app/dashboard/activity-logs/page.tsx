@@ -119,12 +119,18 @@ export default function ActivityLogsPage() {
       const response = await fetch(url)
       const data = await response.json()
 
-      if (data.success) {
-        setLogs(data.data.logs)
-        setFilteredLogs(data.data.logs)
-        setPics(data.data.pics || [])
-        setIsManager(data.data.isManager || false)
+      if (data.success && data.data) {
+        // Handle both response formats
+        const logsData = Array.isArray(data.data) ? data.data : (data.data.logs || [])
+        setLogs(logsData)
+        setFilteredLogs(logsData)
+
+        // Only set pics and isManager if they exist in the response
+        if (data.data.pics) setPics(data.data.pics)
+        if (data.data.isManager !== undefined) setIsManager(data.data.isManager)
       } else {
+        setLogs([])
+        setFilteredLogs([])
         toast({
           title: "Error",
           description: data.error || "Failed to fetch activity logs",
@@ -133,6 +139,8 @@ export default function ActivityLogsPage() {
       }
     } catch (error) {
       console.error("Error fetching activity logs:", error)
+      setLogs([])
+      setFilteredLogs([])
       toast({
         title: "Error",
         description: "Failed to load activity logs",
@@ -144,7 +152,9 @@ export default function ActivityLogsPage() {
   }
 
   // Get icon based on entity type
-  function getEntityIcon(entityType: string) {
+  function getEntityIcon(entityType: string | null | undefined) {
+    if (!entityType) return <Activity className="h-4 w-4" />
+
     switch (entityType.toLowerCase()) {
       case 'file':
         return <FileText className="h-4 w-4" />
@@ -163,7 +173,9 @@ export default function ActivityLogsPage() {
   }
 
   // Get color based on action type
-  function getActionColor(action: string) {
+  function getActionColor(action: string | null | undefined) {
+    if (!action) return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+
     const actionLower = action.toLowerCase()
     if (actionLower.includes('create') || actionLower.includes('add')) return 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'
     if (actionLower.includes('update') || actionLower.includes('edit')) return 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
@@ -177,7 +189,9 @@ export default function ActivityLogsPage() {
   }
 
   // Get action icon
-  function getActionIcon(action: string) {
+  function getActionIcon(action: string | null | undefined) {
+    if (!action) return <Activity className="h-3 w-3" />
+
     const actionLower = action.toLowerCase()
     if (actionLower.includes('create') || actionLower.includes('add')) return <Plus className="h-3 w-3" />
     if (actionLower.includes('update') || actionLower.includes('edit')) return <Edit className="h-3 w-3" />
@@ -392,9 +406,11 @@ export default function ActivityLogsPage() {
                     <div className="flex items-center gap-2 flex-wrap">
                       <Badge className={getActionColor(log.action)}>
                         {getActionIcon(log.action)}
-                        <span className="ml-1">{log.action}</span>
+                        <span className="ml-1">{log.action || 'Unknown'}</span>
                       </Badge>
-                      <Badge variant="outline">{log.entityType}</Badge>
+                      {log.entityType && (
+                        <Badge variant="outline">{log.entityType}</Badge>
+                      )}
                       {/* Show user name for Manager view */}
                       {isManager && log.userName && (
                         <Badge variant="secondary" className="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
