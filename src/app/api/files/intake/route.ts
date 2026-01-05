@@ -42,7 +42,6 @@ export async function POST(req: NextRequest) {
       customTypeOfMatter,
       projectName,
       customProjectName,
-      sancoBranch,
 
       // Law Firm & Branch (NEW)
       lawFirmId,
@@ -316,16 +315,16 @@ export async function POST(req: NextRequest) {
           sourceSheet, actingFor, bank, bankBranch, agentBanker, agencyBank,
           loanSolicitor, purchaserSolicitor, vendorSolicitor,
           dateReceivedLI, dateClosedFile, spaDate, completionDate,
-          quotationNumber, typeOfMatter, projectName, sancoBranch,
+          quotationNumber, typeOfMatter, projectName,
           clientId, propertyId, financialId, lawFirmId, branchId, companyId
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
         refNumber,
         fileType,
         picId ? parseInt(picId) : null,
         dof ? new Date(dof) : new Date(),
         handoverDate ? new Date(handoverDate) : new Date(),
-        fileStatus || "NEW",
+        fileStatus || "In Progress",
         fileFrom || null,
         internalIntroducer || null,
         typeOfCase || null,
@@ -347,7 +346,6 @@ export async function POST(req: NextRequest) {
         quotationNumber || null,
         customTypeOfMatter || typeOfMatter || null,
         customProjectName || projectName || null,
-        sancoBranch || null,
         client.id,
         property?.id || null,
         financial.id,

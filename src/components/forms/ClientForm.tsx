@@ -25,11 +25,52 @@ import {
 } from "@/components/ui/select"
 import { useToast } from "@/hooks/use-toast"
 
+// Helper function to format NRIC with dashes (XXXXXX-XX-XXXX)
+const formatNric = (value: string): string => {
+  // Remove all non-digits
+  const digits = value.replace(/\D/g, '')
+
+  // Limit to 12 digits
+  const limited = digits.slice(0, 12)
+
+  // Format with dashes
+  if (limited.length <= 6) {
+    return limited
+  } else if (limited.length <= 8) {
+    return `${limited.slice(0, 6)}-${limited.slice(6)}`
+  } else {
+    return `${limited.slice(0, 6)}-${limited.slice(6, 8)}-${limited.slice(8)}`
+  }
+}
+
+// Helper function to remove formatting from NRIC (store only digits)
+const unformatNric = (value: string): string => {
+  return value.replace(/\D/g, '')
+}
+
+// Helper function to detect gender from NRIC (last digit: odd = Male, even = Female)
+const detectGenderFromNric = (nric: string): string | null => {
+  const digits = nric.replace(/\D/g, '')
+  if (digits.length === 12) {
+    const lastDigit = parseInt(digits[11])
+    return lastDigit % 2 === 0 ? 'Female' : 'Male'
+  }
+  return null
+}
+
+// Helper function to format phone number (Malaysian format)
+const formatPhone = (value: string): string => {
+  // Remove all non-digits and limit to 15 characters
+  const digits = value.replace(/\D/g, '').slice(0, 15)
+  return digits
+}
+
 // Validation schema
 const clientFormSchema = z.object({
   name: z.string().min(1, "Client name is required"),
   nric: z.string().optional(),
-  phone: z.string().regex(/^[0-9+\-\s()]*$/, "Phone can only contain digits and +()-").optional().or(z.literal("")),
+  gender: z.string().optional(),
+  phone: z.string().optional(),
   email: z.string().email("Invalid email address").optional().or(z.literal("")),
   address: z.string().optional(),
   companyId: z.number().optional(), // SuperAdmin must select company
@@ -84,6 +125,14 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
     defaultValues: initialData,
   })
 
+  // Format NRIC when loading existing data (display with dashes)
+  useEffect(() => {
+    if (initialData?.nric) {
+      const formatted = formatNric(initialData.nric)
+      setValue("nric", formatted)
+    }
+  }, [initialData?.nric, setValue])
+
   async function onSubmit(data: ClientFormValues) {
     try {
       setLoading(true)
@@ -95,9 +144,10 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
         return
       }
 
-      // Add companyId to the data for SuperAdmin
+      // Remove dashes from NRIC before submitting (store only digits)
       const submitData = {
         ...data,
+        nric: data.nric ? unformatNric(data.nric) : undefined,
         ...(isSuperAdmin && { companyId: selectedCompanyId }),
       }
 
@@ -201,11 +251,36 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
               <Input
                 id="nric"
                 {...register("nric")}
-                placeholder="990101-01-1234 or 201901001234"
+                placeholder="990101-01-1234 (12 digits max)"
+                maxLength={14}
+                onChange={(e) => {
+                  const formatted = formatNric(e.target.value)
+                  e.target.value = formatted
+                  setValue("nric", formatted)
+
+                  // Auto-detect gender from NRIC
+                  const gender = detectGenderFromNric(formatted)
+                  if (gender) {
+                    setValue("gender", gender)
+                  }
+                }}
               />
               {errors.nric && (
                 <p className="text-sm text-red-600 mt-1">{errors.nric.message}</p>
               )}
+              <p className="text-xs text-muted-foreground mt-1">Format: XXXXXX-XX-XXXX (12 digits)</p>
+            </div>
+
+            <div>
+              <Label htmlFor="gender">Gender</Label>
+              <Input
+                id="gender"
+                {...register("gender")}
+                placeholder="Auto-detected from NRIC"
+                readOnly
+                className="bg-muted cursor-not-allowed"
+              />
+              <p className="text-xs text-muted-foreground mt-1">Auto-detected: Odd digit = Male, Even = Female</p>
             </div>
 
             <div>
@@ -213,18 +288,18 @@ export function ClientForm({ clientId, initialData, mode }: ClientFormProps) {
               <Input
                 id="phone"
                 {...register("phone")}
-                placeholder="+60123456789"
-                pattern="[0-9+\-\s()]*"
-                inputMode="tel"
-                onKeyPress={(e) => {
-                  if (!/[0-9+\-\s()]/.test(e.key)) {
-                    e.preventDefault()
-                  }
+                placeholder="0123456789 (digits only)"
+                maxLength={15}
+                onChange={(e) => {
+                  const formatted = formatPhone(e.target.value)
+                  e.target.value = formatted
+                  setValue("phone", formatted)
                 }}
               />
               {errors.phone && (
                 <p className="text-sm text-red-600 mt-1">{errors.phone.message}</p>
               )}
+              <p className="text-xs text-muted-foreground mt-1">15 digits max</p>
             </div>
 
             <div className="md:col-span-2">

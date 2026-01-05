@@ -42,6 +42,46 @@ import { ClientAutocomplete } from "@/components/ui/client-autocomplete"
 import { Plus, Trash2, Loader2 } from "lucide-react"
 import { toast } from "sonner"
 
+// Helper function to format NRIC with dashes (XXXXXX-XX-XXXX)
+const formatNric = (value: string): string => {
+  // Remove all non-digits
+  const digits = value.replace(/\D/g, '')
+
+  // Limit to 12 digits
+  const limited = digits.slice(0, 12)
+
+  // Format with dashes
+  if (limited.length <= 6) {
+    return limited
+  } else if (limited.length <= 8) {
+    return `${limited.slice(0, 6)}-${limited.slice(6)}`
+  } else {
+    return `${limited.slice(0, 6)}-${limited.slice(6, 8)}-${limited.slice(8)}`
+  }
+}
+
+// Helper function to remove formatting from NRIC (store only digits)
+const unformatNric = (value: string): string => {
+  return value.replace(/\D/g, '')
+}
+
+// Helper function to detect gender from NRIC (last digit: odd = Male, even = Female)
+const detectGenderFromNric = (nric: string): string | null => {
+  const digits = nric.replace(/\D/g, '')
+  if (digits.length === 12) {
+    const lastDigit = parseInt(digits[11])
+    return lastDigit % 2 === 0 ? 'Female' : 'Male'
+  }
+  return null
+}
+
+// Helper function to format phone number (Malaysian format)
+const formatPhone = (value: string): string => {
+  // Remove all non-digits and limit to 15 characters
+  const digits = value.replace(/\D/g, '').slice(0, 15)
+  return digits
+}
+
 // Form validation schema
 const fileIntakeSchema = z.object({
   // File Information
@@ -51,9 +91,7 @@ const fileIntakeSchema = z.object({
   refNumber: z.string().optional(), // Optional - can be auto-generated
   picId: z.string().optional(),
   dof: z.string().optional(),
-  handoverDate: z.string().optional(),
   quotationNumber: z.string().optional(),
-  fileStatus: z.string().optional(),
   branchName: z.string().optional(),
 
   // Multiple Clients
@@ -61,7 +99,8 @@ const fileIntakeSchema = z.object({
     z.object({
       name: z.string().min(1, "Client name is required"),
       nric: z.string().optional(),
-      phone: z.string().regex(/^[0-9+\-\s()]*$/, "Phone can only contain digits and +()-").optional().or(z.literal("")),
+      gender: z.string().optional(),
+      phone: z.string().optional(),
       email: z.string().optional(),
       address: z.string().optional(),
     })
@@ -74,9 +113,6 @@ const fileIntakeSchema = z.object({
   // Project/Company Name
   projectName: z.string().optional(),
   customProjectName: z.string().optional(),
-
-  // SANCO Branch
-  sancoBranch: z.string().optional(),
 
   // Property Details
   propertyAddress: z.string().optional(),
@@ -213,19 +249,16 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
     fileType: "" as any, // Empty string so user must select, will persist like other fields
     lawFirmId: "",
     branchId: "",
-    clients: [{ name: "", nric: "", phone: "", email: "", address: "" }],
+    clients: [{ name: "", nric: "", gender: "", phone: "", email: "", address: "" }],
     refNumber: "",
     picId: "",
     dof: "",
-    handoverDate: "",
     quotationNumber: "",
-    fileStatus: "In Progress",
     branchName: "",
     typeOfMatter: "",
     customTypeOfMatter: "",
     projectName: "",
     customProjectName: "",
-    sancoBranch: "",
     propertyAddress: "",
     propertyType: "",
     unitNo: "",
@@ -537,11 +570,18 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
       setIsSubmitting(true)
       setError(null)
 
+      // Remove dashes from NRIC before submitting (store only digits)
+      const clientsWithUnformattedNric = data.clients.map(client => ({
+        ...client,
+        nric: client.nric ? unformatNric(client.nric) : undefined,
+      }))
+
       // Convert lawFirmId and branchId to numbers
       // Exclude pairingFile field (removed from database)
       const { pairingFile, ...dataWithoutPairing } = data as any
       const submitData = {
         ...dataWithoutPairing,
+        clients: clientsWithUnformattedNric,
         lawFirmId: parseInt(data.lawFirmId),
         branchId: parseInt(data.branchId),
         // Only send refNumber if not auto-generated
@@ -638,13 +678,11 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                   form.setValue('refNumber', '')
                   form.setValue('picId', '')
                   form.setValue('dof', '')
-                  form.setValue('handoverDate', '')
                   form.setValue('quotationNumber', '')
                   form.setValue('projectName', '')
                   form.setValue('customProjectName', '')
                   form.setValue('typeOfMatter', '')
                   form.setValue('customTypeOfMatter', '')
-                  form.setValue('fileStatus', '')
                 }}
                 className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
               >
@@ -823,21 +861,6 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                 )}
               />
 
-              {/* Handover Date */}
-              <FormField
-                control={form.control}
-                name="handoverDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Handover Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
               {/* Quotation Number */}
               <FormField
                 control={form.control}
@@ -988,29 +1011,6 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                 />
               )}
 
-              {/* File Status */}
-              <FormField
-                control={form.control}
-                name="fileStatus"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>File Status</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger className="cursor-pointer">
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="In Progress">In Progress</SelectItem>
-                        <SelectItem value="Completed">Completed</SelectItem>
-                        <SelectItem value="Cancelled">Cancelled</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
             </div>
           </CardContent>
         </Card>
@@ -1028,7 +1028,7 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                 variant="outline"
                 size="sm"
                 onClick={() => {
-                  form.setValue('clients', [{ name: "", nric: "", phone: "", email: "", address: "" }])
+                  form.setValue('clients', [{ name: "", nric: "", gender: "", phone: "", email: "", address: "" }])
                 }}
                 className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
               >
@@ -1065,9 +1065,27 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                         <FormControl>
                           <ClientAutocomplete
                             value={field.value || ''}
-                            onChange={field.onChange}
+                            onChange={(value) => {
+                              const formatted = formatNric(value)
+                              field.onChange(formatted)
+
+                              // Auto-detect gender from NRIC
+                              const gender = detectGenderFromNric(formatted)
+                              if (gender) {
+                                form.setValue(`clients.${index}.gender`, gender)
+                              }
+                            }}
                             onClientSelect={(client) => {
                               // Auto-fill all client fields when selected
+                              const formattedNric = client.nric ? formatNric(client.nric) : ''
+                              form.setValue(`clients.${index}.nric`, formattedNric)
+
+                              // Auto-detect gender from NRIC
+                              const gender = detectGenderFromNric(formattedNric)
+                              if (gender) {
+                                form.setValue(`clients.${index}.gender`, gender)
+                              }
+
                               form.setValue(`clients.${index}.name`, client.name || '')
                               form.setValue(`clients.${index}.phone`, client.phone || '')
                               form.setValue(`clients.${index}.email`, client.email || '')
@@ -1079,7 +1097,8 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                                 duration: 3000,
                               })
                             }}
-                            placeholder="012110-10-0276"
+                            placeholder="990101-01-1234 (12 digits)"
+                            maxLength={14}
                           />
                         </FormControl>
                         <FormMessage />
@@ -1087,7 +1106,29 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                     )}
                   />
 
-                  {/* Client Name - Now Second */}
+                  {/* Gender - Auto-detected */}
+                  <FormField
+                    control={form.control}
+                    name={`clients.${index}.gender`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Gender</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Auto-detected from NRIC"
+                            {...field}
+                            readOnly
+                            className="bg-muted cursor-not-allowed"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Client Name */}
                   <FormField
                     control={form.control}
                     name={`clients.${index}.name`}
@@ -1108,27 +1149,16 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                     name={`clients.${index}.phone`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Phone Number *</FormLabel>
+                        <FormLabel>Phone Number</FormLabel>
                         <FormControl>
                           <Input
-                            placeholder="012-3456789"
+                            placeholder="0123456789 (digits only, 15 max)"
                             value={field.value}
                             onChange={(e) => {
-                              let value = e.target.value.replace(/[^0-9]/g, '') // Remove all non-numeric
-
-                              // Limit to 11 digits (012-3456789 = 11 digits)
-                              if (value.length > 11) {
-                                value = value.slice(0, 11)
-                              }
-
-                              // Auto-format: add "-" after 3rd digit
-                              if (value.length > 3) {
-                                value = value.slice(0, 3) + '-' + value.slice(3)
-                              }
-
-                              field.onChange(value)
+                              const formatted = formatPhone(e.target.value)
+                              field.onChange(formatted)
                             }}
-                            maxLength={12}
+                            maxLength={15}
                             inputMode="tel"
                           />
                         </FormControl>

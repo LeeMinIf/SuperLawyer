@@ -146,6 +146,7 @@ CREATE TABLE users (
   email VARCHAR(255) UNIQUE NOT NULL,
   password VARCHAR(255) NOT NULL COMMENT 'bcrypt hashed',
   name VARCHAR(255) NOT NULL,
+  profilePicture VARCHAR(500) NULL COMMENT 'URL or path to profile picture',
   role VARCHAR(50) NOT NULL COMMENT 'SuperAdmin, Admin, Manager, PIC, User',
   departmentId INT,
   isActive BOOLEAN DEFAULT TRUE,
@@ -170,6 +171,7 @@ CREATE TABLE clients (
   id INT PRIMARY KEY AUTO_INCREMENT,
   name VARCHAR(255) NOT NULL,
   nric VARCHAR(50),
+  gender VARCHAR(10) COMMENT 'Male/Female - auto-detected from NRIC',
   phone VARCHAR(50),
   address TEXT,
   email VARCHAR(255),
@@ -380,6 +382,9 @@ CREATE TABLE files (
   year INT,
   sourceSheet VARCHAR(255) COMMENT 'For import tracking',
   department VARCHAR(100),
+  quotationNumber VARCHAR(255) COMMENT 'Quotation number reference',
+  typeOfMatter VARCHAR(255) COMMENT 'Type of matter for Litigation files',
+  projectName VARCHAR(255) COMMENT 'Project/Company name for POT/POC/Developer/Litigation',
 
   -- Additional fields from old database
   actingFor VARCHAR(50) COMMENT 'P/V/P&V (Purchaser/Vendor/Both) for SPA files',
@@ -439,7 +444,10 @@ CREATE TABLE files (
   INDEX idx_agentId (agentId),
   INDEX idx_lawFirmId (lawFirmId),
   INDEX idx_branchId (branchId),
-  INDEX idx_deletedAt (deletedAt)
+  INDEX idx_deletedAt (deletedAt),
+  INDEX idx_quotationNumber (quotationNumber),
+  INDEX idx_typeOfMatter (typeOfMatter),
+  INDEX idx_projectName (projectName)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- File Stage table (stage progress tracking)
