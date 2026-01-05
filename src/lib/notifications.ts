@@ -141,3 +141,76 @@ export async function notifyClientRestoration(
     companyId
   })
 }
+
+/**
+ * Notify Manager Convey about new stage submission from PIC
+ */
+export async function notifyStageSubmission(
+  managerId: number,
+  fileId: number,
+  fileRefNumber: string,
+  stageName: string,
+  submittedByName: string,
+  companyId: number,
+  submittedById: number
+): Promise<void> {
+  await createNotification({
+    userId: managerId,
+    type: 'stage_submitted',
+    title: 'Stage Submitted for Approval',
+    message: `${submittedByName} submitted "${stageName}" for file ${fileRefNumber}`,
+    relatedEntityType: 'file',
+    relatedEntityId: fileId,
+    createdBy: submittedById,
+    companyId
+  })
+}
+
+/**
+ * Notify PIC about stage approval
+ */
+export async function notifyStageApproval(
+  picId: number,
+  fileId: number,
+  fileRefNumber: string,
+  stageName: string,
+  approvedByName: string,
+  companyId: number,
+  approvedById: number
+): Promise<void> {
+  await createNotification({
+    userId: picId,
+    type: 'stage_approved',
+    title: 'Stage Approved',
+    message: `${approvedByName} approved "${stageName}" for file ${fileRefNumber}. You can now complete the stage.`,
+    relatedEntityType: 'file',
+    relatedEntityId: fileId,
+    createdBy: approvedById,
+    companyId
+  })
+}
+
+/**
+ * Notify PIC about stage rejection
+ */
+export async function notifyStageRejection(
+  picId: number,
+  fileId: number,
+  fileRefNumber: string,
+  stageName: string,
+  rejectedByName: string,
+  rejectionReason: string,
+  companyId: number,
+  rejectedById: number
+): Promise<void> {
+  await createNotification({
+    userId: picId,
+    type: 'stage_rejected',
+    title: 'Stage Submission Rejected',
+    message: `${rejectedByName} rejected "${stageName}" for file ${fileRefNumber}. Reason: ${rejectionReason}`,
+    relatedEntityType: 'file',
+    relatedEntityId: fileId,
+    createdBy: rejectedById,
+    companyId
+  })
+}

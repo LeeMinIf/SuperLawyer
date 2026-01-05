@@ -34,6 +34,7 @@ interface Notification {
 export default function NotificationsPage() {
   const [notifications, setNotifications] = useState<Notification[]>([])
   const [loading, setLoading] = useState(true)
+  const [refreshing, setRefreshing] = useState(false)
   const [unreadCount, setUnreadCount] = useState(0)
   const [clearDialogOpen, setClearDialogOpen] = useState(false)
 
@@ -44,8 +45,12 @@ export default function NotificationsPage() {
     return () => clearInterval(interval)
   }, [])
 
-  const fetchNotifications = async () => {
+  const fetchNotifications = async (isManualRefresh = false) => {
     try {
+      if (isManualRefresh) {
+        setRefreshing(true)
+      }
+
       const response = await fetch("/api/notifications")
       const data = await response.json()
 
@@ -57,6 +62,9 @@ export default function NotificationsPage() {
       console.error("Error fetching notifications:", error)
     } finally {
       setLoading(false)
+      if (isManualRefresh) {
+        setRefreshing(false)
+      }
     }
   }
 
@@ -173,9 +181,11 @@ export default function NotificationsPage() {
           <Button
             variant="outline"
             size="sm"
-            onClick={fetchNotifications}
+            onClick={() => fetchNotifications(true)}
+            disabled={refreshing}
+            className="hover:bg-blue-50 hover:border-blue-400 hover:text-blue-600 transition-colors"
           >
-            <RefreshCw className="h-4 w-4 mr-2" />
+            <RefreshCw className={`h-4 w-4 mr-2 ${refreshing ? 'animate-spin' : ''}`} />
             Refresh
           </Button>
           {unreadCount > 0 && (
@@ -203,7 +213,17 @@ export default function NotificationsPage() {
       </div>
 
       {/* Notifications List */}
-      <div className="space-y-4">
+      <div className="space-y-4 relative">
+        {/* Loading Overlay - Only covers notification list */}
+        {refreshing && (
+          <div className="absolute inset-0 bg-white/90 dark:bg-gray-900/90 backdrop-blur-sm z-50 flex items-center justify-center rounded-lg">
+            <div className="flex flex-col items-center gap-3">
+              <RefreshCw className="h-8 w-8 text-blue-600 animate-spin" />
+              <p className="text-sm font-medium text-gray-700 dark:text-gray-300">Refreshing...</p>
+            </div>
+          </div>
+        )}
+
         {notifications.length === 0 ? (
           <Card className="border-2 border-dashed">
             <CardContent className="text-center py-12">

@@ -1,5 +1,6 @@
 'use client';
 
+import { useEffect, useState } from 'react';
 import { LogOut, User, ChevronLeft, ChevronRight, Menu, Bell, Settings } from 'lucide-react';
 import { signOut, useSession } from 'next-auth/react';
 import { useRouter } from 'next/navigation';
@@ -25,6 +26,32 @@ interface NavbarProps {
 export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, onToggleSidebar }: NavbarProps) {
   const { data: session } = useSession();
   const router = useRouter();
+  const [unreadCount, setUnreadCount] = useState(0);
+
+  // Fetch unread notification count
+  useEffect(() => {
+    if (!session?.user) return;
+
+    const fetchUnreadCount = async () => {
+      try {
+        const response = await fetch('/api/notifications?unreadOnly=true');
+        const data = await response.json();
+
+        if (data.success) {
+          setUnreadCount(data.unreadCount || 0);
+        }
+      } catch (error) {
+        console.error('Failed to fetch notification count:', error);
+      }
+    };
+
+    fetchUnreadCount();
+
+    // Poll for new notifications every 30 seconds
+    const interval = setInterval(fetchUnreadCount, 30000);
+
+    return () => clearInterval(interval);
+  }, [session]);
 
   const handleLogout = async () => {
     await signOut({ callbackUrl: '/login' });
@@ -92,8 +119,12 @@ export default function Navbar({ isCollapsed, onToggleCollapse, isSidebarOpen, o
               aria-label="View notifications"
             >
               <Bell className="h-4 w-4" />
-              {/* Notification Badge */}
-              <span className="absolute top-0.5 right-0.5 h-2 w-2 bg-red-500 rounded-full"></span>
+              {/* Notification Badge - Only show if there are unread notifications */}
+              {unreadCount > 0 && (
+                <span className="absolute -top-1 -right-1 h-5 w-5 bg-red-500 rounded-full flex items-center justify-center text-[10px] font-bold text-white border-2 border-background">
+                  {unreadCount > 9 ? '9+' : unreadCount}
+                </span>
+              )}
             </Button>
 
             {/* User Menu */}

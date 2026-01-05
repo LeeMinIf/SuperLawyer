@@ -101,13 +101,22 @@ export async function GET(
         fs.status,
         fs.remarks,
         fs.completedDate,
+        fs.requiresApproval,
         sm.id as stage_id,
         sm.stageCode,
         sm.stageName,
         sm.category,
-        sm.sequenceOrder
+        sm.sequenceOrder,
+        ss.id as submission_id,
+        ss.status as submission_status,
+        ss.submissionRemarks,
+        ss.documentPath,
+        ss.reviewRemarks,
+        ss.reviewedAt,
+        ss.createdAt as submittedAt
       FROM file_stages fs
       INNER JOIN stage_masters sm ON fs.stageId = sm.id
+      LEFT JOIN stage_submissions ss ON fs.id = ss.fileStageId
       WHERE fs.fileId = ?
       ORDER BY sm.stageCode ASC, fs.id ASC
     `
@@ -121,13 +130,24 @@ export async function GET(
       status: stage.status,
       remarks: stage.remarks,
       completedDate: stage.completedDate,
+      requiresApproval: stage.requiresApproval,
       stage: {
         id: stage.stage_id,
         stageCode: stage.stageCode,
         stageName: stage.stageName,
         category: stage.category,
         sequenceOrder: stage.sequenceOrder,
-      }
+      },
+      // Include submission data if exists
+      submission: stage.submission_id ? {
+        id: stage.submission_id,
+        status: stage.submission_status,
+        submissionRemarks: stage.submissionRemarks,
+        documentPath: stage.documentPath,
+        reviewRemarks: stage.reviewRemarks,
+        reviewedAt: stage.reviewedAt,
+        submittedAt: stage.submittedAt,
+      } : null
     }))
 
     // Fetch ALL possible stages for this file type (for progress timeline)
@@ -188,6 +208,7 @@ export async function PUT(
 
     // Parse request body
     const body = await req.json()
+    console.log('📝 File Update Request:', { fileId, body })
 
     // Validate input data (partial schema for updates)
     const validatedData = fileSchema.partial().parse(body)
@@ -258,7 +279,29 @@ export async function PUT(
 
     // Update file in database
     const { sql, params: queryParams } = buildUpdateQuery('files', updateData, { id: fileId })
-    await execute(sql, queryParams)
+    console.log('🔄 Executing SQL:', sql, queryParams)
+
+    const result = await execute(sql, queryParams)
+    console.log('✅ Update result:', result)
+
+    // Log activity for file update
+    const userId = session.user.id ? parseInt(session.user.id as string) : null
+    if (userId) {
+      try {
+        const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+        await logActivity(
+          userId,
+          ActivityActions.FILE_UPDATED,
+          EntityTypes.FILE,
+          fileId,
+          `Updated file "${existingFile.refNumber}"`,
+          req
+        )
+      } catch (logError) {
+        console.error("Error logging file update activity:", logError)
+        // Don't fail the request if logging fails
+      }
+    }
 
     // Fetch updated file with relations
     const updatedRows = await query(`

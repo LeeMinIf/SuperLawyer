@@ -31,6 +31,7 @@ export async function PUT(
 
     // Parse request body
     const body = await req.json()
+    console.log('📝 File Update Request:', { fileId, body })
 
     // Verify file exists and belongs to user's company
     const existingFile = isSuperAdmin
@@ -305,11 +306,32 @@ export async function PUT(
     if (updateFields.length > 1) { // More than just updatedAt
       updateValues.push(fileId)
       const updateSQL = `UPDATE files SET ${updateFields.join(', ')} WHERE id = ?`
+      console.log('🔄 Executing SQL:', updateSQL, updateValues)
       await tx.execute(updateSQL, updateValues)
     }
 
     // Commit transaction
     await tx.commit()
+    console.log('✅ File update committed successfully')
+
+    // Log activity for file update
+    const userId = session.user.id ? parseInt(session.user.id as string) : null
+    if (userId) {
+      try {
+        const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+        await logActivity(
+          userId,
+          ActivityActions.FILE_UPDATED,
+          EntityTypes.FILE,
+          fileId,
+          `Updated file "${existingFile.refNumber}"`,
+          req
+        )
+      } catch (logError) {
+        console.error("Error logging file update activity:", logError)
+        // Don't fail the request if logging fails
+      }
+    }
 
     // Log activity after successful file update
     try {

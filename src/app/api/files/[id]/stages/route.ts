@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { query, queryOne, insert, execute } from "@/lib/db"
 import { getFileCategoryByType } from "@/lib/utils"
+import { logActivity, ActivityActions, EntityTypes } from "@/lib/activity-logger"
 
 /**
  * GET /api/files/:id/stages
@@ -298,8 +299,9 @@ export async function PUT(
     const { id } = await params
     const fileId = parseInt(id)
     const companyId = Number(session.user.companyId)
+    const userId = parseInt(session.user.id as string)
 
-    console.log('🔧 [PUT /api/files/:id/stages] Request received:', { fileId, companyId })
+    console.log('🔧 [PUT /api/files/:id/stages] Request received:', { fileId, companyId, userId })
 
     // Verify file belongs to user's company
     const file = await queryOne(`
@@ -507,6 +509,18 @@ export async function PUT(
     `, [fileStageId])
 
     console.log('✅ [PUT /api/files/:id/stages] Update successful:', updatedFileStage)
+
+    // Log activity if stage was completed
+    if (status === 'Completed' && existingFileStage.status !== 'Completed') {
+      await logActivity(
+        userId,
+        ActivityActions.STAGE_COMPLETED,
+        EntityTypes.FILE_STAGE,
+        fileStageId,
+        `Completed stage "${updatedFileStage.stageName}" (File: ${file.refNumber})`,
+        req
+      )
+    }
 
     return NextResponse.json({
       success: true,

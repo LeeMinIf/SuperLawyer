@@ -140,6 +140,7 @@ export async function PUT(
 
     // Parse request body
     const body = await req.json()
+    console.log('📝 Client Update Request:', { clientId, body })
 
     // Check if client exists (SuperAdmin can edit any, others restricted to their company)
     let existingClient
@@ -203,11 +204,30 @@ export async function PUT(
 
     if (updates.length > 0) {
       updateParams.push(clientId)
-      await execute(`
-        UPDATE clients
-        SET ${updates.join(', ')}
-        WHERE id = ?
-      `, updateParams)
+      const updateSQL = `UPDATE clients SET ${updates.join(', ')} WHERE id = ?`
+      console.log('🔄 Executing SQL:', updateSQL, updateParams)
+
+      const result = await execute(updateSQL, updateParams)
+      console.log('✅ Update result:', result)
+
+      // Log activity for client update
+      const userId = session.user.id ? parseInt(session.user.id as string) : null
+      if (userId) {
+        try {
+          const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+          await logActivity(
+            userId,
+            ActivityActions.CLIENT_UPDATED,
+            EntityTypes.CLIENT,
+            clientId,
+            `Updated client "${existingClient.name}"`,
+            req
+          )
+        } catch (logError) {
+          console.error("Error logging client update activity:", logError)
+          // Don't fail the request if logging fails
+        }
+      }
     }
 
     // Fetch updated client with company info
@@ -329,6 +349,24 @@ export async function DELETE(
       SET deletedAt = NOW(), deletedBy = ?
       WHERE clientId = ? AND deletedAt IS NULL
     `, [userId, clientId])
+
+    // Log activity for client deletion
+    if (userId) {
+      try {
+        const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+        await logActivity(
+          userId,
+          ActivityActions.CLIENT_DELETED,
+          EntityTypes.CLIENT,
+          clientId,
+          `Deleted client "${existingClient.name}"${filesCount > 0 ? ` (with ${filesCount} file${filesCount > 1 ? 's' : ''})` : ''}`,
+          req
+        )
+      } catch (logError) {
+        console.error("Error logging client deletion activity:", logError)
+        // Don't fail the request if logging fails
+      }
+    }
 
     // Send notification to the user who deleted (confirmation notification)
     if (userId) {

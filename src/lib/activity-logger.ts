@@ -1,140 +1,108 @@
-/**
- * Activity Logger Utility
- * Helper function to log user activities
- */
-
-import { query, insert } from '@/lib/db'
-
-export interface LogActivityParams {
-  userId: number
-  companyId: number
-  action: 'create' | 'update' | 'delete' | 'view' | 'restore' | 'import' | 'export' | 'login' | 'logout'
-  module: string // e.g., 'Front Desk', 'Files', 'Clients', etc.
-  description: string
-  ipAddress?: string | null
-  userAgent?: string | null
-  metadata?: Record<string, any> // Additional data in JSON format
-}
+import { insert } from "@/lib/db"
+import { NextRequest } from "next/server"
 
 /**
- * Log user activity to database
- * Prevents duplicate logs within 5 seconds
+ * Log an activity to the activity_logs table
+ *
+ * @param userId - ID of the user performing the action
+ * @param action - Description of the action (e.g., "Created client", "Updated file", "Completed stage")
+ * @param entityType - Type of entity affected (e.g., "file", "client", "stage", "property", "financial")
+ * @param entityId - ID of the affected entity (optional)
+ * @param details - Additional details about the action (optional, can be JSON string)
+ * @param req - NextRequest object to extract IP and user agent (optional)
  */
-export async function logActivity(params: LogActivityParams): Promise<void> {
+export async function logActivity(
+  userId: number,
+  action: string,
+  entityType: string,
+  entityId?: number | null,
+  details?: string | null,
+  req?: NextRequest
+) {
   try {
-    const {
-      userId,
-      companyId,
-      action,
-      module,
-      description,
-      ipAddress = null,
-      userAgent = null,
-      metadata = null,
-    } = params
+    let ipAddress: string | null = null
+    let userAgent: string | null = null
 
-    // Check for duplicate log within last 5 seconds
-    const recentLog = await query(
-      `SELECT id FROM activity_logs
-       WHERE userId = ?
-       AND action = ?
-       AND module = ?
-       AND description = ?
-       AND createdAt >= DATE_SUB(NOW(), INTERVAL 5 SECOND)
-       LIMIT 1`,
-      [userId, action, module, description]
-    )
+    if (req) {
+      // Extract IP address
+      ipAddress = req.headers.get('x-forwarded-for') ||
+                  req.headers.get('x-real-ip') ||
+                  null
 
-    // Skip if duplicate found
-    if (recentLog && recentLog.length > 0) {
-      console.log('[Activity Logger] Skipping duplicate log:', description)
-      return
+      // Extract user agent
+      userAgent = req.headers.get('user-agent') || null
     }
 
     await insert(
       `INSERT INTO activity_logs
-       (userId, companyId, action, module, description, ipAddress, userAgent, metadata, createdAt)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, NOW())`,
-      [
-        userId,
-        companyId,
-        action,
-        module,
-        description,
-        ipAddress,
-        userAgent,
-        metadata ? JSON.stringify(metadata) : null,
-      ]
+       (userId, action, entityType, entityId, details, ipAddress, userAgent)
+       VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [userId, action, entityType, entityId || null, details || null, ipAddress, userAgent]
     )
   } catch (error) {
-    console.error('Error logging activity:', error)
-    // Don't throw error - logging should not break the main operation
+    // Log error but don't throw - activity logging should not break the main flow
+    console.error("Failed to log activity:", error)
   }
 }
 
 /**
- * Get user's recent activities
+ * Helper function to create standardized activity descriptions
  */
-export async function getRecentActivities(
-  userId: number,
-  limit: number = 10
-): Promise<any[]> {
-  try {
-    const activities = await query(
-      `SELECT
-        id,
-        action,
-        module,
-        description,
-        createdAt
-      FROM activity_logs
-      WHERE userId = ?
-      ORDER BY createdAt DESC
-      LIMIT ?`,
-      [userId, limit]
-    )
-    return activities
-  } catch (error) {
-    console.error('Error fetching recent activities:', error)
-    return []
-  }
+export const ActivityActions = {
+  // File actions
+  FILE_CREATED: "Created file",
+  FILE_UPDATED: "Updated file",
+  FILE_DELETED: "Deleted file",
+  FILE_STARTED: "Started file", // PIC starts working on file from Front Desk
+
+  // Client actions
+  CLIENT_CREATED: "Created client",
+  CLIENT_UPDATED: "Updated client",
+  CLIENT_DELETED: "Deleted client",
+  CLIENT_RESTORED: "Restored client",
+
+  // Property actions
+  PROPERTY_CREATED: "Created property",
+  PROPERTY_UPDATED: "Updated property",
+  PROPERTY_DELETED: "Deleted property",
+
+  // Financial actions
+  FINANCIAL_CREATED: "Created financial record",
+  FINANCIAL_UPDATED: "Updated financial record",
+  FINANCIAL_DELETED: "Deleted financial record",
+
+  // Stage actions
+  STAGE_CREATED: "Created stage",
+  STAGE_UPDATED: "Updated stage",
+  STAGE_COMPLETED: "Completed stage",
+  STAGE_SUBMITTED: "Submitted stage for approval",
+  STAGE_UNDONE: "Undone stage",
+
+  // Submission actions
+  SUBMISSION_CREATED: "Submitted for approval",
+  SUBMISSION_APPROVED: "Approved submission",
+  SUBMISSION_REJECTED: "Rejected submission",
+  SUBMISSION_CANCELLED: "Cancelled submission",
+
+  // User actions
+  USER_LOGIN: "Logged in",
+  USER_LOGOUT: "Logged out",
+
+  // Export actions
+  EXPORT_DATA: "Exported data",
 }
 
 /**
- * Get company's activity statistics
+ * Entity types for consistency
  */
-export async function getActivityStats(companyId: number): Promise<any> {
-  try {
-    const stats = await query(
-      `SELECT
-        COUNT(*) as totalActivities,
-        COUNT(DISTINCT userId) as activeUsers,
-        SUM(CASE WHEN DATE(createdAt) = CURDATE() THEN 1 ELSE 0 END) as todayActivities,
-        SUM(CASE WHEN createdAt >= DATE_SUB(NOW(), INTERVAL 7 DAY) THEN 1 ELSE 0 END) as weekActivities
-      FROM activity_logs
-      WHERE companyId = ?`,
-      [companyId]
-    )
-    return stats[0] || {}
-  } catch (error) {
-    console.error('Error fetching activity stats:', error)
-    return {}
-  }
-}
-
-/**
- * Clean old activity logs (older than specified days)
- */
-export async function cleanOldLogs(days: number = 90): Promise<number> {
-  try {
-    const result = await query(
-      `DELETE FROM activity_logs
-       WHERE createdAt < DATE_SUB(NOW(), INTERVAL ? DAY)`,
-      [days]
-    )
-    return result.affectedRows || 0
-  } catch (error) {
-    console.error('Error cleaning old logs:', error)
-    return 0
-  }
+export const EntityTypes = {
+  FILE: "file",
+  CLIENT: "client",
+  PROPERTY: "property",
+  FINANCIAL: "financial",
+  STAGE: "stage",
+  FILE_STAGE: "file_stage",
+  SUBMISSION: "submission",
+  USER: "user",
+  EXPORT: "export",
 }

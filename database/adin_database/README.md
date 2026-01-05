@@ -4,17 +4,18 @@ This folder contains the complete database schema and seed data for the Super La
 
 ## Files Included
 
-1. **`schema-adin.sql`** - Complete database schema with all 27 tables
+1. **`schema-adin.sql`** - Complete database schema with all 28 tables
 2. **`seed-adin.sql`** - Full seed data with 2025 dates for both companies (Rubix & Asiah & Hisam)
 
 ## What's Included
 
-### 📊 Complete Schema (27 Tables)
+### 📊 Complete Schema (28 Tables)
 - ✅ Multi-tenant tables (Subscriptions, Companies, Law Firms, Branches)
 - ✅ Core business tables (Clients, Properties, Financials, Files)
-- ✅ Stage management (Stage Masters, File Stages)
+- ✅ Stage management (Stage Masters, File Stages, **Stage Submissions**)
 - ✅ Marketing tables (Agencies, Agents, Challenges, Participants, Results)
 - ✅ **NEW: Notifications table** (User notifications system)
+- ✅ **NEW: Stage Submissions table** (PIC → Manager approval workflow)
 - ✅ **NEW: Soft delete support** (deletedAt, deletedBy columns on clients & files)
 - ✅ Supporting tables (File Metadata, Import/Export Logs, Activity Logs)
 

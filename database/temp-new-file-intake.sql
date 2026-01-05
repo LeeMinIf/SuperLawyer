@@ -18,11 +18,11 @@ INSERT INTO clients (
   address,
   companyId
 ) VALUES (
-  'Nurul Aina binti Ismail',
-  '920825-14-6789',
-  '+60198765432',
-  'nurul.aina@email.com',
-  'No 18, Jalan Kenanga 5/2, Taman Bunga Raya, 47000 Petaling Jaya, Selangor',
+  'Bibiana Kumar',
+  '920203-14-6579',
+  '+6019457632',
+  'bibiana@email.com',
+  'No 38, Jalan Jebat 2/4, Taman Kasturi, 47000 Petaling Jaya, Selangor',
   1
 );
 
@@ -45,9 +45,9 @@ INSERT INTO properties (
   titleType,
   companyId
 ) VALUES (
-  'Unit B-22-05, Residensi Harmony, Jalan Harmony 3, Taman Sri Gombak, 53100 Kuala Lumpur',
+  'Unit D-22-03, Residensi Melawati, Jalan Harmony 1, Taman Sri Gombak, 53100 Kuala Lumpur',
   'Condominium',
-  'B-22-05',
+  'D-22-03',
   'Harmony Properties Sdn Bhd',
   550000.00,
   450000.00,
@@ -127,9 +127,9 @@ INSERT INTO files (
   currentStageId,
   companyId
 ) VALUES (
-  'RBX/SPA/2025/07/001',
+  'RBX/SPA/2025/07/002',
   'SPA',
-  'Active',
+  'In Progress',
   CURDATE(),
   NULL,
   @newClientId,
@@ -163,7 +163,7 @@ INSERT INTO files (
 );
 
 SET @newFileId = LAST_INSERT_ID();
-SELECT CONCAT('✅ Created File ID: ', @newFileId, ' - Ref: RBX/SPA/2025/07/001') as result;
+SELECT CONCAT('✅ Created File ID: ', @newFileId, ' - Ref: RBX/SPA/2025/07/002') as result;
 
 -- ============================================
 -- 5. LOG ACTIVITY
@@ -181,9 +181,9 @@ INSERT INTO activity_logs (
   'file',
   @newFileId,
   JSON_OBJECT(
-    'refNumber', 'RBX/SPA/2025/07/001',
+    'refNumber', 'RBX/SPA/2025/07/002',
     'fileType', 'SPA',
-    'clientName', 'Nurul Aina binti Ismail',
+    'clientName', 'Bibiana Kumar',
     'assignedTo', 'Hadi Convey PIC'
   ),
   NOW()
@@ -198,9 +198,9 @@ SELECT '
 ╔══════════════════════════════════════════════════════════════╗
 ║          ✅ FILE INTAKE CREATED SUCCESSFULLY!               ║
 ╠══════════════════════════════════════════════════════════════╣
-║ 📋 Ref Number: RBX/SPA/2025/07/001                           ║
-║ 👤 Client: Nurul Aina binti Ismail                           ║
-║ 🏠 Property: Residensi Harmony (Unit B-22-05)                ║
+║ 📋 Ref Number: RBX/SPA/2025/07/002                           ║
+║ 👤 Client: Bibiana Kumar                                     ║
+║ 🏠 Property: Residensi Harmony (Unit D-22-03)                ║
 ║ 💰 Purchase Price: RM 550,000.00                             ║
 ║ 🏦 Loan Amount: RM 450,000.00                                ║
 ║ 📊 Total Quotation: RM 9,500.00                              ║

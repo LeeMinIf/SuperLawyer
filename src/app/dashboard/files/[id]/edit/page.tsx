@@ -491,6 +491,8 @@ export default function FileEditPage() {
         },
       }
 
+      console.log('📤 Sending file update request:', updateData)
+
       const response = await fetch(`/api/files/${fileId}/update`, {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
@@ -498,15 +500,19 @@ export default function FileEditPage() {
       })
 
       const result = await response.json()
+      console.log('📥 File update response:', result)
 
       if (!response.ok) {
+        console.error('❌ Response not OK:', response.status, result)
         throw new Error(result.error || "Failed to update file")
       }
 
       if (result.success) {
+        console.log('✅ File updated successfully!')
         toast.success("File updated successfully")
         router.push(`/dashboard/files/${fileId}`)
       } else {
+        console.error('❌ Update failed:', result)
         throw new Error(result.error || "Failed to update file")
       }
     } catch (err) {
@@ -1826,7 +1832,7 @@ export default function FileEditPage() {
             <Button
               type="button"
               variant="outline"
-              onClick={() => router.push('/dashboard/files')}
+              onClick={() => router.push(`/dashboard/files/${fileId}`)}
               disabled={isSubmitting}
               className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
             >

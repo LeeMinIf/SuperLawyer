@@ -22,6 +22,7 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { useToast } from "@/hooks/use-toast"
 
 // Validation schema
 const fileFormSchema = z.object({
@@ -69,6 +70,7 @@ interface FileFormProps {
 
 export function FileForm({ fileId, initialData, mode }: FileFormProps) {
   const router = useRouter()
+  const { toast } = useToast()
   const [loading, setLoading] = useState(false)
   const [clients, setClients] = useState<Array<{ id: number; name: string }>>([])
   const [pics, setPics] = useState<Array<{ id: number; name: string; department: string }>>([])
@@ -175,14 +177,27 @@ export function FileForm({ fileId, initialData, mode }: FileFormProps) {
       const result = await response.json()
 
       if (result.success) {
+        toast({
+          title: "Success",
+          description: mode === "create" ? "File created successfully" : "File updated successfully",
+        })
+
         router.push(`/dashboard/files/${result.data.id}`)
         router.refresh()
       } else {
-        alert(`Failed to ${mode} file: ${result.error}`)
+        toast({
+          title: "Error",
+          description: result.error || `Failed to ${mode} file`,
+          variant: "destructive"
+        })
       }
     } catch (error) {
       console.error(`Error ${mode}ing file:`, error)
-      alert(`An error occurred while ${mode}ing the file`)
+      toast({
+        title: "Error",
+        description: `An error occurred while ${mode}ing the file`,
+        variant: "destructive"
+      })
     } finally {
       setLoading(false)
     }

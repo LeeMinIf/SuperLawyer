@@ -464,6 +464,33 @@ CREATE TABLE file_stages (
   INDEX idx_submittedDate (submittedDate)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Stage Submissions table (PIC submit stages for Manager approval)
+CREATE TABLE stage_submissions (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  fileStageId INT NOT NULL COMMENT 'Reference to file_stages table',
+  fileId INT NOT NULL COMMENT 'Reference to files table',
+  submittedBy INT NOT NULL COMMENT 'PIC who submitted this stage',
+  documentPath VARCHAR(500) COMMENT 'Path to uploaded document (if any)',
+  submissionRemarks TEXT COMMENT 'PIC remarks when submitting',
+  status ENUM('pending', 'approved', 'rejected') DEFAULT 'pending',
+  reviewedBy INT COMMENT 'Manager who reviewed this submission',
+  reviewRemarks TEXT COMMENT 'Manager feedback on submission',
+  reviewedAt DATETIME COMMENT 'When the submission was reviewed',
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  FOREIGN KEY (fileStageId) REFERENCES file_stages(id) ON DELETE CASCADE,
+  FOREIGN KEY (fileId) REFERENCES files(id) ON DELETE CASCADE,
+  FOREIGN KEY (submittedBy) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (reviewedBy) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_fileStageId (fileStageId),
+  INDEX idx_fileId (fileId),
+  INDEX idx_submittedBy (submittedBy),
+  INDEX idx_status (status),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- ============================================
 -- NOTIFICATIONS TABLE
 -- ============================================
@@ -477,6 +504,7 @@ CREATE TABLE notifications (
   message TEXT NOT NULL,
   relatedEntityType VARCHAR(50) COMMENT 'file, client, etc.',
   relatedEntityId INT COMMENT 'ID of related entity',
+  actionUrl VARCHAR(255) DEFAULT NULL COMMENT 'URL to navigate when notification is clicked',
   isRead BOOLEAN DEFAULT FALSE,
   readAt DATETIME NULL,
   createdBy INT COMMENT 'User who triggered this notification',

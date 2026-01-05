@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { Badge } from "@/components/ui/badge"
-import { Calendar, User, Building2, DollarSign, CheckCircle2, AlertCircle, Info } from "lucide-react"
+import { Calendar, User, Building2, DollarSign, Info } from "lucide-react"
 import { formatCurrency } from "@/lib/utils"
 
 interface FileCardWithSubmitProps {
@@ -10,7 +10,6 @@ interface FileCardWithSubmitProps {
 }
 
 export function FileCardWithSubmit({ file }: FileCardWithSubmitProps) {
-  const isSubmitted = file.submittedToPIC || false
   const latestStage = file.fileStages?.[0]
   const statusColor =
     file.fileStatus === 'Completed' ? 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200' :
@@ -76,39 +75,10 @@ export function FileCardWithSubmit({ file }: FileCardWithSubmitProps) {
             </div>
           </div>
 
-          {/* Submission Status & Stage Progress - Combined Display */}
+          {/* Stage Progress */}
           <div className="pt-3 border-t border-border space-y-3">
-            {/* Submission Status */}
-            <div>
-              <p className="text-xs font-semibold text-muted-foreground mb-2">📋 Submission Status:</p>
-              {isSubmitted ? (
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-green-50 dark:bg-green-950/20 border border-green-200 dark:border-green-900">
-                  <CheckCircle2 className="h-4 w-4 text-green-600 dark:text-green-400 flex-shrink-0" />
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-green-800 dark:text-green-200">Submitted</p>
-                    {file.submittedDate && (
-                      <p className="text-xs text-green-700 dark:text-green-300">
-                        {new Date(file.submittedDate).toLocaleDateString('en-MY')} at{' '}
-                        {new Date(file.submittedDate).toLocaleTimeString('en-MY', { hour: '2-digit', minute: '2-digit' })}
-                      </p>
-                    )}
-                  </div>
-                </div>
-              ) : (
-                <div className="flex items-center gap-2 p-2 rounded-lg bg-yellow-50 dark:bg-yellow-950/20 border border-yellow-200 dark:border-yellow-900">
-                  <AlertCircle className="h-4 w-4 text-yellow-600 dark:text-yellow-400 flex-shrink-0" />
-                  <div className="flex-1">
-                    <p className="text-sm font-medium text-yellow-800 dark:text-yellow-200">Not Submitted</p>
-                    <p className="text-xs text-yellow-700 dark:text-yellow-300">
-                      Submit the file to start the stages
-                    </p>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* Latest Stage Progress (only show if submitted) */}
-            {isSubmitted && latestStage && (
+            {/* Latest Stage Progress */}
+            {latestStage && (
               <div>
                 <p className="text-xs font-semibold text-muted-foreground mb-2">⏱️ Latest Stage Update:</p>
                 <div className="space-y-2">
@@ -151,14 +121,14 @@ export function FileCardWithSubmit({ file }: FileCardWithSubmitProps) {
               </div>
             )}
 
-            {/* Show message if submitted but no stages yet */}
-            {isSubmitted && !latestStage && (
+            {/* Show message if no stages yet */}
+            {!latestStage && (
               <div>
                 <p className="text-xs font-semibold text-muted-foreground mb-2">⏱️ Stage Progress:</p>
                 <div className="flex items-center gap-2 p-2 rounded-lg bg-blue-50 dark:bg-blue-950/20 border border-blue-200 dark:border-blue-900">
                   <Info className="h-4 w-4 text-blue-600 dark:text-blue-400 flex-shrink-0" />
                   <p className="text-sm text-blue-800 dark:text-blue-200">
-                    Stage 1 is being created. Refresh to see progress.
+                    No stages started yet. Go to Update Stages to begin.
                   </p>
                 </div>
               </div>
