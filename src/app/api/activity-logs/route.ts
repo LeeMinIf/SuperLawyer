@@ -33,7 +33,7 @@ export async function GET(req: NextRequest) {
 
     // Company filter (SuperAdmin can see all, others restricted to their company)
     if (userRole !== 'SuperAdmin' && companyId !== null) {
-      conditions.push('al.companyId = ?')
+      conditions.push('u.companyId = ?')
       params.push(companyId)
     }
 
