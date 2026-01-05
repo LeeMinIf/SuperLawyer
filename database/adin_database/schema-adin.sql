@@ -572,22 +572,30 @@ CREATE TABLE export_logs (
   INDEX idx_createdAt (createdAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- Activity Log table
+-- Activity Log table (Front Desk feature)
 CREATE TABLE activity_logs (
   id INT PRIMARY KEY AUTO_INCREMENT,
   userId INT NOT NULL,
-  action VARCHAR(255) NOT NULL,
+  companyId INT NOT NULL,
+  action VARCHAR(50) NOT NULL COMMENT 'create, update, delete, view, import, export, login, logout',
+  module VARCHAR(100) NOT NULL COMMENT 'Front Desk, Files, Clients, etc.',
+  description TEXT NOT NULL,
   entityType VARCHAR(100) NOT NULL,
   entityId INT,
   details TEXT,
-  ipAddress VARCHAR(50),
-  userAgent TEXT,
+  ipAddress VARCHAR(45) NULL COMMENT 'IPv4 or IPv6 address',
+  userAgent TEXT NULL COMMENT 'Browser user agent string',
+  metadata JSON NULL COMMENT 'Additional data in JSON format',
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (userId) REFERENCES users(id),
+  FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
   INDEX idx_userId (userId),
+  INDEX idx_companyId (companyId),
   INDEX idx_action (action),
-  INDEX idx_createdAt (createdAt)
-) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+  INDEX idx_module (module),
+  INDEX idx_createdAt (createdAt),
+  INDEX idx_company_created (companyId, createdAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Tracks all user activities across the system for audit trail';
 
 -- ============================================
 -- INITIAL SETUP
