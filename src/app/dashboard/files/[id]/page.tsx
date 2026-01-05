@@ -203,10 +203,8 @@ export default function FileDetailsPage() {
         // Close dialog
         setShowDeleteDialog(false)
 
-        // Redirect after a short delay to show the toast
-        setTimeout(() => {
-          router.push("/dashboard/files")
-        }, 500)
+        // Redirect immediately to the appropriate page based on user role
+        router.push(backUrl)
       } else {
         toast.error("Failed to delete file", {
           description: data.error || "An error occurred",
