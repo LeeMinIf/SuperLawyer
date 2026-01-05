@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth"
 import { redirect } from "next/navigation"
 import { FileIntakeForm } from "@/components/forms/FileIntakeForm"
+import { ClearAllFormButton } from "@/components/forms/ClearAllFormButton"
 
 export default async function FrontDeskIntakePage() {
   const session = await auth()
@@ -37,12 +38,15 @@ export default async function FrontDeskIntakePage() {
     <div className="container mx-auto py-6">
       <div className="mb-6">
         <h1 className="text-3xl font-bold">Front Desk File Intake Form</h1>
-        <p className="text-muted-foreground mt-2">
-          Create a new file entry - For Front Desk use only
-        </p>
+        <div className="mt-2 flex items-center justify-between">
+          <p className="text-muted-foreground">
+            Create a new file entry - For Front Desk use only
+          </p>
+          <ClearAllFormButton />
+        </div>
       </div>
 
-      <FileIntakeForm />
+      <FileIntakeForm showClearAll={false} />
     </div>
   )
 }

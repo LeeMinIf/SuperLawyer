@@ -6,7 +6,8 @@
 
 import { NextRequest, NextResponse } from "next/server"
 import { query, queryOne, execute } from "@/lib/db"
-import { requireAuth, handleApiError } from "@/lib/api-utils"
+import { requireAuth, handleApiError, successResponse, errorResponse } from "@/lib/api-utils"
+import { logActivity } from "@/lib/activity-logger"
 import bcrypt from "bcryptjs"
 
 export async function PUT(req: NextRequest) {
@@ -19,54 +20,36 @@ export async function PUT(req: NextRequest) {
 
     // Validation
     if (!currentPassword || !newPassword || !confirmPassword) {
-      return NextResponse.json({
-        success: false,
-        error: "All fields are required"
-      }, { status: 400 })
+      return errorResponse("All fields are required", 400)
     }
 
     if (newPassword !== confirmPassword) {
-      return NextResponse.json({
-        success: false,
-        error: "New passwords do not match"
-      }, { status: 400 })
+      return errorResponse("New passwords do not match", 400)
     }
 
     if (newPassword.length < 6) {
-      return NextResponse.json({
-        success: false,
-        error: "New password must be at least 6 characters long"
-      }, { status: 400 })
+      return errorResponse("New password must be at least 6 characters long", 400)
     }
 
     if (currentPassword === newPassword) {
-      return NextResponse.json({
-        success: false,
-        error: "New password must be different from current password"
-      }, { status: 400 })
+      return errorResponse("New password must be different from current password", 400)
     }
 
     // Get user from database
     const user = await queryOne(
-      'SELECT id, email, password FROM users WHERE email = ?',
+      'SELECT id, email, password, companyId FROM users WHERE email = ?',
       [userEmail]
     )
 
     if (!user) {
-      return NextResponse.json({
-        success: false,
-        error: "User not found"
-      }, { status: 404 })
+      return errorResponse("User not found", 404)
     }
 
     // Verify current password
     const isPasswordValid = await bcrypt.compare(currentPassword, user.password)
 
     if (!isPasswordValid) {
-      return NextResponse.json({
-        success: false,
-        error: "Current password is incorrect"
-      }, { status: 401 })
+      return errorResponse("Current password is incorrect", 401)
     }
 
     // Hash new password
@@ -78,10 +61,23 @@ export async function PUT(req: NextRequest) {
       [hashedPassword, user.id]
     )
 
-    return NextResponse.json({
-      success: true,
-      message: "Password updated successfully"
-    })
+    // Log activity - Change password
+    if (user.companyId) {
+      logActivity({
+        userId: user.id,
+        companyId: user.companyId,
+        action: 'update',
+        module: 'Profile',
+        description: 'Changed account password',
+        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+        userAgent: req.headers.get('user-agent') || null,
+        metadata: {
+          action: 'password_change'
+        },
+      })
+    }
+
+    return successResponse(null, "Password updated successfully")
   } catch (error: any) {
     return handleApiError(error)
   }

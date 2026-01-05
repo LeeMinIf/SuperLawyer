@@ -10,7 +10,7 @@ import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { Plus, Search, Filter, X, ArrowLeft, RotateCcw } from "lucide-react"
+import { Plus, Search, Filter, X, ArrowLeft, RotateCcw, Trash2 } from "lucide-react"
 import { FileTable } from "@/components/files/FileTable"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -24,6 +24,17 @@ import {
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Badge } from "@/components/ui/badge"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { toast } from "sonner"
 
 interface File {
   id: number
@@ -51,6 +62,8 @@ export default function FilesPage() {
   const [picFilter, setPicFilter] = useState<string>("")
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [fileToDelete, setFileToDelete] = useState<number | null>(null)
 
   // Get user role and department for filtering
   const userRole = session?.user?.role as string
@@ -153,28 +166,49 @@ export default function FilesPage() {
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm("Are you sure you want to delete this file?")) return
+  function handleDeleteClick(id: number) {
+    setFileToDelete(id)
+    setShowDeleteDialog(true)
+  }
+
+  async function confirmDelete() {
+    if (!fileToDelete) return
 
     try {
-      const response = await fetch(`/api/files/${id}`, {
+      const response = await fetch(`/api/files/${fileToDelete}`, {
         method: "DELETE",
       })
 
       const data = await response.json()
 
       if (data.success) {
+        // Show success notification
+        toast.success('File deleted successfully!', {
+          description: `File has been moved to history`,
+          duration: 3000,
+        })
+
         // Trigger sidebar stats refresh event
         window.dispatchEvent(new CustomEvent('refresh-sidebar-stats'))
+
+        // Close dialog
+        setShowDeleteDialog(false)
+        setFileToDelete(null)
 
         // Refresh files list
         fetchFiles()
       } else {
-        alert("Failed to delete file: " + data.error)
+        toast.error("Failed to delete file", {
+          description: data.error || "An error occurred",
+          duration: 3000,
+        })
       }
     } catch (error) {
       console.error("Error deleting file:", error)
-      alert("An error occurred while deleting the file")
+      toast.error("An error occurred", {
+        description: "Failed to delete the file",
+        duration: 3000,
+      })
     }
   }
 
@@ -351,11 +385,8 @@ export default function FilesPage() {
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="Active">Active</SelectItem>
                 <SelectItem value="In Progress">In Progress</SelectItem>
                 <SelectItem value="Completed">Completed</SelectItem>
-                <SelectItem value="Pending">Pending</SelectItem>
-                <SelectItem value="On Hold">On Hold</SelectItem>
                 <SelectItem value="Cancelled">Cancelled</SelectItem>
               </SelectContent>
             </Select>
@@ -366,7 +397,7 @@ export default function FilesPage() {
       {/* Files Table */}
       <Card>
         <CardContent className="pt-6">
-          <FileTable files={files} onDelete={handleDelete} />
+          <FileTable files={files} onDelete={handleDeleteClick} />
         </CardContent>
       </Card>
 
@@ -396,6 +427,27 @@ export default function FilesPage() {
           </div>
         </div>
       )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent className="text-center">
+          <AlertDialogHeader className="items-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
+              <Trash2 className="h-6 w-6 text-destructive" />
+            </div>
+            <AlertDialogTitle>Delete File?</AlertDialogTitle>
+            <AlertDialogDescription className="text-center">
+              Are you sure you want to delete this file? This action will move the file to history.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="sm:justify-center">
+            <AlertDialogCancel className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} className="cursor-pointer hover:bg-green-100 dark:hover:bg-green-900 hover:text-green-600 dark:hover:text-green-300">
+              Yes, Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

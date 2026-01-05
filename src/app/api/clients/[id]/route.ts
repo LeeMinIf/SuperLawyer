@@ -16,6 +16,7 @@ import {
   requireAuth,
   handleApiError,
 } from "@/lib/api-utils"
+import { logActivity } from "@/lib/activity-logger"
 import { clientSchema } from "@/lib/validations"
 import { notifyClientDeletion } from "@/lib/notifications"
 
@@ -106,6 +107,9 @@ export async function GET(
       } : null,
       files
     }
+
+    // Note: No activity logging for viewing clients
+    // Only track update and delete actions
 
     return successResponse(client)
   } catch (error: any) {
@@ -243,6 +247,24 @@ export async function PUT(
       } : null
     }
 
+    // Log activity - Update client
+    if (companyId && session.user.id) {
+      logActivity({
+        userId: parseInt(session.user.id as string),
+        companyId,
+        action: 'update',
+        module: 'Clients',
+        description: `Updated client: ${updatedClientData.name}`,
+        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+        userAgent: req.headers.get('user-agent') || null,
+        metadata: {
+          clientId: updatedClientData.id,
+          clientName: updatedClientData.name,
+          updatedFields: Object.keys(validatedData)
+        },
+      })
+    }
+
     return successResponse(updatedClient, "Client updated successfully")
   } catch (error: any) {
     // Handle Zod validation errors
@@ -360,6 +382,24 @@ export async function DELETE(
         console.error("Error sending deletion notification:", notifError)
         // Don't fail the request if notification fails
       }
+    }
+
+    // Log activity - Delete client
+    if (companyId && userId) {
+      logActivity({
+        userId,
+        companyId,
+        action: 'delete',
+        module: 'Clients',
+        description: `Deleted client: ${existingClient.name} (${filesCount} files moved to history)`,
+        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
+        userAgent: req.headers.get('user-agent') || null,
+        metadata: {
+          clientId: existingClient.id,
+          clientName: existingClient.name,
+          filesCount
+        },
+      })
     }
 
     return successResponse(null, "Client and associated files moved to history bin")

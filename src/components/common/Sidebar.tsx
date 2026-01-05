@@ -52,13 +52,13 @@ interface SidebarStats {
   files: number;
   clients: number;
   stages: number;
-  recycleBin: number;
+  history: number;
 }
 
 export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0, recycleBin: 0 });
+  const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0, history: 0 });
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Dropdown state management
@@ -902,8 +902,88 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
-                {/* Data Management Dropdown - For Admin and PIC roles */}
-                {(userRole === 'Admin' || userRole === 'PIC' || userRole === 'PIC Convey') && sectionHasMatches(['Clients', 'Property', 'Financial']) && (
+                {/* Clients Link - For User role (read-only) */}
+                {userRole === 'User' && (
+                  <>
+                    <Link
+                      href="/dashboard/clients"
+                      onClick={handleLinkClick}
+                      className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                        pathname.startsWith('/dashboard/clients')
+                          ? 'bg-gray-800 text-white font-medium'
+                          : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                      } ${isCollapsed ? 'justify-center' : ''}`}
+                    >
+                      <span className={pathname.startsWith('/dashboard/clients') ? 'text-blue-500' : ''}>
+                        <Users size={20} />
+                      </span>
+                      {!isCollapsed && <span className="flex-1">Clients</span>}
+                      {isCollapsed && (
+                        <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                          Clients (View Only)
+                        </div>
+                      )}
+                    </Link>
+
+                    {/* History Link - For User role */}
+                    {matchesSearch('History') && (
+                      <Link
+                        href="/dashboard/history"
+                        onClick={handleLinkClick}
+                        className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                          pathname.startsWith('/dashboard/history')
+                            ? 'bg-gray-800 text-white font-medium'
+                            : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                        } ${isCollapsed ? 'justify-center' : ''}`}
+                      >
+                        <span className={pathname.startsWith('/dashboard/history') ? 'text-blue-500' : ''}>
+                          <Trash2 size={20} />
+                        </span>
+                        {!isCollapsed && (
+                          <>
+                            <span className="flex-1">History</span>
+                            {stats.history > 0 && (
+                              <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                                {stats.history}
+                              </span>
+                            )}
+                          </>
+                        )}
+                        {isCollapsed && (
+                          <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                            History {stats.history > 0 ? `(${stats.history})` : ''}
+                          </div>
+                        )}
+                      </Link>
+                    )}
+
+                    {/* Activity Logs - For User role (Front Desk) */}
+                    {matchesSearch('Activity Logs') && (
+                      <Link
+                        href="/dashboard/front-desk/activity-logs"
+                        onClick={handleLinkClick}
+                        className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                          pathname.startsWith('/dashboard/front-desk/activity-logs')
+                            ? 'bg-gray-800 text-white font-medium'
+                            : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                        } ${isCollapsed ? 'justify-center' : ''}`}
+                      >
+                        <span className={pathname.startsWith('/dashboard/front-desk/activity-logs') ? 'text-blue-500' : ''}>
+                          <FileText size={20} />
+                        </span>
+                        {!isCollapsed && <span className="flex-1">Activity Logs</span>}
+                        {isCollapsed && (
+                          <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                            Activity Logs
+                          </div>
+                        )}
+                      </Link>
+                    )}
+                  </>
+                )}
+
+                {/* Data Management Dropdown - Hide for Manager, User, and SuperAdmin roles */}
+                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'SuperAdmin' && sectionHasMatches(['Clients', 'Property', 'Financial']) && (
                   <>
                     <button
                       onClick={() => !isCollapsed && toggleSection('dataManagement')}
@@ -1547,23 +1627,23 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               <div className="mb-3">
                 <Link
                   suppressHydrationWarning
-                  href="/dashboard/trash"
+                  href="/dashboard/history"
                   onClick={handleLinkClick}
                   className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                    pathname === '/dashboard/trash'
+                    pathname === '/dashboard/history'
                       ? 'bg-gray-800 text-white font-medium'
                       : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                   } ${isCollapsed ? 'justify-center' : ''}`}
                 >
-                  <span className={pathname === '/dashboard/trash' ? 'text-red-500' : ''}>
+                  <span className={pathname === '/dashboard/history' ? 'text-red-500' : ''}>
                     <Trash2 size={20} />
                   </span>
-                  {!isCollapsed && <span className="flex-1">History Bin</span>}
+                  {!isCollapsed && <span className="flex-1">History</span>}
 
                   {/* Tooltip for collapsed mode */}
                   {isCollapsed && (
                     <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                      History Bin
+                      History
                     </div>
                   )}
                 </Link>
