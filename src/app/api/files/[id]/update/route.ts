@@ -288,6 +288,7 @@ export async function PUT(
       { key: 'dateClosedFile', column: 'dateClosedFile' },
       { key: 'spaDate', column: 'spaDate' },
       { key: 'completionDate', column: 'completionDate' },
+      { key: 'pairingFile', column: 'pairingFile' },
     ]
 
     for (const mapping of fileFieldMappings) {

@@ -149,6 +149,7 @@ const fileIntakeSchema = z.object({
   dateClosedFile: z.string().optional(),
   spaDate: z.string().optional(),
   completionDate: z.string().optional(),
+  pairingFile: z.string().optional(),
 
   // Remarks
   remarks: z.string().optional(),
@@ -577,10 +578,8 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
       }))
 
       // Convert lawFirmId and branchId to numbers
-      // Exclude pairingFile field (removed from database)
-      const { pairingFile, ...dataWithoutPairing } = data as any
       const submitData = {
-        ...dataWithoutPairing,
+        ...data,
         clients: clientsWithUnformattedNric,
         lawFirmId: parseInt(data.lawFirmId),
         branchId: parseInt(data.branchId),
@@ -1928,6 +1927,21 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                       <FormLabel>Completion Date</FormLabel>
                       <FormControl>
                         <Input type="date" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                {/* Pairing File */}
+                <FormField
+                  control={form.control}
+                  name="pairingFile"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Pairing File</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter pairing file reference" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
