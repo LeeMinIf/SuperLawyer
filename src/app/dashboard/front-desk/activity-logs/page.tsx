@@ -230,9 +230,6 @@ export default function ActivityLogsPage() {
                   <SelectItem value="update" className="cursor-pointer">Update</SelectItem>
                   <SelectItem value="delete" className="cursor-pointer">Delete</SelectItem>
                   <SelectItem value="restore" className="cursor-pointer">Restore</SelectItem>
-                  <SelectItem value="view" className="cursor-pointer">View</SelectItem>
-                  <SelectItem value="import" className="cursor-pointer">Import</SelectItem>
-                  <SelectItem value="export" className="cursor-pointer">Export</SelectItem>
                 </SelectContent>
               </Select>
             </div>

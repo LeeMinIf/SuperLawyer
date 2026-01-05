@@ -60,10 +60,10 @@ export async function GET(req: NextRequest) {
       params.push(module)
     }
 
-    // Action filter
+    // Action filter (case-insensitive partial match)
     if (action && action !== 'all') {
-      conditions.push('al.action = ?')
-      params.push(action)
+      conditions.push('LOWER(al.action) LIKE ?')
+      params.push(`%${action.toLowerCase()}%`)
     }
 
     // Date range filter

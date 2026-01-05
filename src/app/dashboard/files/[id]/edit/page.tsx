@@ -53,7 +53,6 @@ const fileEditSchema = z.object({
   dof: z.string().optional(),
   handoverDate: z.string().optional(),
   quotationNumber: z.string().optional(),
-  fileStatus: z.string().optional(),
 
   // Client Information
   clientName: z.string().min(1, "Client name is required"),
@@ -67,9 +66,6 @@ const fileEditSchema = z.object({
 
   // Project/Company Name
   projectName: z.string().optional(),
-
-  // SANCO Branch
-  sancoBranch: z.string().optional(),
 
   // Property Details
   propertyAddress: z.string().optional(),
@@ -343,7 +339,6 @@ export default function FileEditPage() {
           dof: formatDate(file.dof),
           handoverDate: formatDate(file.handoverDate),
           quotationNumber: file.quotationNumber || "",
-          fileStatus: file.fileStatus || "",
 
           // Client Information
           clientName: file.client?.name || "",
@@ -357,9 +352,6 @@ export default function FileEditPage() {
 
           // Project/Company Name
           projectName: file.projectName || "",
-
-          // SANCO Branch
-          sancoBranch: file.sancoBranch || "",
 
           // Property Details
           propertyAddress: file.property?.propertyAddress || "",
@@ -435,10 +427,8 @@ export default function FileEditPage() {
         dof: data.dof,
         handoverDate: data.handoverDate,
         quotationNumber: data.quotationNumber,
-        fileStatus: data.fileStatus,
         typeOfMatter: data.typeOfMatter,
         projectName: data.projectName,
-        sancoBranch: data.sancoBranch,
         actingFor: data.actingFor,
         bank: data.bank,
         bankBranch: data.bankBranch,
@@ -820,32 +810,6 @@ export default function FileEditPage() {
                     )}
                   />
                 )}
-
-                {/* File Status */}
-                <FormField
-                  control={form.control}
-                  name="fileStatus"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>File Status</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || ""}>
-                        <FormControl>
-                          <SelectTrigger className="cursor-pointer">
-                            <SelectValue placeholder="Select status">
-                              {field.value || "Select status"}
-                            </SelectValue>
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="In Progress">In Progress</SelectItem>
-                          <SelectItem value="Completed">Completed</SelectItem>
-                          <SelectItem value="Cancelled">Cancelled</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
               </div>
             </CardContent>
           </Card>

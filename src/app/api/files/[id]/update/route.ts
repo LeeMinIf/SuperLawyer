@@ -274,10 +274,8 @@ export async function PUT(
       { key: 'dof', column: 'dof' },
       { key: 'handoverDate', column: 'handoverDate' },
       { key: 'quotationNumber', column: 'quotationNumber' },
-      { key: 'fileStatus', column: 'fileStatus' },
       { key: 'typeOfMatter', column: 'typeOfMatter' },
       { key: 'projectName', column: 'projectName' },
-      { key: 'sancoBranch', column: 'sancoBranch' },
       { key: 'actingFor', column: 'actingFor' },
       { key: 'bank', column: 'bank' },
       { key: 'bankBranch', column: 'bankBranch' },
@@ -331,21 +329,6 @@ export async function PUT(
         console.error("Error logging file update activity:", logError)
         // Don't fail the request if logging fails
       }
-    }
-
-    // Log activity after successful file update
-    try {
-      await logActivity(
-        parseInt(session.user.id as string),
-        'Updated file',
-        'file',
-        fileId,
-        `Updated file ${existingFile.refNumber}`,
-        req
-      )
-    } catch (logError) {
-      console.error('Failed to log activity:', logError)
-      // Don't fail the request if logging fails
     }
 
     return successResponse(
