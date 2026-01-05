@@ -63,16 +63,19 @@ export async function PUT(
 
     // Log activity - Restore file
     if (companyId && session.user.id) {
-      logActivity({
-        userId: parseInt(session.user.id as string),
-        companyId,
-        action: 'restore',
-        module: 'Front Desk',
-        description: `Restored file from history: ${existingFile.refNumber}`,
-        ipAddress: _req.headers.get('x-forwarded-for') || _req.headers.get('x-real-ip') || null,
-        userAgent: _req.headers.get('user-agent') || null,
-        metadata: { fileId: existingFile.id, refNumber: existingFile.refNumber },
-      })
+      try {
+        await logActivity(
+          parseInt(session.user.id as string),
+          'Restored file',
+          'file',
+          fileId,
+          `Restored file from history: ${existingFile.refNumber}`,
+          _req
+        )
+      } catch (logError) {
+        console.error('Failed to log activity:', logError)
+        // Don't fail the request if logging fails
+      }
     }
 
     return successResponse(null, "File restored successfully")

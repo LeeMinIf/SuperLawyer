@@ -238,7 +238,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              <AnimatedCurrency value={revenue} duration={2000} decimals={2} />
+              <AnimatedCurrency value={revenue} duration={2000} />
             </div>
             <p className="text-xs text-muted-foreground">Total collected</p>
           </CardContent>
@@ -251,7 +251,7 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              <AnimatedCurrency value={outstanding} duration={2000} decimals={2} />
+              <AnimatedCurrency value={outstanding} duration={2000} />
             </div>
             <p className="text-xs text-muted-foreground">Pending payment</p>
           </CardContent>

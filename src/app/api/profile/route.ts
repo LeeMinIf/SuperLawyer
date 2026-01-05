@@ -99,19 +99,19 @@ export async function PUT(req: NextRequest) {
     // Log activity - Update profile
     const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
     if (companyId) {
-      logActivity({
-        userId,
-        companyId,
-        action: 'update',
-        module: 'Profile',
-        description: `Updated profile information${shouldUpdateImage ? ' and profile picture' : ''}`,
-        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
-        userAgent: req.headers.get('user-agent') || null,
-        metadata: {
-          name: name.trim(),
-          profilePictureUpdated: shouldUpdateImage
-        },
-      })
+      try {
+        await logActivity(
+          userId,
+          'Updated profile',
+          'user',
+          userId,
+          `Updated profile information${shouldUpdateImage ? ' and profile picture' : ''}`,
+          req
+        )
+      } catch (logError) {
+        console.error('Failed to log activity:', logError)
+        // Don't fail the request if logging fails
+      }
     }
 
     return successResponse(updatedUser[0], "Profile updated successfully")

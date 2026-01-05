@@ -360,21 +360,14 @@ export async function POST(req: NextRequest) {
 
       // Log activity after successful file creation
       try {
-        await logActivity({
-          userId: parseInt(session.user.id as string),
-          companyId: user.companyId,
-          action: 'create',
-          module: 'Front Desk',
-          description: `Created new file ${refNumber} (${fileType})`,
-          ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
-          userAgent: req.headers.get('user-agent') || null,
-          metadata: {
-            fileId,
-            refNumber,
-            fileType,
-            clientName: finalClientName,
-          }
-        })
+        await logActivity(
+          parseInt(session.user.id as string),
+          'Created file',
+          'file',
+          fileId,
+          `Created new file ${refNumber} (${fileType})`,
+          req
+        )
       } catch (logError) {
         console.error('Failed to log activity:', logError)
         // Don't fail the request if logging fails

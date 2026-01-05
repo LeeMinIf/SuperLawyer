@@ -377,20 +377,14 @@ export async function DELETE(
 
     // Log activity for file deletion
     try {
-      await logActivity({
-        userId: parseInt(session.user.id as string),
-        companyId: companyId || existingFile.companyId,
-        action: 'delete',
-        module: 'Front Desk',
-        description: `Deleted file ${existingFile.refNumber}`,
-        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
-        userAgent: req.headers.get('user-agent') || null,
-        metadata: {
-          fileId,
-          refNumber: existingFile.refNumber,
-          fileType: existingFile.fileType,
-        }
-      })
+      await logActivity(
+        parseInt(session.user.id as string),
+        'Deleted file',
+        'file',
+        fileId,
+        `Deleted file ${existingFile.refNumber}`,
+        req
+      )
     } catch (logError) {
       console.error('Failed to log activity:', logError)
       // Don't fail the request if logging fails

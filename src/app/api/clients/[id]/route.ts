@@ -249,20 +249,14 @@ export async function PUT(
 
     // Log activity - Update client
     if (companyId && session.user.id) {
-      logActivity({
-        userId: parseInt(session.user.id as string),
-        companyId,
-        action: 'update',
-        module: 'Clients',
-        description: `Updated client: ${updatedClientData.name}`,
-        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
-        userAgent: req.headers.get('user-agent') || null,
-        metadata: {
-          clientId: updatedClientData.id,
-          clientName: updatedClientData.name,
-          updatedFields: Object.keys(validatedData)
-        },
-      })
+      logActivity(
+        parseInt(session.user.id as string),
+        'Updated client',
+        'client',
+        updatedClientData.id,
+        `Updated client: ${updatedClientData.name}`,
+        req
+      )
     }
 
     return successResponse(updatedClient, "Client updated successfully")
@@ -386,20 +380,14 @@ export async function DELETE(
 
     // Log activity - Delete client
     if (companyId && userId) {
-      logActivity({
+      logActivity(
         userId,
-        companyId,
-        action: 'delete',
-        module: 'Clients',
-        description: `Deleted client: ${existingClient.name} (${filesCount} files moved to history)`,
-        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
-        userAgent: req.headers.get('user-agent') || null,
-        metadata: {
-          clientId: existingClient.id,
-          clientName: existingClient.name,
-          filesCount
-        },
-      })
+        'Deleted client',
+        'client',
+        existingClient.id,
+        `Deleted client: ${existingClient.name} (${filesCount} files moved to history)`,
+        req
+      )
     }
 
     return successResponse(null, "Client and associated files moved to history bin")

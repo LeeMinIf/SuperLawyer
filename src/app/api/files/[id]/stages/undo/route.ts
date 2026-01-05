@@ -10,7 +10,7 @@ import { logActivity, ActivityActions, EntityTypes } from '@/lib/activity-logger
  */
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -30,7 +30,8 @@ export async function POST(
       )
     }
 
-    const fileId = parseInt(params.id)
+    const { id } = await params
+    const fileId = parseInt(id)
     const body = await req.json()
     const { fileStageId } = body
 

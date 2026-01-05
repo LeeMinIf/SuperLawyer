@@ -335,20 +335,14 @@ export async function PUT(
 
     // Log activity after successful file update
     try {
-      await logActivity({
-        userId: parseInt(session.user.id as string),
-        companyId: existingFile.companyId,
-        action: 'update',
-        module: 'Front Desk',
-        description: `Updated file ${existingFile.refNumber}`,
-        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
-        userAgent: req.headers.get('user-agent') || null,
-        metadata: {
-          fileId,
-          refNumber: existingFile.refNumber,
-          updatedFields: Object.keys(body),
-        }
-      })
+      await logActivity(
+        parseInt(session.user.id as string),
+        'Updated file',
+        'file',
+        fileId,
+        `Updated file ${existingFile.refNumber}`,
+        req
+      )
     } catch (logError) {
       console.error('Failed to log activity:', logError)
       // Don't fail the request if logging fails

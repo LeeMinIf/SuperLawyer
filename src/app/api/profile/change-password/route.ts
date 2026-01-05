@@ -63,18 +63,19 @@ export async function PUT(req: NextRequest) {
 
     // Log activity - Change password
     if (user.companyId) {
-      logActivity({
-        userId: user.id,
-        companyId: user.companyId,
-        action: 'update',
-        module: 'Profile',
-        description: 'Changed account password',
-        ipAddress: req.headers.get('x-forwarded-for') || req.headers.get('x-real-ip') || null,
-        userAgent: req.headers.get('user-agent') || null,
-        metadata: {
-          action: 'password_change'
-        },
-      })
+      try {
+        await logActivity(
+          user.id,
+          'Changed password',
+          'user',
+          user.id,
+          'Changed account password',
+          req
+        )
+      } catch (logError) {
+        console.error('Failed to log activity:', logError)
+        // Don't fail the request if logging fails
+      }
     }
 
     return successResponse(null, "Password updated successfully")

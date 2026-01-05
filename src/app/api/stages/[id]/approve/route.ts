@@ -13,7 +13,7 @@ import { logActivity, ActivityActions, EntityTypes } from "@/lib/activity-logger
  */
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
     const session = await auth()
@@ -42,7 +42,8 @@ export async function PUT(
       )
     }
 
-    const submissionId = parseInt(params.id)
+    const { id } = await params
+    const submissionId = parseInt(id)
     if (!submissionId) {
       return NextResponse.json(
         { success: false, error: "Invalid submission ID" },
