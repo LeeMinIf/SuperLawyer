@@ -19,6 +19,8 @@ import {
   handleApiError,
 } from "@/lib/api-utils"
 import { fileSchema } from "@/lib/validations"
+import { notifyFileAssignment } from "@/lib/notifications"
+import { logActivity } from "@/lib/activity-logger"
 
 /**
  * GET /api/files
@@ -31,6 +33,7 @@ import { fileSchema } from "@/lib/validations"
  * - fileStatus: Filter by status
  * - department: Filter by department
  * - search: Search in refNumber, PIC, client name
+ * - pic: Filter by PIC name (exact match)
  */
 export async function GET(req: NextRequest) {
   try {
@@ -51,7 +54,12 @@ export async function GET(req: NextRequest) {
     })
 
     // Parse pagination and filters from URL
+    const fullUrl = req.url
+    console.log('[Files API] Full URL:', fullUrl)
+
     const { searchParams } = new URL(req.url)
+    console.log('[Files API] All search params:', Object.fromEntries(searchParams.entries()))
+
     const { page, limit } = parsePagination(searchParams)
     const filters = parseFilters(searchParams)
     const picOnly = searchParams.get('picOnly') === 'true'
@@ -95,6 +103,7 @@ export async function GET(req: NextRequest) {
     const baseSelect = `
       SELECT
         files.*,
+        users.name as pic,
         clients.id as client_id,
         clients.name as client_name,
         clients.email as client_email,
@@ -107,6 +116,7 @@ export async function GET(req: NextRequest) {
         financials.balanceUnpaid as financial_balanceUnpaid
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN users ON files.picId = users.id
       LEFT JOIN properties ON files.propertyId = properties.id
       LEFT JOIN financials ON files.financialId = financials.id
     `
@@ -114,6 +124,11 @@ export async function GET(req: NextRequest) {
     // Build WHERE clause
     const whereParts: string[] = []
     const params: any[] = []
+
+    // Exclude deleted files (only show active files, not in History)
+    // Exclude soft-deleted files and clients (CRITICAL)
+    whereParts.push('files.deletedAt IS NULL')
+    whereParts.push('clients.deletedAt IS NULL')
 
     // Company isolation for non-SuperAdmin
     if (userRole !== 'SuperAdmin' && companyId) {
@@ -144,17 +159,24 @@ export async function GET(req: NextRequest) {
       params.push(filters.department)
     }
 
-    // Search filter (refNumber, PIC, client name)
+    // Search filter - only matches beginning of refNumber, PIC name, or client name
     if (filters.search) {
-      whereParts.push('(files.refNumber LIKE ? OR files.pic LIKE ? OR clients.name LIKE ?)')
-      const searchTerm = `%${filters.search}%`
+      whereParts.push('(files.refNumber LIKE ? OR users.name LIKE ? OR clients.name LIKE ?)')
+      const searchTerm = `${filters.search}%`
       params.push(searchTerm, searchTerm, searchTerm)
     }
 
+    // PIC filter (exact match by PIC name)
+    if (filters.pic) {
+      console.log('[Files API] PIC filter active:', filters.pic)
+      whereParts.push('users.name = ?')
+      params.push(filters.pic)
+    }
+
     // PIC filter - For PIC role users, ALWAYS only show files assigned to them
-    if (userRole === 'PIC' && session.user.name) {
-      whereParts.push('files.pic = ?')
-      params.push(session.user.name)
+    if (userRole === 'PIC' && session.user.id) {
+      whereParts.push('files.picId = ?')
+      params.push(parseInt(session.user.id as string))
     }
 
     const whereClause = whereParts.length > 0 ? `WHERE ${whereParts.join(' AND ')}` : ''
@@ -188,6 +210,7 @@ export async function GET(req: NextRequest) {
       SELECT COUNT(*) as count
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
+      LEFT JOIN users ON files.picId = users.id
       ${whereClause}
     `.trim()
 
@@ -224,12 +247,22 @@ export async function GET(req: NextRequest) {
           fs.completedDate,
           fs.status,
           fs.remarks,
+          fs.requiresApproval,
           sm.id as stage_id,
           sm.stageCode,
           sm.stageName,
-          sm.category
+          sm.category,
+          sm.sequenceOrder,
+          ss.id as submission_id,
+          ss.status as submission_status,
+          ss.submissionRemarks,
+          ss.documentPath,
+          ss.reviewRemarks,
+          ss.reviewedAt,
+          ss.createdAt as submittedAt
         FROM file_stages fs
         INNER JOIN stage_masters sm ON fs.stageId = sm.id
+        LEFT JOIN stage_submissions ss ON fs.id = ss.fileStageId
         WHERE fs.fileId IN (${fileIds.map(() => '?').join(',')})
         ORDER BY fs.createdAt DESC
       `, fileIds)
@@ -245,12 +278,24 @@ export async function GET(req: NextRequest) {
           completedDate: stage.completedDate,
           status: stage.status,
           remarks: stage.remarks,
+          requiresApproval: stage.requiresApproval,
           stage: {
             id: stage.stage_id,
             stageCode: stage.stageCode,
             stageName: stage.stageName,
             category: stage.category,
-          }
+            sequenceOrder: stage.sequenceOrder,
+          },
+          // Include submission data if exists
+          submission: stage.submission_id ? {
+            id: stage.submission_id,
+            status: stage.submission_status,
+            submissionRemarks: stage.submissionRemarks,
+            documentPath: stage.documentPath,
+            reviewRemarks: stage.reviewRemarks,
+            reviewedAt: stage.reviewedAt,
+            submittedAt: stage.submittedAt,
+          } : null
         })
       })
     }
@@ -288,6 +333,9 @@ export async function GET(req: NextRequest) {
       clientId: row.clientId,
       propertyId: row.propertyId,
       financialId: row.financialId,
+      // PIC Submission tracking
+      submittedToPIC: row.submittedToPIC || false,
+      submittedDate: row.submittedDate || null,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       // Nested relations
@@ -375,7 +423,7 @@ export async function POST(req: NextRequest) {
     // Prepare file data
     const fileData: any = {
       refNumber: validatedData.refNumber,
-      pic: validatedData.pic,
+      picId: validatedData.picId || null,
       fileType: validatedData.fileType,
       dof: validatedData.dof ? new Date(validatedData.dof) : null,
       handoverDate: validatedData.handoverDate ? new Date(validatedData.handoverDate) : null,
@@ -389,6 +437,7 @@ export async function POST(req: NextRequest) {
       clientId: validatedData.clientId,
       propertyId: validatedData.propertyId || null,
       financialId: validatedData.financialId || null,
+      companyId: companyId,
       createdAt: new Date(),
       updatedAt: new Date(),
     }
@@ -398,6 +447,24 @@ export async function POST(req: NextRequest) {
 
     // Create file in database
     const fileId = await insert(sql, params)
+
+    // Send notification to PIC if assigned
+    if (validatedData.picId) {
+      try {
+        const userId = parseInt(session.user.id as string)
+        await notifyFileAssignment(
+          validatedData.picId,
+          fileId,
+          validatedData.refNumber,
+          client.name,
+          companyId,
+          userId
+        )
+      } catch (notifError) {
+        console.error("Error sending file assignment notification:", notifError)
+        // Don't fail the request if notification fails
+      }
+    }
 
     // Fetch created file with relations
     const file = await queryOne(`

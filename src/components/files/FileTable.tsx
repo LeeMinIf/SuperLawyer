@@ -67,8 +67,8 @@ function getFileTypeBadgeColor(fileType: string) {
 function getStatusBadgeColor(status?: string) {
   const colors: Record<string, string> = {
     Active: "bg-green-500",
-    "In Progress": "bg-blue-500",
-    Completed: "bg-gray-500",
+    "In Progress": "bg-yellow-500",
+    Completed: "bg-green-500",
     Pending: "bg-yellow-500",
     Cancelled: "bg-red-500",
     "On Hold": "bg-orange-500",
@@ -106,9 +106,11 @@ function getStageStatusColor(file: FileData): string {
     const status = latestStage.status
 
     if (status === "Completed") return "bg-green-500"
+    if (status === "Cancelled") return "bg-red-500"
+    if (status === "In Progress") return "bg-yellow-500"
     if (status === "Overdue") return "bg-red-500"
     if (status === "Pending") return "bg-yellow-500"
-    return "bg-blue-500" // Default for "In Progress"
+    return "bg-yellow-500" // Default for "In Progress"
   }
 
   // Fallback to fileStatus color
@@ -138,7 +140,7 @@ export function FileTable({ files, onDelete }: FileTableProps) {
             <TableHead>Type</TableHead>
             <TableHead>PIC</TableHead>
             <TableHead>Date Opened</TableHead>
-            <TableHead>Current Stage</TableHead>
+            <TableHead>Status</TableHead>
             <TableHead className="text-right">Actions</TableHead>
           </TableRow>
         </TableHeader>
@@ -173,7 +175,7 @@ export function FileTable({ files, onDelete }: FileTableProps) {
               <TableCell className="text-right">
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
-                    <Button variant="ghost" size="sm">
+                    <Button variant="ghost" size="sm" className="cursor-pointer">
                       <MoreHorizontal className="h-4 w-4" />
                     </Button>
                   </DropdownMenuTrigger>

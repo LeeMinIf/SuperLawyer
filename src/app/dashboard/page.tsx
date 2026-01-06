@@ -1,6 +1,7 @@
 import { auth } from "@/lib/auth"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { query, queryOne } from "@/lib/db"
+import { formatNumber } from "@/lib/utils"
 import {
   FolderOpen,
   Users,
@@ -14,6 +15,8 @@ import {
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { redirect } from "next/navigation"
+import { formatCurrency } from "@/lib/utils"
+import { AnimatedNumber, AnimatedCurrency, AnimatedPercentage } from "@/components/ui/animated-number"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -35,7 +38,11 @@ export default async function DashboardPage() {
 
   // Build WHERE clause for SQL based on role
   const buildFileWhereSQL = () => {
-    const conditions = ['clients.companyId = ?']
+    const conditions = [
+      'clients.companyId = ?',
+      'files.deletedAt IS NULL',
+      'clients.deletedAt IS NULL'
+    ]
     const params: (number | string)[] = [companyId]
 
     // Manager: Filter by department
@@ -45,9 +52,9 @@ export default async function DashboardPage() {
     }
 
     // PIC: Filter by files assigned to them
-    if (userRole === 'PIC' && userName) {
-      conditions.push('files.pic = ?')
-      params.push(userName)
+    if (userRole === 'PIC' && session.user.id) {
+      conditions.push('files.picId = ?')
+      params.push(session.user.id)
     }
 
     return {
@@ -77,11 +84,12 @@ export default async function DashboardPage() {
       WHERE ${fileWhereClause}
     `, fileParams),
 
-    // Total clients count
+    // Total clients count (excluding soft-deleted)
     queryOne<{ count: number }>(`
       SELECT COUNT(*) as count
       FROM clients
       WHERE clients.companyId = ?
+        AND clients.deletedAt IS NULL
     `, [companyId]),
 
     // Active files count
@@ -150,13 +158,13 @@ export default async function DashboardPage() {
     `, fileParams)
   ])
 
-  // Extract values with defaults
-  const totalFiles = totalFilesResult?.count || 0
-  const totalClients = totalClientsResult?.count || 0
-  const activeFiles = activeFilesResult?.count || 0
-  const completedFiles = completedFilesResult?.count || 0
-  const revenue = revenueResult?.total || 0
-  const outstanding = outstandingResult?.total || 0
+  // Extract values with defaults (convert strings to numbers)
+  const totalFiles = Number(totalFilesResult?.count) || 0
+  const totalClients = Number(totalClientsResult?.count) || 0
+  const activeFiles = Number(activeFilesResult?.count) || 0
+  const completedFiles = Number(completedFilesResult?.count) || 0
+  const revenue = Number(revenueResult?.total) || 0
+  const outstanding = Number(outstandingResult?.total) || 0
 
   // Get dashboard title based on role
   const getDashboardTitle = () => {
@@ -201,8 +209,12 @@ export default async function DashboardPage() {
             <FolderOpen className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{totalFiles}</div>
-            <p className="text-xs text-muted-foreground">{activeFiles} active cases</p>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedNumber value={totalFiles} duration={2000} />
+            </div>
+            <p className="text-xs text-muted-foreground">
+              <AnimatedNumber value={activeFiles} duration={1800} className="inline" /> active cases
+            </p>
           </CardContent>
         </Card>
 
@@ -212,7 +224,9 @@ export default async function DashboardPage() {
             <Users className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{totalClients}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedNumber value={totalClients} duration={2000} />
+            </div>
             <p className="text-xs text-muted-foreground">Registered clients</p>
           </CardContent>
         </Card>
@@ -223,7 +237,9 @@ export default async function DashboardPage() {
             <DollarSign className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{revenue.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedCurrency value={revenue} duration={2000} />
+            </div>
             <p className="text-xs text-muted-foreground">Total collected</p>
           </CardContent>
         </Card>
@@ -234,7 +250,9 @@ export default async function DashboardPage() {
             <TrendingUp className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{outstanding.toLocaleString('en-MY', { minimumFractionDigits: 2 })}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedCurrency value={outstanding} duration={2000} />
+            </div>
             <p className="text-xs text-muted-foreground">Pending payment</p>
           </CardContent>
         </Card>
@@ -248,7 +266,9 @@ export default async function DashboardPage() {
             <Clock className="h-4 w-4 text-orange-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{activeFiles}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedNumber value={activeFiles} duration={2000} />
+            </div>
             <p className="text-xs text-muted-foreground">In progress</p>
           </CardContent>
         </Card>
@@ -259,7 +279,9 @@ export default async function DashboardPage() {
             <CheckCircle2 className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-foreground">{completedFiles}</div>
+            <div className="text-2xl font-bold text-foreground">
+              <AnimatedNumber value={completedFiles} duration={2000} />
+            </div>
             <p className="text-xs text-muted-foreground">Successfully closed</p>
           </CardContent>
         </Card>
@@ -271,7 +293,11 @@ export default async function DashboardPage() {
           </CardHeader>
           <CardContent>
             <div className="text-2xl font-bold text-foreground">
-              {totalFiles > 0 ? ((completedFiles / totalFiles) * 100).toFixed(1) : 0}%
+              <AnimatedPercentage
+                value={totalFiles > 0 ? (completedFiles / totalFiles) * 100 : 0}
+                duration={2000}
+                decimals={1}
+              />
             </div>
             <p className="text-xs text-muted-foreground">Overall performance</p>
           </CardContent>
@@ -297,9 +323,16 @@ export default async function DashboardPage() {
                     </div>
                     <div className="flex items-center space-x-3">
                       <div className="text-sm text-muted-foreground">
-                        {((type.count / totalFiles) * 100).toFixed(1)}%
+                        <AnimatedPercentage
+                          value={(type.count / totalFiles) * 100}
+                          duration={1500}
+                          decimals={1}
+                          className="text-sm text-muted-foreground"
+                        />
                       </div>
-                      <div className="text-sm font-bold text-foreground">{type.count}</div>
+                      <div className="text-sm font-bold text-foreground">
+                        <AnimatedNumber value={type.count} duration={1500} />
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -323,16 +356,16 @@ export default async function DashboardPage() {
                   <Link
                     key={file.id}
                     href={`/dashboard/files/${file.id}`}
-                    className="block p-2 rounded-lg hover:bg-muted transition-colors"
+                    className="block p-2 rounded-lg hover:bg-muted hover:shadow-md hover:scale-[1.02] transition-all duration-200 ease-in-out cursor-pointer group"
                     suppressHydrationWarning
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex-1 min-w-0">
-                        <p className="text-sm font-medium text-foreground truncate">{file.refNumber}</p>
+                        <p className="text-sm font-medium text-foreground group-hover:text-primary truncate transition-colors duration-200">{file.refNumber}</p>
                         <p className="text-xs text-muted-foreground truncate">{file.clientName}</p>
                       </div>
                       <div className="flex items-center space-x-2">
-                        <span className="text-xs bg-muted px-2 py-1 rounded text-foreground">
+                        <span className="text-xs bg-muted group-hover:bg-primary/10 px-2 py-1 rounded text-foreground transition-colors duration-200">
                           {file.fileType}
                         </span>
                       </div>

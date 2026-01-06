@@ -112,7 +112,7 @@ export default function EditClientPage() {
     <div className="container mx-auto py-6 space-y-6">
       {/* Header */}
       <div className="flex items-center gap-4">
-        <Button variant="outline" size="sm" asChild>
+        <Button variant="outline" size="sm" asChild className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black">
           <Link href={`/dashboard/clients/${clientId}`}>
             <ArrowLeft className="h-4 w-4" />
           </Link>

@@ -6,6 +6,7 @@ import Link from "next/link"
 import { ArrowLeft, FileText, Calendar, User, Building2, Phone, Mail } from "lucide-react"
 import { query } from "@/lib/db"
 import { fileIncludesSQL, fileJoinsSQL, transformFileRows } from "@/lib/db-helpers"
+import { formatCurrency } from "@/lib/utils"
 
 interface PageProps {
   params: Promise<{
@@ -219,7 +220,7 @@ export default async function FileTypeListPage({ params }: PageProps) {
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Quotation:</span>
                             <span className="font-medium text-foreground">
-                              RM {Number(file.financial.totalQuotation).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+                              {formatCurrency(file.financial.totalQuotation)}
                             </span>
                           </div>
                         )}
@@ -227,7 +228,7 @@ export default async function FileTypeListPage({ params }: PageProps) {
                           <div className="flex justify-between">
                             <span className="text-muted-foreground">Balance:</span>
                             <span className="font-medium text-orange-600">
-                              RM {Number(file.financial.balanceUnpaid).toLocaleString('en-MY', { minimumFractionDigits: 2 })}
+                              {formatCurrency(file.financial.balanceUnpaid)}
                             </span>
                           </div>
                         )}

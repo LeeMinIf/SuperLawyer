@@ -5,6 +5,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import Link from "next/link";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 
 export default function UserDashboard() {
   // Mock data - will be replaced with real data later
@@ -44,7 +45,9 @@ export default function UserDashboard() {
             <FileText className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.myFiles}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={stats.myFiles} duration={2000} />
+            </div>
             <p className="text-xs text-gray-600 dark:text-gray-400">
               Assigned to me
             </p>
@@ -57,7 +60,9 @@ export default function UserDashboard() {
             <CheckSquare className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.completedTasks}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={stats.completedTasks} duration={2000} />
+            </div>
             <p className="text-xs text-gray-600 dark:text-gray-400">
               Tasks completed
             </p>
@@ -70,7 +75,9 @@ export default function UserDashboard() {
             <Clock className="h-4 w-4 text-orange-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.pendingTasks}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={stats.pendingTasks} duration={2000} />
+            </div>
             <p className="text-xs text-gray-600 dark:text-gray-400">
               Tasks pending
             </p>
@@ -83,7 +90,9 @@ export default function UserDashboard() {
             <TrendingUp className="h-4 w-4 text-purple-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.thisWeekCompleted}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={stats.thisWeekCompleted} duration={2000} />
+            </div>
             <p className="text-xs text-gray-600 dark:text-gray-400">
               Completed this week
             </p>

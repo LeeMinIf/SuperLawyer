@@ -8,9 +8,9 @@
 
 import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
-import { useRouter } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
-import { Plus, Search, Filter } from "lucide-react"
+import { Plus, Search, Filter, X, ArrowLeft, RotateCcw, Trash2 } from "lucide-react"
 import { FileTable } from "@/components/files/FileTable"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -23,6 +23,18 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 import { Skeleton } from "@/components/ui/skeleton"
+import { Badge } from "@/components/ui/badge"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog"
+import { toast } from "sonner"
 
 interface File {
   id: number
@@ -39,6 +51,7 @@ interface File {
 export default function FilesPage() {
   const { data: session, status } = useSession()
   const router = useRouter()
+  const searchParams = useSearchParams()
 
   const [files, setFiles] = useState<File[]>([])
   const [loading, setLoading] = useState(true)
@@ -46,8 +59,11 @@ export default function FilesPage() {
   const [searchQuery, setSearchQuery] = useState("")
   const [fileType, setFileType] = useState<string>("all")
   const [fileStatus, setFileStatus] = useState<string>("all")
+  const [picFilter, setPicFilter] = useState<string>("")
   const [page, setPage] = useState(1)
   const [totalPages, setTotalPages] = useState(1)
+  const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [fileToDelete, setFileToDelete] = useState<number | null>(null)
 
   // Get user role and department for filtering
   const userRole = session?.user?.role as string
@@ -67,6 +83,16 @@ export default function FilesPage() {
 
   const allowedFileTypes = getAllowedFileTypes()
 
+  // Read PIC filter from URL on mount (before fetching)
+  useEffect(() => {
+    const picParam = searchParams.get('pic')
+    if (picParam) {
+      setPicFilter(picParam)
+    } else {
+      setPicFilter("")
+    }
+  }, [searchParams])
+
   // Redirect if not authenticated
   useEffect(() => {
     if (status === "unauthenticated") {
@@ -79,7 +105,7 @@ export default function FilesPage() {
     if (status === "authenticated") {
       fetchFiles()
     }
-  }, [status, searchQuery, fileType, fileStatus, page])
+  }, [status, searchQuery, fileType, fileStatus, picFilter, page])
 
   // Handle search when user presses Enter
   const handleSearchKeyPress = (e: React.KeyboardEvent<HTMLInputElement>) => {
@@ -94,6 +120,15 @@ export default function FilesPage() {
     setPage(1)
   }
 
+  // Handle reset button click
+  const handleReset = () => {
+    setSearch("")
+    setSearchQuery("")
+    setFileType("all")
+    setFileStatus("all")
+    setPage(1)
+  }
+
   async function fetchFiles() {
     try {
       setLoading(true)
@@ -104,9 +139,16 @@ export default function FilesPage() {
         limit: "20",
       })
 
+      // Read pic from URL directly (in case state hasn't updated yet)
+      const urlPicParam = searchParams.get('pic')
+      const activePicFilter = urlPicParam || picFilter
+
       if (searchQuery) params.append("search", searchQuery)
       if (fileType !== "all") params.append("fileType", fileType)
       if (fileStatus !== "all") params.append("fileStatus", fileStatus)
+      if (activePicFilter) params.append("pic", activePicFilter)
+
+      console.log('[FilesPage] Fetching with params:', Object.fromEntries(params.entries()))
 
       const response = await fetch(`/api/files?${params.toString()}`)
       const data = await response.json()
@@ -124,25 +166,49 @@ export default function FilesPage() {
     }
   }
 
-  async function handleDelete(id: number) {
-    if (!confirm("Are you sure you want to delete this file?")) return
+  function handleDeleteClick(id: number) {
+    setFileToDelete(id)
+    setShowDeleteDialog(true)
+  }
+
+  async function confirmDelete() {
+    if (!fileToDelete) return
 
     try {
-      const response = await fetch(`/api/files/${id}`, {
+      const response = await fetch(`/api/files/${fileToDelete}`, {
         method: "DELETE",
       })
 
       const data = await response.json()
 
       if (data.success) {
+        // Show success notification
+        toast.success('File deleted successfully!', {
+          description: `File has been moved to history`,
+          duration: 3000,
+        })
+
+        // Trigger sidebar stats refresh event
+        window.dispatchEvent(new CustomEvent('refresh-sidebar-stats'))
+
+        // Close dialog
+        setShowDeleteDialog(false)
+        setFileToDelete(null)
+
         // Refresh files list
         fetchFiles()
       } else {
-        alert("Failed to delete file: " + data.error)
+        toast.error("Failed to delete file", {
+          description: data.error || "An error occurred",
+          duration: 3000,
+        })
       }
     } catch (error) {
       console.error("Error deleting file:", error)
-      alert("An error occurred while deleting the file")
+      toast.error("An error occurred", {
+        description: "Failed to delete the file",
+        duration: 3000,
+      })
     }
   }
 
@@ -161,13 +227,17 @@ export default function FilesPage() {
         {/* Filters Skeleton */}
         <Card>
           <CardHeader>
-            <Skeleton className="h-6 w-24" />
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-6 w-24" />
+              <Skeleton className="h-9 w-24" />
+            </div>
           </CardHeader>
           <CardContent>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
               <div className="md:col-span-2">
                 <Skeleton className="h-10 w-full" />
               </div>
+              <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
               <Skeleton className="h-10 w-full" />
             </div>
@@ -199,11 +269,43 @@ export default function FilesPage() {
     <div className="container mx-auto py-6 space-y-6">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Files</h1>
-          <p className="text-muted-foreground">
-            Manage and track all your case files
-          </p>
+        <div className="flex items-center gap-4">
+          {/* Back button when PIC filter is active */}
+          {picFilter && (
+            <Button
+              variant="outline"
+              size="sm"
+              onClick={() => router.push('/dashboard/conveyancing/pic-management')}
+            >
+              <ArrowLeft className="h-4 w-4" />
+            </Button>
+          )}
+          <div>
+            <h1 className="text-3xl font-bold text-foreground">Files</h1>
+            <p className="text-muted-foreground">
+              Manage and track all your case files
+            </p>
+            {/* PIC Filter Badge */}
+            {picFilter && (
+              <div className="mt-2 flex items-center gap-2">
+                <Badge variant="secondary" className="text-sm">
+                  Showing files for PIC: {picFilter}
+                </Badge>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setPicFilter("")
+                    router.push('/dashboard/files')
+                  }}
+                  className="h-6 px-2"
+                >
+                  <X className="h-3 w-3" />
+                  Clear Filter
+                </Button>
+              </div>
+            )}
+          </div>
         </div>
         {/* Only show New File button for Admin (hide for SuperAdmin and Manager) */}
         {userRole === 'Admin' && (
@@ -219,10 +321,22 @@ export default function FilesPage() {
       {/* Filters Card */}
       <Card>
         <CardHeader>
-          <CardTitle className="text-lg flex items-center">
-            <Filter className="mr-2 h-5 w-5" />
-            Filters
-          </CardTitle>
+          <div className="flex items-center justify-between">
+            <CardTitle className="text-lg flex items-center">
+              <Filter className="mr-2 h-5 w-5" />
+              Filters
+            </CardTitle>
+            {/* Reset Button */}
+            <Button
+              onClick={handleReset}
+              variant="outline"
+              size="sm"
+              className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
+            >
+              <RotateCcw className="mr-2 h-4 w-4" />
+              Reset
+            </Button>
+          </div>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
@@ -234,20 +348,24 @@ export default function FilesPage() {
                   placeholder="Search by ref number, client, PIC... (Press Enter)"
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
-                  onKeyPress={handleSearchKeyPress}
+                  onKeyDown={handleSearchKeyPress}
                   className="pl-9"
                 />
               </div>
             </div>
 
             {/* Search Button */}
-            <Button onClick={handleSearch} variant="default">
+            <Button
+              onClick={handleSearch}
+              variant="outline"
+              className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+            >
               Search
             </Button>
 
             {/* File Type Filter - Filtered by department */}
             <Select value={fileType} onValueChange={setFileType}>
-              <SelectTrigger>
+              <SelectTrigger className="cursor-pointer">
                 <SelectValue placeholder="File Type" />
               </SelectTrigger>
               <SelectContent>
@@ -262,16 +380,13 @@ export default function FilesPage() {
 
             {/* Status Filter */}
             <Select value={fileStatus} onValueChange={setFileStatus}>
-              <SelectTrigger>
+              <SelectTrigger className="cursor-pointer">
                 <SelectValue placeholder="Status" />
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">All Status</SelectItem>
-                <SelectItem value="Active">Active</SelectItem>
                 <SelectItem value="In Progress">In Progress</SelectItem>
                 <SelectItem value="Completed">Completed</SelectItem>
-                <SelectItem value="Pending">Pending</SelectItem>
-                <SelectItem value="On Hold">On Hold</SelectItem>
                 <SelectItem value="Cancelled">Cancelled</SelectItem>
               </SelectContent>
             </Select>
@@ -282,7 +397,7 @@ export default function FilesPage() {
       {/* Files Table */}
       <Card>
         <CardContent className="pt-6">
-          <FileTable files={files} onDelete={handleDelete} />
+          <FileTable files={files} onDelete={handleDeleteClick} />
         </CardContent>
       </Card>
 
@@ -312,6 +427,27 @@ export default function FilesPage() {
           </div>
         </div>
       )}
+
+      {/* Delete Confirmation Dialog */}
+      <AlertDialog open={showDeleteDialog} onOpenChange={setShowDeleteDialog}>
+        <AlertDialogContent className="text-center">
+          <AlertDialogHeader className="items-center">
+            <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-destructive/10">
+              <Trash2 className="h-6 w-6 text-destructive" />
+            </div>
+            <AlertDialogTitle>Delete File?</AlertDialogTitle>
+            <AlertDialogDescription className="text-center">
+              Are you sure you want to delete this file? This action will move the file to history.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="sm:justify-center">
+            <AlertDialogCancel className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300">Cancel</AlertDialogCancel>
+            <AlertDialogAction onClick={confirmDelete} className="cursor-pointer hover:bg-green-100 dark:hover:bg-green-900 hover:text-green-600 dark:hover:text-green-300">
+              Yes, Delete
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   )
 }

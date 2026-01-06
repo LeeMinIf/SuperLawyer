@@ -32,26 +32,28 @@ export function DeleteClientDialog({
 }: DeleteClientDialogProps) {
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent>
+      <AlertDialogContent className="sm:max-w-[425px]">
         <AlertDialogHeader>
-          <AlertDialogTitle>Delete Client</AlertDialogTitle>
-          <AlertDialogDescription>
+          <AlertDialogTitle className="text-xl font-semibold">
+            Delete Client
+          </AlertDialogTitle>
+          <AlertDialogDescription className="pt-3 text-base">
             Are you sure you want to delete{" "}
             {clientName ? (
-              <span className="font-semibold text-foreground">{clientName}</span>
+              <span className="font-semibold text-foreground">"{clientName}"</span>
             ) : (
               "this client"
             )}
-            ? This action cannot be undone and will also affect associated files.
+            ?
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <AlertDialogFooter>
-          <AlertDialogCancel className="bg-gray-100 hover:bg-gray-200 text-gray-900 border-gray-300">
+        <AlertDialogFooter className="gap-2 sm:gap-0">
+          <AlertDialogCancel className="bg-secondary hover:bg-secondary/80 text-secondary-foreground border-input">
             Cancel
           </AlertDialogCancel>
           <AlertDialogAction
             onClick={onConfirm}
-            className="bg-red-600 text-white hover:bg-red-700 border-0"
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 dark:bg-red-600 dark:hover:bg-red-700"
           >
             Delete
           </AlertDialogAction>

@@ -130,11 +130,23 @@ export function parseFilters(searchParams: URLSearchParams) {
   const fileStatus = searchParams.get("fileStatus")
   const department = searchParams.get("department")
   const search = searchParams.get("search")
+  const pic = searchParams.get("pic")
+
+  console.log('[parseFilters] Raw params:', {
+    fileType,
+    fileStatus,
+    department,
+    search,
+    pic,
+  })
 
   if (fileType) filters.fileType = fileType
   if (fileStatus) filters.fileStatus = fileStatus
   if (department) filters.department = department
   if (search) filters.search = search
+  if (pic) filters.pic = pic
+
+  console.log('[parseFilters] Resulting filters:', filters)
 
   return filters
 }

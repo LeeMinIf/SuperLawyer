@@ -4,6 +4,7 @@ import { Users, FileText, TrendingUp, Clock } from "lucide-react";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { AnimatedNumber } from "@/components/ui/animated-number";
 
 export default function ManagerDashboard() {
   // Mock data - will be replaced with real data later
@@ -31,7 +32,9 @@ export default function ManagerDashboard() {
             <Users className="h-4 w-4 text-blue-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.teamMembers}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={stats.teamMembers} duration={2000} />
+            </div>
             <p className="text-xs text-gray-600 dark:text-gray-400">
               Active team members
             </p>
@@ -44,7 +47,9 @@ export default function ManagerDashboard() {
             <FileText className="h-4 w-4 text-green-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.activeFiles}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={stats.activeFiles} duration={2000} />
+            </div>
             <p className="text-xs text-gray-600 dark:text-gray-400">
               Files in progress
             </p>
@@ -57,7 +62,9 @@ export default function ManagerDashboard() {
             <TrendingUp className="h-4 w-4 text-purple-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.completedThisMonth}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={stats.completedThisMonth} duration={2000} />
+            </div>
             <p className="text-xs text-gray-600 dark:text-gray-400">
               This month
             </p>
@@ -70,7 +77,9 @@ export default function ManagerDashboard() {
             <Clock className="h-4 w-4 text-orange-600" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{stats.pendingApprovals}</div>
+            <div className="text-2xl font-bold">
+              <AnimatedNumber value={stats.pendingApprovals} duration={2000} />
+            </div>
             <p className="text-xs text-gray-600 dark:text-gray-400">
               Awaiting approval
             </p>

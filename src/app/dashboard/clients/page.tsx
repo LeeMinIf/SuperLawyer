@@ -10,7 +10,7 @@ import { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter } from "next/navigation"
 import Link from "next/link"
-import { Plus, Search } from "lucide-react"
+import { Plus, Search, RotateCcw } from "lucide-react"
 import { ClientTable } from "@/components/clients/ClientTable"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -64,6 +64,13 @@ export default function ClientsPage() {
   // Handle search button click
   const handleSearch = () => {
     setSearchQuery(search)
+    setPage(1)
+  }
+
+  // Handle reset button click
+  const handleReset = () => {
+    setSearch("")
+    setSearchQuery("")
     setPage(1)
   }
 
@@ -131,10 +138,16 @@ export default function ClientsPage() {
         {/* Search Skeleton */}
         <Card>
           <CardHeader>
-            <Skeleton className="h-6 w-32" />
+            <div className="flex items-center justify-between">
+              <Skeleton className="h-6 w-32" />
+              <Skeleton className="h-9 w-24" />
+            </div>
           </CardHeader>
           <CardContent>
-            <Skeleton className="h-10 w-full" />
+            <div className="flex gap-2">
+              <Skeleton className="h-10 flex-1" />
+              <Skeleton className="h-10 w-24" />
+            </div>
           </CardContent>
         </Card>
 
@@ -169,7 +182,7 @@ export default function ClientsPage() {
             {session.user.role === 'User' ? 'View client information' : 'Manage your client database'}
           </p>
         </div>
-        {session.user.role !== 'User' && (
+        {session.user.role !== 'User' && session.user.department !== 'Conveyancing' && (
           <Button asChild>
             <Link href="/dashboard/clients/new">
               <Plus className="mr-2 h-4 w-4" />
@@ -192,12 +205,25 @@ export default function ClientsPage() {
                 placeholder="Search by name, NRIC, phone, or email... (Press Enter)"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
-                onKeyPress={handleSearchKeyPress}
+                onKeyDown={handleSearchKeyPress}
                 className="pl-9"
               />
             </div>
-            <Button onClick={handleSearch} variant="default">
+            <Button
+              onClick={handleSearch}
+              variant="outline"
+              className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+            >
               Search
+            </Button>
+            {/* Reset Button */}
+            <Button
+              onClick={handleReset}
+              variant="outline"
+              className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
+            >
+              <RotateCcw className="mr-2 h-4 w-4" />
+              Reset
             </Button>
           </div>
         </CardContent>

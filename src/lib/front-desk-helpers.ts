@@ -461,7 +461,7 @@ export async function exportFilesToCSV(
     }
 
     if (options.filters.pic) {
-      whereClauses.push("files.pic = ?")
+      whereClauses.push("users.name = ?")
       queryParams.push(options.filters.pic)
     }
   }
@@ -470,6 +470,7 @@ export async function exportFilesToCSV(
   const files = await query(`
     SELECT
       files.*,
+      users.name AS pic,
       clients.id AS client_id,
       clients.name AS client_name,
       clients.nric AS client_nric,
@@ -483,6 +484,7 @@ export async function exportFilesToCSV(
       file_metadata.tags AS metadata_tags
     FROM files
     INNER JOIN clients ON files.clientId = clients.id
+    LEFT JOIN users ON files.picId = users.id
     LEFT JOIN properties ON files.propertyId = properties.id
     LEFT JOIN file_metadata ON files.id = file_metadata.fileId
     WHERE ${whereClauses.join(" AND ")}

@@ -73,14 +73,22 @@ export function PICSelector({
     )
   }
 
+  // Get PIC name from ID for display
+  const selectedPIC = pics.find((p) => p.id.toString() === value)
+
   return (
     <Select value={value} onValueChange={onValueChange} disabled={disabled}>
       <SelectTrigger>
         <SelectValue placeholder={placeholder}>
-          {value ? (
+          {value === "UNASSIGN" ? (
+            <div className="flex items-center text-muted-foreground italic">
+              <Users2 className="mr-2 h-4 w-4" />
+              Remove PIC Assignment
+            </div>
+          ) : value && selectedPIC ? (
             <div className="flex items-center">
               <Users2 className="mr-2 h-4 w-4" />
-              {value}
+              {selectedPIC.name}
             </div>
           ) : (
             placeholder
@@ -88,13 +96,21 @@ export function PICSelector({
         </SelectValue>
       </SelectTrigger>
       <SelectContent>
+        {/* Unassign option */}
+        <SelectItem value="UNASSIGN">
+          <div className="flex items-center gap-2 text-muted-foreground italic">
+            <Users2 className="h-4 w-4" />
+            <span>Remove PIC Assignment</span>
+          </div>
+        </SelectItem>
+
         {pics.length === 0 ? (
           <div className="p-4 text-center text-sm text-muted-foreground">
             No PICs available
           </div>
         ) : (
           pics.map((pic) => (
-            <SelectItem key={pic.id} value={pic.name}>
+            <SelectItem key={pic.id} value={pic.id.toString()}>
               <div className="flex items-center justify-between w-full gap-4">
                 <div className="flex-1">
                   <div className="font-medium">{pic.name}</div>

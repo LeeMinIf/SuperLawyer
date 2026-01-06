@@ -30,8 +30,10 @@ import {
   TrendingUp,
   Upload,
   Download,
+  Trash2,
+  Activity,
 } from 'lucide-react';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
 interface SidebarItem {
   href: string;
@@ -50,12 +52,13 @@ interface SidebarStats {
   files: number;
   clients: number;
   stages: number;
+  history: number;
 }
 
 export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) {
   const pathname = usePathname();
   const { data: session } = useSession();
-  const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0 });
+  const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0, history: 0 });
   const [searchQuery, setSearchQuery] = useState<string>('');
 
   // Dropdown state management
@@ -139,6 +142,19 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     }
   }, [session]);
 
+  // Listen for refresh events (when files are deleted/restored)
+  useEffect(() => {
+    const handleRefresh = () => {
+      fetchStats();
+    };
+
+    window.addEventListener('refresh-sidebar-stats', handleRefresh);
+
+    return () => {
+      window.removeEventListener('refresh-sidebar-stats', handleRefresh);
+    };
+  }, [session]);
+
   async function fetchStats() {
     try {
       const response = await fetch('/api/stats/sidebar');
@@ -160,7 +176,13 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
   const getUserInitials = () => {
     if (!session?.user?.name) return 'U';
-    return session.user.name.split(' ').map(n => n[0]).join('').toUpperCase();
+    const nameParts = session.user.name.trim().split(' ').filter(n => n.length > 0);
+    if (nameParts.length === 0) return 'U';
+    if (nameParts.length === 1) return nameParts[0][0].toUpperCase();
+
+    const firstInitial = nameParts[0][0];
+    const lastInitial = nameParts[nameParts.length - 1][0];
+    return (firstInitial + lastInitial).toUpperCase();
   };
 
   // Get user role and department
@@ -179,12 +201,15 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
     // PIC Role - Person In Charge / File Handlers
     // PICs can view and update files they're assigned to
-    if (userRole === 'PIC') {
+    // Property link removed as requested - PICs don't need direct property access
+    if (userRole === 'PIC' || userRole === 'PIC Convey') {
       return [
         { href: '/dashboard', label: 'My Dashboard', icon: <LayoutDashboard size={20} /> },
         { href: '/dashboard/my-files', label: 'My Files', icon: <FolderOpen size={20} />, badge: stats.files },
         { href: '/dashboard/stages', label: 'Update Stages', icon: <ListChecks size={20} /> },
         { href: '/dashboard/clients', label: 'Clients', icon: <Users size={20} /> },
+        { href: '/dashboard/activity-logs', label: 'Activity Logs', icon: <Activity size={20} /> },
+        { href: '/dashboard/trash', label: 'History Bin', icon: <Trash2 size={20} /> },
       ];
     }
 
@@ -223,6 +248,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
             { href: '/dashboard/conveyancing/pic-management', label: 'PIC Management', icon: <Users2 size={20} /> },
             { href: '/dashboard/conveyancing/tracking', label: 'Progress Tracking', icon: <Clock size={20} /> },
             { href: '/dashboard/conveyancing/tat-compliance', label: 'TAT Compliance', icon: <AlertCircle size={20} /> },
+            { href: '/dashboard/activity-logs', label: 'Activity Logs', icon: <Activity size={20} /> },
           ];
 
         case 'Litigation':
@@ -295,9 +321,12 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
   const isActive = (path: string) => pathname === path;
 
   // Helper function to check if menu item matches search query
+  // Only matches if search query matches the first letter(s) of any word in the label
   const matchesSearch = (label: string) => {
     if (!searchQuery.trim()) return true;
-    return label.toLowerCase().includes(searchQuery.toLowerCase());
+    const query = searchQuery.toLowerCase();
+    const words = label.toLowerCase().split(' ');
+    return words.some(word => word.startsWith(query));
   };
 
   // Helper to check if a section has any matching children
@@ -455,6 +484,30 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                           )}
                         </Link>
                         <Link
+                          href="/dashboard/files/assign-pic"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/files/assign-pic'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Users2 size={16} />
+                          <span>Assign PIC</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/files/edit-pic"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/files/edit-pic'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Users2 size={16} className="text-orange-500" />
+                          <span>Edit PIC</span>
+                        </Link>
+                        <Link
                           href="/dashboard/stages"
                           onClick={handleLinkClick}
                           className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
@@ -537,12 +590,12 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                     <button
                       onClick={() => !isCollapsed && toggleSection('teamManagement')}
                       className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
-                        (pathname.startsWith('/dashboard/conveyancing/pic-management') || pathname.startsWith('/dashboard/conveyancing/tracking') || pathname.startsWith('/dashboard/conveyancing/tat-compliance'))
+                        (pathname.startsWith('/dashboard/conveyancing/pic-management') || pathname.startsWith('/dashboard/conveyancing/tracking') || pathname.startsWith('/dashboard/conveyancing/tat-compliance') || pathname.startsWith('/dashboard/conveyancing/pending-approvals'))
                           ? 'bg-gray-800 text-white font-medium'
                           : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                       } ${isCollapsed ? 'justify-center' : ''}`}
                     >
-                      <span className={(pathname.startsWith('/dashboard/conveyancing/pic-management') || pathname.startsWith('/dashboard/conveyancing/tracking') || pathname.startsWith('/dashboard/conveyancing/tat-compliance')) ? 'text-blue-500' : ''}>
+                      <span className={(pathname.startsWith('/dashboard/conveyancing/pic-management') || pathname.startsWith('/dashboard/conveyancing/tracking') || pathname.startsWith('/dashboard/conveyancing/tat-compliance') || pathname.startsWith('/dashboard/conveyancing/pending-approvals')) ? 'text-blue-500' : ''}>
                         <Users2 size={20} />
                       </span>
                       {!isCollapsed && (
@@ -596,7 +649,42 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                           <AlertCircle size={16} />
                           <span>TAT Compliance</span>
                         </Link>
+                        <Link
+                          href="/dashboard/conveyancing/pending-approvals"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/conveyancing/pending-approvals'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <FileCheck size={16} />
+                          <span>Pending Approvals</span>
+                        </Link>
                       </div>
+                    )}
+
+                    {/* Activity Logs - For Manager Conveyancing AND PIC Convey */}
+                    {userDepartment === 'Conveyancing' && (userRole === 'Manager' || userRole === 'PIC Convey') && matchesSearch('Activity Logs') && (
+                      <Link
+                        href="/dashboard/activity-logs"
+                        onClick={handleLinkClick}
+                        className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                          pathname.startsWith('/dashboard/activity-logs')
+                            ? 'bg-gray-800 text-white font-medium'
+                            : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                        } ${isCollapsed ? 'justify-center' : ''}`}
+                      >
+                        <span className={pathname.startsWith('/dashboard/activity-logs') ? 'text-blue-500' : ''}>
+                          <Activity size={20} />
+                        </span>
+                        {!isCollapsed && <span className="flex-1">Activity Logs</span>}
+                        {isCollapsed && (
+                          <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                            Activity Logs
+                          </div>
+                        )}
+                      </Link>
                     )}
                   </>
                 )}
@@ -816,25 +904,82 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
                 {/* Clients Link - For User role (read-only) */}
                 {userRole === 'User' && (
-                  <Link
-                    href="/dashboard/clients"
-                    onClick={handleLinkClick}
-                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                      pathname.startsWith('/dashboard/clients')
-                        ? 'bg-gray-800 text-white font-medium'
-                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
-                    } ${isCollapsed ? 'justify-center' : ''}`}
-                  >
-                    <span className={pathname.startsWith('/dashboard/clients') ? 'text-blue-500' : ''}>
-                      <Users size={20} />
-                    </span>
-                    {!isCollapsed && <span className="flex-1">Clients</span>}
-                    {isCollapsed && (
-                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                        Clients (View Only)
-                      </div>
+                  <>
+                    <Link
+                      href="/dashboard/clients"
+                      onClick={handleLinkClick}
+                      className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                        pathname.startsWith('/dashboard/clients')
+                          ? 'bg-gray-800 text-white font-medium'
+                          : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                      } ${isCollapsed ? 'justify-center' : ''}`}
+                    >
+                      <span className={pathname.startsWith('/dashboard/clients') ? 'text-blue-500' : ''}>
+                        <Users size={20} />
+                      </span>
+                      {!isCollapsed && <span className="flex-1">Clients</span>}
+                      {isCollapsed && (
+                        <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                          Clients (View Only)
+                        </div>
+                      )}
+                    </Link>
+
+                    {/* History Link - For User role */}
+                    {matchesSearch('History') && (
+                      <Link
+                        href="/dashboard/history"
+                        onClick={handleLinkClick}
+                        className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                          pathname.startsWith('/dashboard/history')
+                            ? 'bg-gray-800 text-white font-medium'
+                            : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                        } ${isCollapsed ? 'justify-center' : ''}`}
+                      >
+                        <span className={pathname.startsWith('/dashboard/history') ? 'text-blue-500' : ''}>
+                          <Trash2 size={20} />
+                        </span>
+                        {!isCollapsed && (
+                          <>
+                            <span className="flex-1">History</span>
+                            {stats.history > 0 && (
+                              <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                                {stats.history}
+                              </span>
+                            )}
+                          </>
+                        )}
+                        {isCollapsed && (
+                          <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                            History {stats.history > 0 ? `(${stats.history})` : ''}
+                          </div>
+                        )}
+                      </Link>
                     )}
-                  </Link>
+
+                    {/* Activity Logs - For User role (Front Desk) */}
+                    {matchesSearch('Activity Logs') && (
+                      <Link
+                        href="/dashboard/front-desk/activity-logs"
+                        onClick={handleLinkClick}
+                        className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                          pathname.startsWith('/dashboard/front-desk/activity-logs')
+                            ? 'bg-gray-800 text-white font-medium'
+                            : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                        } ${isCollapsed ? 'justify-center' : ''}`}
+                      >
+                        <span className={pathname.startsWith('/dashboard/front-desk/activity-logs') ? 'text-blue-500' : ''}>
+                          <FileText size={20} />
+                        </span>
+                        {!isCollapsed && <span className="flex-1">Activity Logs</span>}
+                        {isCollapsed && (
+                          <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                            Activity Logs
+                          </div>
+                        )}
+                      </Link>
+                    )}
+                  </>
                 )}
 
                 {/* Data Management Dropdown - Hide for Manager, User, and SuperAdmin roles */}
@@ -885,7 +1030,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                             )}
                           </Link>
                         )}
-                        {matchesSearch('Property') && (
+                        {/* Property link removed for PIC role - they don't need direct property access */}
+                        {userRole !== 'PIC' && userRole !== 'PIC Convey' && matchesSearch('Property') && (
                           <Link
                             href="/dashboard/property"
                             onClick={handleLinkClick}
@@ -917,6 +1063,62 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                     )}
                   </>
                 )}
+
+                {/* Activity Logs Link - For PIC role */}
+                {(userRole === 'PIC' || userRole === 'PIC Convey') && matchesSearch('Activity Logs') && (
+                  <Link
+                    href="/dashboard/activity-logs"
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      pathname.startsWith('/dashboard/activity-logs')
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/activity-logs') ? 'text-blue-500' : ''}>
+                      <Activity size={20} />
+                    </span>
+                    {!isCollapsed && <span className="flex-1">Activity Logs</span>}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        Activity Logs
+                      </div>
+                    )}
+                  </Link>
+                )}
+
+                {/* History Bin Link - For PIC role */}
+                {(userRole === 'PIC' || userRole === 'PIC Convey') && matchesSearch('History') && (
+                  <Link
+                    href="/dashboard/trash"
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      pathname.startsWith('/dashboard/trash')
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/trash') ? 'text-red-500' : ''}>
+                      <Trash2 size={20} />
+                    </span>
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1">History Bin</span>
+                        {stats.trash > 0 && (
+                          <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                            {stats.trash}
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        History Bin {stats.trash > 0 ? `(${stats.trash})` : ''}
+                      </div>
+                    )}
+                  </Link>
+                )}
+
               </nav>
             </div>
 
@@ -1225,10 +1427,10 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                         <span>Staff Performance</span>
                       </Link>
                       <Link
-                        href="/dashboard/hr/activity-logs"
+                        href="/dashboard/activity-logs"
                         onClick={handleLinkClick}
                         className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
-                          pathname === '/dashboard/hr/activity-logs'
+                          pathname === '/dashboard/activity-logs'
                             ? 'bg-orange-900/30 text-white'
                             : 'text-gray-400 hover:bg-orange-900/10 hover:text-white'
                         }`}
@@ -1398,6 +1600,34 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               </div>
             )}
 
+            {/* History Bin - For Admin and Manager roles ONLY (PIC roles use the one in main menu) */}
+            {(userRole === 'Admin' || userRole === 'Manager') && matchesSearch('History Bin') && (
+              <div className="mb-3">
+                <Link
+                  suppressHydrationWarning
+                  href="/dashboard/history"
+                  onClick={handleLinkClick}
+                  className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                    pathname === '/dashboard/history'
+                      ? 'bg-gray-800 text-white font-medium'
+                      : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                  } ${isCollapsed ? 'justify-center' : ''}`}
+                >
+                  <span className={pathname === '/dashboard/history' ? 'text-red-500' : ''}>
+                    <Trash2 size={20} />
+                  </span>
+                  {!isCollapsed && <span className="flex-1">History</span>}
+
+                  {/* Tooltip for collapsed mode */}
+                  {isCollapsed && (
+                    <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                      History
+                    </div>
+                  )}
+                </Link>
+              </div>
+            )}
+
             {/* Settings */}
             {matchesSearch('Settings') && (
               <div>
@@ -1434,20 +1664,11 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
           {!isCollapsed && (
             <div className="p-4 border-t border-gray-800">
               <div className="flex items-center space-x-3">
-                <Avatar className={`h-10 w-10 ${
-                  userRole === 'SuperAdmin' ? 'ring-2 ring-purple-500' :
-                  userRole === 'Admin' ? 'ring-2 ring-blue-500' :
-                  userRole === 'Manager' ? 'ring-2 ring-green-500' :
-                  userRole === 'PIC' ? 'ring-2 ring-yellow-500' :
-                  'ring-2 ring-gray-600'
-                }`}>
-                  <AvatarFallback className={`text-white font-semibold ${
-                    userRole === 'SuperAdmin' ? 'bg-purple-600' :
-                    userRole === 'Admin' ? 'bg-blue-600' :
-                    userRole === 'Manager' ? 'bg-green-600' :
-                    userRole === 'PIC' ? 'bg-yellow-600' :
-                    'bg-gray-600'
-                  }`}>
+                <Avatar className="h-10 w-10">
+                  {session?.user?.profilePicture && (
+                    <AvatarImage src={session.user.profilePicture} alt={session.user.name || 'User'} />
+                  )}
+                  <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
                     {getUserInitials()}
                   </AvatarFallback>
                 </Avatar>
@@ -1476,7 +1697,10 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
           {isCollapsed && (
             <div className="p-4 border-t border-gray-800 flex justify-center">
               <Avatar className="h-10 w-10">
-                <AvatarFallback className="bg-blue-500 text-white font-semibold">
+                {session?.user?.profilePicture && (
+                  <AvatarImage src={session.user.profilePicture} alt={session.user.name || 'User'} />
+                )}
+                <AvatarFallback className="bg-gradient-to-br from-blue-500 to-indigo-600 text-white font-semibold">
                   {getUserInitials()}
                 </AvatarFallback>
               </Avatar>

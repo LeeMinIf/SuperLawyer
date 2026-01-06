@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth"
 import { query, queryOne, insert, beginTransaction } from "@/lib/db"
 import { canCreateFile } from "@/lib/rbac"
 import { generateRefNumber } from "@/lib/ref-number-generator"
+import { logActivity } from "@/lib/activity-logger"
 
 export async function POST(req: NextRequest) {
   try {
@@ -28,9 +29,19 @@ export async function POST(req: NextRequest) {
       fileFrom,
       internalIntroducer,
       typeOfCase,
-      pairingFile,
       actingFor,
       refNumber: manualRefNumber, // Manual ref number if provided
+      picId,
+      dof,
+      handoverDate,
+      fileStatus,
+
+      // Front Desk Fields
+      quotationNumber,
+      typeOfMatter,
+      customTypeOfMatter,
+      projectName,
+      customProjectName,
 
       // Law Firm & Branch (NEW)
       lawFirmId,
@@ -40,6 +51,7 @@ export async function POST(req: NextRequest) {
       clientName,
       clientNric,
       clientPhone,
+      clientEmail,
       clientAddress,
       clients, // Array of clients if provided
 
@@ -48,17 +60,43 @@ export async function POST(req: NextRequest) {
       vendorNric,
       vendorPhone,
 
+      // SPA-Specific Fields
+      loanSolicitor,
+      purchaserSolicitor,
+      vendorSolicitor,
+      dateReceivedLI,
+      dateClosedFile,
+      spaDate,
+      completionDate,
+
       // Property Information
       propertyType,
       propertyAddress,
+      unitNo,
+      developerName,
       purchasePrice,
       loanAmount,
+      markupPrice,
+      consent,
+      title,
+      titleType,
 
       // Agency/Bank Information
+      bank,
       agencyBank,
       agentBanker,
       agentPhone,
       bankBranch,
+
+      // Financial Information
+      totalQuotation,
+      legalFees,
+      disbursement,
+      sst,
+      stampDuty,
+      balanceUnpaid,
+      paidToDate,
+      statusPayment,
 
       // Additional
       remarks,
@@ -180,6 +218,7 @@ export async function POST(req: NextRequest) {
       const finalClientName = firstClient ? firstClient.name : clientName
       const finalClientNric = firstClient ? firstClient.nric : clientNric
       const finalClientPhone = firstClient ? firstClient.phone : clientPhone
+      const finalClientEmail = firstClient ? firstClient.email : clientEmail
       const finalClientAddress = firstClient ? firstClient.address : clientAddress
 
       // Validate that client name exists
@@ -196,8 +235,8 @@ export async function POST(req: NextRequest) {
 
       if (!client) {
         const clientId = await tx.insert(
-          'INSERT INTO clients (name, nric, phone, address, companyId) VALUES (?, ?, ?, ?, ?)',
-          [finalClientName, finalClientNric || null, finalClientPhone || null, finalClientAddress || null, user.companyId]
+          'INSERT INTO clients (name, nric, phone, email, address, companyId) VALUES (?, ?, ?, ?, ?, ?)',
+          [finalClientName, finalClientNric || null, finalClientPhone || null, finalClientEmail || null, finalClientAddress || null, user.companyId]
         )
         client = { id: clientId }
       }
@@ -225,45 +264,88 @@ export async function POST(req: NextRequest) {
       let property = null
       if (propertyAddress || propertyType) {
         const propertyId = await tx.insert(
-          'INSERT INTO properties (propertyAddress, propertyType, purchasePrice, loanAmount, companyId) VALUES (?, ?, ?, ?, ?)',
-          [propertyAddress || null, propertyType || null, purchasePrice ? parseFloat(purchasePrice) : null, loanAmount ? parseFloat(loanAmount) : null, user.companyId]
+          `INSERT INTO properties (
+            propertyAddress, propertyType, unitNo, developerName,
+            purchasePrice, loanAmount, markupPrice, consent, title, titleType, projectName, companyId
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          [
+            propertyAddress || null,
+            propertyType || null,
+            unitNo || null,
+            developerName || null,
+            purchasePrice ? parseFloat(purchasePrice) : null,
+            loanAmount ? parseFloat(loanAmount) : null,
+            markupPrice ? parseFloat(markupPrice) : null,
+            consent || null,
+            title || null,
+            titleType || null,
+            customProjectName || projectName || null,
+            user.companyId
+          ]
         )
         property = { id: propertyId }
       }
 
-      // 4. Create financial record
+      // 4. Create financial record with all fields
       const financialId = await tx.insert(
-        'INSERT INTO financials (remarks, companyId) VALUES (?, ?)',
-        [remarks || null, user.companyId]
+        `INSERT INTO financials (
+          totalQuotation, legalFees, disbursement, sst, stampDuty,
+          balanceUnpaid, paidToDate, statusPayment, remarks, companyId
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        [
+          totalQuotation ? parseFloat(totalQuotation) : null,
+          legalFees ? parseFloat(legalFees) : null,
+          disbursement ? parseFloat(disbursement) : null,
+          sst ? parseFloat(sst) : null,
+          stampDuty ? parseFloat(stampDuty) : null,
+          balanceUnpaid ? parseFloat(balanceUnpaid) : null,
+          paidToDate ? parseFloat(paidToDate) : null,
+          statusPayment || null,
+          remarks || null,
+          user.companyId
+        ]
       )
       const financial = { id: financialId }
 
-      // 5. Create file record
+      // 5. Create file record with ALL fields
       fileId = await tx.insert(`
         INSERT INTO files (
-          refNumber, fileType, dof, handoverDate, fileStatus, fileFrom,
-          internalIntroducer, typeOfCase, pairingFile, year, department,
+          refNumber, fileType, picId, dof, handoverDate, fileStatus, fileFrom,
+          internalIntroducer, typeOfCase, year, department,
           sourceSheet, actingFor, bank, bankBranch, agentBanker, agencyBank,
+          loanSolicitor, purchaserSolicitor, vendorSolicitor,
+          dateReceivedLI, dateClosedFile, spaDate, completionDate,
+          quotationNumber, typeOfMatter, projectName,
           clientId, propertyId, financialId, lawFirmId, branchId, companyId
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `, [
         refNumber,
         fileType,
-        new Date(),
-        new Date(),
-        "NEW",
+        picId ? parseInt(picId) : null,
+        dof ? new Date(dof) : new Date(),
+        handoverDate ? new Date(handoverDate) : new Date(),
+        fileStatus || "In Progress",
         fileFrom || null,
         internalIntroducer || null,
         typeOfCase || null,
-        pairingFile || null,
         year,
         user.departmentName || null,
         "FRONT_DESK_FORM",
         actingFor || null,
-        fileType === "LOAN" ? agencyBank : null,
-        fileType === "LOAN" ? bankBranch : null,
+        bank || null,
+        bankBranch || null,
         agentBanker || null,
         agencyBank || null,
+        loanSolicitor || null,
+        purchaserSolicitor || null,
+        vendorSolicitor || null,
+        dateReceivedLI ? new Date(dateReceivedLI) : null,
+        dateClosedFile ? new Date(dateClosedFile) : null,
+        spaDate ? new Date(spaDate) : null,
+        completionDate ? new Date(completionDate) : null,
+        quotationNumber || null,
+        customTypeOfMatter || typeOfMatter || null,
+        customProjectName || projectName || null,
         client.id,
         property?.id || null,
         financial.id,
@@ -273,6 +355,25 @@ export async function POST(req: NextRequest) {
       ])
 
       await tx.commit()
+
+      // Log activity after successful file creation
+      try {
+        const { ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
+        await logActivity(
+          parseInt(session.user.id as string),
+          user.companyId,
+          ActivityActions.CREATE,
+          ActivityModules.FILES,
+          `Created new file ${refNumber} (${fileType})`,
+          EntityTypes.FILE,
+          fileId,
+          null,
+          req
+        )
+      } catch (logError) {
+        console.error('Failed to log activity:', logError)
+        // Don't fail the request if logging fails
+      }
     } catch (error) {
       await tx.rollback()
       throw error

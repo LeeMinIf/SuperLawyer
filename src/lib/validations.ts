@@ -62,7 +62,8 @@ export type FinancialSchema = z.infer<typeof financialSchema>
 
 export const fileSchema = z.object({
   refNumber: z.string().min(1, "Reference number is required"),
-  pic: z.string().optional(),
+  pic: z.string().optional(), // Legacy: PIC name as string
+  picId: z.number().positive().optional(), // New: PIC user ID
   fileType: z.enum(["SPA", "LOAN", "POT", "POC", "Litigation", "Developer"]),
   dof: z.string().or(z.date()).optional(),
   handoverDate: z.string().or(z.date()).optional(),

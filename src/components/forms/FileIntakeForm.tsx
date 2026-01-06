@@ -38,7 +38,49 @@ import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
 import { Button } from "@/components/ui/button"
 import { Combobox } from "@/components/ui/combobox"
+import { ClientAutocomplete } from "@/components/ui/client-autocomplete"
 import { Plus, Trash2, Loader2 } from "lucide-react"
+import { toast } from "sonner"
+
+// Helper function to format NRIC with dashes (XXXXXX-XX-XXXX)
+const formatNric = (value: string): string => {
+  // Remove all non-digits
+  const digits = value.replace(/\D/g, '')
+
+  // Limit to 12 digits
+  const limited = digits.slice(0, 12)
+
+  // Format with dashes
+  if (limited.length <= 6) {
+    return limited
+  } else if (limited.length <= 8) {
+    return `${limited.slice(0, 6)}-${limited.slice(6)}`
+  } else {
+    return `${limited.slice(0, 6)}-${limited.slice(6, 8)}-${limited.slice(8)}`
+  }
+}
+
+// Helper function to remove formatting from NRIC (store only digits)
+const unformatNric = (value: string): string => {
+  return value.replace(/\D/g, '')
+}
+
+// Helper function to detect gender from NRIC (last digit: odd = Male, even = Female)
+const detectGenderFromNric = (nric: string): string | null => {
+  const digits = nric.replace(/\D/g, '')
+  if (digits.length === 12) {
+    const lastDigit = parseInt(digits[11])
+    return lastDigit % 2 === 0 ? 'Female' : 'Male'
+  }
+  return null
+}
+
+// Helper function to format phone number (Malaysian format)
+const formatPhone = (value: string): string => {
+  // Remove all non-digits and limit to 15 characters
+  const digits = value.replace(/\D/g, '').slice(0, 15)
+  return digits
+}
 
 // Form validation schema
 const fileIntakeSchema = z.object({
@@ -47,12 +89,9 @@ const fileIntakeSchema = z.object({
   lawFirmId: z.string().min(1, "Law firm is required"),
   branchId: z.string().min(1, "Branch is required"),
   refNumber: z.string().optional(), // Optional - can be auto-generated
-  pic: z.string().optional(),
+  picId: z.string().optional(),
   dof: z.string().optional(),
-  handoverDate: z.string().optional(),
-  denningNumber: z.string().optional(),
   quotationNumber: z.string().optional(),
-  fileStatus: z.string().optional(),
   branchName: z.string().optional(),
 
   // Multiple Clients
@@ -60,6 +99,7 @@ const fileIntakeSchema = z.object({
     z.object({
       name: z.string().min(1, "Client name is required"),
       nric: z.string().optional(),
+      gender: z.string().optional(),
       phone: z.string().optional(),
       email: z.string().optional(),
       address: z.string().optional(),
@@ -73,9 +113,6 @@ const fileIntakeSchema = z.object({
   // Project/Company Name
   projectName: z.string().optional(),
   customProjectName: z.string().optional(),
-
-  // SANCO Branch
-  sancoBranch: z.string().optional(),
 
   // Property Details
   propertyAddress: z.string().optional(),
@@ -112,7 +149,6 @@ const fileIntakeSchema = z.object({
   dateClosedFile: z.string().optional(),
   spaDate: z.string().optional(),
   completionDate: z.string().optional(),
-  estimatedCompDate: z.string().optional(),
   pairingFile: z.string().optional(),
 
   // Remarks
@@ -195,72 +231,105 @@ const TYPE_OF_MATTER_OPTIONS = [
 
 interface FileIntakeFormProps {
   onSuccess?: () => void
+  showClearAll?: boolean
 }
 
-export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
+export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFormProps = {}) {
   const router = useRouter()
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [lawFirms, setLawFirms] = useState<{ id: number; name: string; shortName: string }[]>([])
   const [branches, setBranches] = useState<{ id: number; name: string; code: string; lawFirmId: number }[]>([])
+  const [users, setUsers] = useState<{ id: number; name: string; department: string }[]>([])
   const [refConfig, setRefConfig] = useState<{ autoGenerate: boolean; formatTemplate: string } | null>(null)
   const [loadingData, setLoadingData] = useState(true)
+  const [isMounted, setIsMounted] = useState(false)
+
+  // Default values - always return clean defaults (localStorage loaded separately in useEffect)
+  const getDefaultValues = () => ({
+    fileType: "" as any, // Empty string so user must select, will persist like other fields
+    lawFirmId: "",
+    branchId: "",
+    clients: [{ name: "", nric: "", gender: "", phone: "", email: "", address: "" }],
+    refNumber: "",
+    picId: "",
+    dof: "",
+    quotationNumber: "",
+    branchName: "",
+    typeOfMatter: "",
+    customTypeOfMatter: "",
+    projectName: "",
+    customProjectName: "",
+    propertyAddress: "",
+    propertyType: "",
+    unitNo: "",
+    developerName: "",
+    purchasePrice: "",
+    loanAmount: "",
+    markupPrice: "",
+    consent: "",
+    title: "",
+    titleType: "" as const,
+    totalQuotation: "",
+    legalFees: "",
+    disbursement: "",
+    sst: "",
+    stampDuty: "",
+    balanceUnpaid: "",
+    paidToDate: "",
+    statusPayment: "",
+    actingFor: "" as const,
+    bank: "",
+    bankBranch: "",
+    agentBanker: "",
+    agencyBank: "",
+    loanSolicitor: "",
+    purchaserSolicitor: "",
+    vendorSolicitor: "",
+    dateReceivedLI: "",
+    dateClosedFile: "",
+    spaDate: "",
+    completionDate: "",
+    remarks: "",
+  })
 
   const form = useForm<FileIntakeFormData>({
     resolver: zodResolver(fileIntakeSchema),
-    defaultValues: {
-      fileType: "SPA",
-      lawFirmId: "",
-      branchId: "",
-      clients: [{ name: "", nric: "", phone: "", email: "", address: "" }],
-      refNumber: "",
-      pic: "",
-      dof: "",
-      handoverDate: "",
-      denningNumber: "",
-      quotationNumber: "",
-      fileStatus: "",
-      branchName: "",
-      typeOfMatter: "",
-      customTypeOfMatter: "",
-      projectName: "",
-      customProjectName: "",
-      sancoBranch: "",
-      propertyAddress: "",
-      propertyType: "",
-      unitNo: "",
-      developerName: "",
-      purchasePrice: "",
-      loanAmount: "",
-      markupPrice: "",
-      consent: "",
-      title: "",
-      titleType: "",
-      totalQuotation: "",
-      legalFees: "",
-      disbursement: "",
-      sst: "",
-      stampDuty: "",
-      balanceUnpaid: "",
-      paidToDate: "",
-      statusPayment: "",
-      actingFor: "",
-      bank: "",
-      bankBranch: "",
-      agentBanker: "",
-      agencyBank: "",
-      loanSolicitor: "",
-      purchaserSolicitor: "",
-      vendorSolicitor: "",
-      dateReceivedLI: "",
-      dateClosedFile: "",
-      spaDate: "",
-      completionDate: "",
-      estimatedCompDate: "",
-      pairingFile: "",
-      remarks: "",
-    },
+    defaultValues: getDefaultValues(),
   })
+
+  // Load saved form data from localStorage after component mounts
+  useEffect(() => {
+    setIsMounted(true)
+
+    if (typeof window !== 'undefined') {
+      const saved = localStorage.getItem('frontDeskIntakeForm')
+      if (saved) {
+        try {
+          const savedData = JSON.parse(saved)
+          // Reset form with saved data (fileType will persist like other fields now)
+          form.reset(savedData, { keepDefaultValues: false })
+        } catch (e) {
+          console.error('Failed to load saved form data:', e)
+        }
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+
+  // Listen for clear all form event
+  useEffect(() => {
+    const handleClearAll = () => {
+      form.reset(getDefaultValues())
+    }
+
+    window.addEventListener('clear-all-form', handleClearAll)
+
+    return () => {
+      window.removeEventListener('clear-all-form', handleClearAll)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const { fields, append, remove } = useFieldArray({
     control: form.control,
@@ -272,7 +341,17 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
   const typeOfMatter = form.watch("typeOfMatter")
   const projectName = form.watch("projectName")
 
-  // Fetch law firms, branches, and ref config on mount
+  // Auto-save form data to localStorage on every change
+  useEffect(() => {
+    const subscription = form.watch((value) => {
+      if (typeof window !== 'undefined') {
+        localStorage.setItem('frontDeskIntakeForm', JSON.stringify(value))
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [form])
+
+  // Fetch law firms, branches, users, and ref config on mount
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -294,6 +373,17 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
             name: b.name,
             code: b.code,
             lawFirmId: b.lawFirm.id,
+          })))
+        }
+
+        // Fetch all users for PIC selection
+        const usersRes = await fetch('/api/users')
+        const usersData = await usersRes.json()
+        if (usersData.success) {
+          setUsers(usersData.data.map((u: any) => ({
+            id: u.id,
+            name: u.name,
+            department: u.department || '',
           })))
         }
       } catch (error) {
@@ -419,14 +509,78 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
     return []
   }
 
+  // Map file type to department for PIC filtering
+  const getDepartmentByFileType = (type: string): string => {
+    switch (type) {
+      case "SPA":
+      case "LOAN":
+      case "POT&POC":
+      case "POT":
+      case "POC":
+      case "Developer":
+      case "DOC/DRR":
+      case "AUCTION":
+        return "Conveyancing"
+      case "Litigation":
+        return "Litigation"
+      default:
+        return ""
+    }
+  }
+
+  // Filter users by department based on file type
+  const getFilteredUsers = () => {
+    if (!fileType) return users
+    const department = getDepartmentByFileType(fileType)
+    if (!department) return users
+    return users.filter(u => u.department === department)
+  }
+
+  // Helper function to handle amount input change (enforce 2 decimal places)
+  const handleAmountChange = (e: React.ChangeEvent<HTMLInputElement>, field: any) => {
+    const value = e.target.value
+    // Allow empty string
+    if (value === '') {
+      field.onChange(value)
+      return
+    }
+    // Check if value has more than 2 decimal places
+    const parts = value.split('.')
+    if (parts.length === 2 && parts[1].length > 2) {
+      return // Prevent input if more than 2 decimal places
+    }
+    field.onChange(e.target.value)
+  }
+
+  // Helper function to format amount on blur
+  const handleAmountBlur = (e: React.FocusEvent<HTMLInputElement>, field: any) => {
+    const value = parseFloat(e.target.value)
+    if (!isNaN(value)) {
+      field.onChange(value.toFixed(2))
+    }
+  }
+
+  // Helper function to auto uppercase text input
+  const handleUppercaseChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>, field: any) => {
+    const uppercaseValue = e.target.value.toUpperCase()
+    field.onChange(uppercaseValue)
+  }
+
   async function onSubmit(data: FileIntakeFormData) {
     try {
       setIsSubmitting(true)
       setError(null)
 
+      // Remove dashes from NRIC before submitting (store only digits)
+      const clientsWithUnformattedNric = data.clients.map(client => ({
+        ...client,
+        nric: client.nric ? unformatNric(client.nric) : undefined,
+      }))
+
       // Convert lawFirmId and branchId to numbers
       const submitData = {
         ...data,
+        clients: clientsWithUnformattedNric,
         lawFirmId: parseInt(data.lawFirmId),
         branchId: parseInt(data.branchId),
         // Only send refNumber if not auto-generated
@@ -446,6 +600,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
       }
 
       if (result.success) {
+        // Clear localStorage after successful submission
+        if (typeof window !== 'undefined') {
+          localStorage.removeItem('frontDeskIntakeForm')
+
+          // Trigger sidebar stats refresh
+          window.dispatchEvent(new Event('refresh-sidebar-stats'))
+        }
+
+        // Show success notification
+        toast.success('File created successfully!', {
+          description: `File ${result.data.refNumber || 'created'} has been added to the system`,
+          duration: 3000,
+        })
+
         // Redirect to the new file
         router.push(`/dashboard/files/${result.data.fileId}`)
         if (onSuccess) onSuccess()
@@ -469,11 +637,57 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
           </div>
         )}
 
-        {/* File Information Card */}
+        {/* Clear All Button */}
+        {showClearAll && (
+          <div className="flex justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => {
+                form.reset(getDefaultValues())
+                // Clear localStorage
+                if (typeof window !== 'undefined') {
+                  localStorage.removeItem('frontDeskIntakeForm')
+                }
+              }}
+              className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
+            >
+              Clear All Form
+            </Button>
+          </div>
+        )}
+
+        {/* File Details Card */}
         <Card>
           <CardHeader>
-            <CardTitle>File Information</CardTitle>
-            <CardDescription>Basic file details and metadata</CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>File Details</CardTitle>
+                <CardDescription>Basic file details and metadata</CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  form.setValue('fileType', '' as any)
+                  form.setValue('lawFirmId', '')
+                  form.setValue('branchId', '')
+                  form.setValue('refNumber', '')
+                  form.setValue('picId', '')
+                  form.setValue('dof', '')
+                  form.setValue('quotationNumber', '')
+                  form.setValue('projectName', '')
+                  form.setValue('customProjectName', '')
+                  form.setValue('typeOfMatter', '')
+                  form.setValue('customTypeOfMatter', '')
+                }}
+                className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+              >
+                Clear Section
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -484,9 +698,9 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>File Type *</FormLabel>
-                    <Select onValueChange={field.onChange} defaultValue={field.value}>
+                    <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="cursor-pointer">
                           <SelectValue placeholder="Select file type" />
                         </SelectTrigger>
                       </FormControl>
@@ -511,7 +725,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 name="lawFirmId"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel>Company / Law Firm / Project*</FormLabel>
+                    <FormLabel>Company / Law Firm / Project *</FormLabel>
                     <FormControl>
                       <Combobox
                         options={lawFirms.map((firm) => ({
@@ -606,12 +820,25 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
               {/* PIC */}
               <FormField
                 control={form.control}
-                name="pic"
+                name="picId"
                 render={({ field }) => (
                   <FormItem>
                     <FormLabel>PIC (Person In Charge)</FormLabel>
                     <FormControl>
-                      <Input placeholder="Assign PIC" {...field} />
+                      <Combobox
+                        options={getFilteredUsers().map((user) => ({
+                          value: user.id.toString(),
+                          label: user.name,
+                        }))}
+                        value={field.value || ""}
+                        onChange={field.onChange}
+                        placeholder={loadingData ? "Loading..." : !fileType ? "Select file type first" : "Select PIC"}
+                        searchPlaceholder="Search PIC..."
+                        emptyMessage={!fileType ? "Please select file type first" : "No users found for this department."}
+                        allowCustom={false}
+                        disabled={loadingData || !fileType}
+                        isLoading={loadingData}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -633,36 +860,6 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 )}
               />
 
-              {/* Handover Date */}
-              <FormField
-                control={form.control}
-                name="handoverDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Handover Date</FormLabel>
-                    <FormControl>
-                      <Input type="date" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Denning Number */}
-              <FormField
-                control={form.control}
-                name="denningNumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Denning Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter denning number" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
               {/* Quotation Number */}
               <FormField
                 control={form.control}
@@ -678,37 +875,8 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 )}
               />
 
-              {/* File Status */}
-              <FormField
-                control={form.control}
-                name="fileStatus"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>File Status</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="Active">Active</SelectItem>
-                        <SelectItem value="In Progress">In Progress</SelectItem>
-                        <SelectItem value="Completed">Completed</SelectItem>
-                        <SelectItem value="Pending">Pending</SelectItem>
-                        <SelectItem value="On Hold">On Hold</SelectItem>
-                        <SelectItem value="Cancelled">Cancelled</SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-
-            {/* Type of Matter - Only for Litigation */}
-            {fileType === "Litigation" && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Type of Matter - For Litigation (beside Quotation Number) */}
+              {fileType === "Litigation" && (
                 <FormField
                   control={form.control}
                   name="typeOfMatter"
@@ -717,7 +885,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                       <FormLabel>Type of Matter</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="cursor-pointer">
                             <SelectValue placeholder="Select type of matter" />
                           </SelectTrigger>
                         </FormControl>
@@ -733,42 +901,37 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     </FormItem>
                   )}
                 />
+              )}
 
-                {typeOfMatter === "Others" && (
-                  <FormField
-                    control={form.control}
-                    name="customTypeOfMatter"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Custom Type of Matter</FormLabel>
-                        <FormControl>
-                          <Input placeholder="Enter custom type" {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
-              </div>
-            )}
+              {/* Custom Type of Matter - For Litigation when "Others" selected */}
+              {fileType === "Litigation" && typeOfMatter === "Others" && (
+                <FormField
+                  control={form.control}
+                  name="customTypeOfMatter"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Custom Type of Matter</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter custom type" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
-            {/* Project/Company Name - For POT&POC, Developer, Litigation */}
-            {(fileType === "POT&POC" || fileType === "Developer" || fileType === "Litigation") && (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Company Name - For Litigation (beside Type of Matter or Custom Type) */}
+              {fileType === "Litigation" && (
                 <FormField
                   control={form.control}
                   name="projectName"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>
-                        {fileType === "Developer" || fileType === "Litigation"
-                          ? "Company Name"
-                          : "Project Name"}
-                      </FormLabel>
+                      <FormLabel>Company Name</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger>
-                            <SelectValue placeholder="Select project/company" />
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Select company" />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -783,34 +946,94 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     </FormItem>
                   )}
                 />
+              )}
 
-                {projectName === "Others" && (
-                  <FormField
-                    control={form.control}
-                    name="customProjectName"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>
-                          Custom {fileType === "Developer" || fileType === "Litigation" ? "Company" : "Project"} Name
-                        </FormLabel>
+              {/* Custom Company Name - For Litigation when "Others" selected */}
+              {fileType === "Litigation" && projectName === "Others" && (
+                <FormField
+                  control={form.control}
+                  name="customProjectName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Custom Company Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter custom company name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {/* Project Name - Only for Developer file type */}
+              {fileType === "Developer" && (
+                <FormField
+                  control={form.control}
+                  name="projectName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Project Name</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <Input placeholder="Enter custom name" {...field} />
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Enter project name" />
+                          </SelectTrigger>
                         </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
-              </div>
-            )}
+                        <SelectContent>
+                          {PROJECT_NAMES.Developer.map((name) => (
+                            <SelectItem key={name} value={name}>
+                              {name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {/* Custom Project Name - Only when "Others" is selected for Developer */}
+              {fileType === "Developer" && projectName === "Others" && (
+                <FormField
+                  control={form.control}
+                  name="customProjectName"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Custom Project Name</FormLabel>
+                      <FormControl>
+                        <Input placeholder="Enter custom project name" {...field} />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+            </div>
           </CardContent>
         </Card>
 
         {/* Multiple Clients Card */}
         <Card>
           <CardHeader>
-            <CardTitle>Client Information</CardTitle>
-            <CardDescription>Add one or more clients for this file</CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Client Details</CardTitle>
+                <CardDescription>Add one or more clients for this file</CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  form.setValue('clients', [{ name: "", nric: "", gender: "", phone: "", email: "", address: "" }])
+                }}
+                className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+              >
+                Clear Section
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-6">
             {fields.map((field, index) => (
@@ -831,6 +1054,79 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                 </div>
 
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* NRIC - Now First with Autocomplete */}
+                  <FormField
+                    control={form.control}
+                    name={`clients.${index}.nric`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>NRIC / Registration No. *</FormLabel>
+                        <FormControl>
+                          <ClientAutocomplete
+                            value={field.value || ''}
+                            onChange={(value) => {
+                              const formatted = formatNric(value)
+                              field.onChange(formatted)
+
+                              // Auto-detect gender from NRIC
+                              const gender = detectGenderFromNric(formatted)
+                              if (gender) {
+                                form.setValue(`clients.${index}.gender`, gender)
+                              }
+                            }}
+                            onClientSelect={(client) => {
+                              // Auto-fill all client fields when selected
+                              const formattedNric = client.nric ? formatNric(client.nric) : ''
+                              form.setValue(`clients.${index}.nric`, formattedNric)
+
+                              // Auto-detect gender from NRIC
+                              const gender = detectGenderFromNric(formattedNric)
+                              if (gender) {
+                                form.setValue(`clients.${index}.gender`, gender)
+                              }
+
+                              form.setValue(`clients.${index}.name`, client.name || '')
+                              form.setValue(`clients.${index}.phone`, client.phone || '')
+                              form.setValue(`clients.${index}.email`, client.email || '')
+                              form.setValue(`clients.${index}.address`, client.address || '')
+
+                              // Show success toast
+                              toast.success(`Client selected: ${client.name}`, {
+                                description: 'All client information has been auto-filled',
+                                duration: 3000,
+                              })
+                            }}
+                            placeholder="990101-01-1234 (12 digits)"
+                            maxLength={14}
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+
+                  {/* Gender - Auto-detected */}
+                  <FormField
+                    control={form.control}
+                    name={`clients.${index}.gender`}
+                    render={({ field }) => (
+                      <FormItem>
+                        <FormLabel>Gender</FormLabel>
+                        <FormControl>
+                          <Input
+                            placeholder="Auto-detected from NRIC"
+                            {...field}
+                            readOnly
+                            className="bg-muted cursor-not-allowed"
+                          />
+                        </FormControl>
+                        <FormMessage />
+                      </FormItem>
+                    )}
+                  />
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {/* Client Name */}
                   <FormField
                     control={form.control}
@@ -846,21 +1142,6 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     )}
                   />
 
-                  {/* NRIC */}
-                  <FormField
-                    control={form.control}
-                    name={`clients.${index}.nric`}
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>NRIC / Registration No.</FormLabel>
-                        <FormControl>
-                          <Input placeholder="NRIC or company reg no." {...field} />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-
                   {/* Phone */}
                   <FormField
                     control={form.control}
@@ -869,7 +1150,16 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                       <FormItem>
                         <FormLabel>Phone Number</FormLabel>
                         <FormControl>
-                          <Input placeholder="+60123456789" {...field} />
+                          <Input
+                            placeholder="0123456789 (digits only, 15 max)"
+                            value={field.value}
+                            onChange={(e) => {
+                              const formatted = formatPhone(e.target.value)
+                              field.onChange(formatted)
+                            }}
+                            maxLength={15}
+                            inputMode="tel"
+                          />
                         </FormControl>
                         <FormMessage />
                       </FormItem>
@@ -882,7 +1172,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     name={`clients.${index}.email`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email</FormLabel>
+                        <FormLabel>Email *</FormLabel>
                         <FormControl>
                           <Input type="email" placeholder="client@example.com" {...field} />
                         </FormControl>
@@ -913,7 +1203,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
               type="button"
               variant="outline"
               onClick={() => append({ name: "", nric: "", phone: "", email: "", address: "" })}
-              className="w-full"
+              className="w-full cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
             >
               <Plus className="h-4 w-4 mr-2" />
               Add Another Client
@@ -924,8 +1214,32 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
         {/* Property Details Card */}
         <Card>
           <CardHeader>
-            <CardTitle>Property Details</CardTitle>
-            <CardDescription>Information about the property</CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Property Details</CardTitle>
+                <CardDescription>Information about the property</CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  form.setValue('propertyAddress', '')
+                  form.setValue('propertyType', '')
+                  form.setValue('unitNo', '')
+                  form.setValue('developerName', '')
+                  form.setValue('titleType', '')
+                  form.setValue('purchasePrice', '')
+                  form.setValue('loanAmount', '')
+                  form.setValue('markupPrice', '')
+                  form.setValue('consent', '')
+                  form.setValue('title', '')
+                }}
+                className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+              >
+                Clear Section
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -953,7 +1267,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     <FormLabel>Property Type</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="cursor-pointer">
                           <SelectValue placeholder="Select type" />
                         </SelectTrigger>
                       </FormControl>
@@ -1009,7 +1323,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     <FormLabel>Title Type</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="cursor-pointer">
                           <SelectValue placeholder="Select title type" />
                         </SelectTrigger>
                       </FormControl>
@@ -1032,7 +1346,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>Purchase Price (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1047,7 +1374,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>Loan Amount (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1062,7 +1402,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>Markup Price (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1105,8 +1458,30 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
         {/* Financial Details Card */}
         <Card>
           <CardHeader>
-            <CardTitle>Financial Details</CardTitle>
-            <CardDescription>Fees, payments, and financial information</CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Financial Details</CardTitle>
+                <CardDescription>Fees, payments, and financial information</CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  form.setValue('totalQuotation', '')
+                  form.setValue('legalFees', '')
+                  form.setValue('disbursement', '')
+                  form.setValue('sst', '')
+                  form.setValue('stampDuty', '')
+                  form.setValue('balanceUnpaid', '')
+                  form.setValue('paidToDate', '')
+                  form.setValue('statusPayment', '')
+                }}
+                className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+              >
+                Clear Section
+              </Button>
+            </div>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1118,7 +1493,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>Total Quotation (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1133,7 +1521,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>Legal Fees (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1148,7 +1549,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>Disbursement (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1163,7 +1577,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>SST (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1178,7 +1605,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>Stamp Duty (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1193,7 +1633,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>Balance Unpaid (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1208,7 +1661,20 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   <FormItem>
                     <FormLabel>Paid to Date (RM)</FormLabel>
                     <FormControl>
-                      <Input type="number" step="0.01" placeholder="0.00" {...field} />
+                      <Input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={field.value || ""}
+                        onKeyDown={(e) => {
+                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
+                            e.preventDefault()
+                          }
+                        }}
+                        onChange={(e) => handleAmountChange(e, field)}
+                        onBlur={(e) => handleAmountBlur(e, field)}
+                      />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1224,7 +1690,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     <FormLabel>Payment Status</FormLabel>
                     <Select onValueChange={field.onChange} value={field.value}>
                       <FormControl>
-                        <SelectTrigger>
+                        <SelectTrigger className="cursor-pointer">
                           <SelectValue placeholder="Select status" />
                         </SelectTrigger>
                       </FormControl>
@@ -1247,8 +1713,34 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
         {fileType === "SPA" && (
           <Card>
             <CardHeader>
-              <CardTitle>SPA Details</CardTitle>
-              <CardDescription>Additional information for SPA files</CardDescription>
+              <div className="flex items-center justify-between">
+                <div>
+                  <CardTitle>SPA Details</CardTitle>
+                  <CardDescription>Additional information for SPA files</CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    form.setValue('actingFor', '')
+                    form.setValue('bank', '')
+                    form.setValue('bankBranch', '')
+                    form.setValue('agentBanker', '')
+                    form.setValue('agencyBank', '')
+                    form.setValue('loanSolicitor', '')
+                    form.setValue('purchaserSolicitor', '')
+                    form.setValue('vendorSolicitor', '')
+                    form.setValue('dateReceivedLI', '')
+                    form.setValue('dateClosedFile', '')
+                    form.setValue('spaDate', '')
+                    form.setValue('completionDate', '')
+                  }}
+                  className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+                >
+                  Clear Section
+                </Button>
+              </div>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -1261,7 +1753,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                       <FormLabel>Acting For</FormLabel>
                       <Select onValueChange={field.onChange} value={field.value}>
                         <FormControl>
-                          <SelectTrigger>
+                          <SelectTrigger className="cursor-pointer">
                             <SelectValue placeholder="Select acting for" />
                           </SelectTrigger>
                         </FormControl>
@@ -1441,21 +1933,6 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                   )}
                 />
 
-                {/* Estimated Completion Date */}
-                <FormField
-                  control={form.control}
-                  name="estimatedCompDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Estimated Completion Date</FormLabel>
-                      <FormControl>
-                        <Input type="date" {...field} />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
                 {/* Pairing File */}
                 <FormField
                   control={form.control}
@@ -1464,7 +1941,7 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
                     <FormItem>
                       <FormLabel>Pairing File</FormLabel>
                       <FormControl>
-                        <Input placeholder="Pairing file reference" {...field} />
+                        <Input placeholder="Enter pairing file reference" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1478,8 +1955,23 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
         {/* Remarks Card */}
         <Card>
           <CardHeader>
-            <CardTitle>Remarks</CardTitle>
-            <CardDescription>Additional notes and comments</CardDescription>
+            <div className="flex items-center justify-between">
+              <div>
+                <CardTitle>Remarks</CardTitle>
+                <CardDescription>Additional notes and comments</CardDescription>
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  form.setValue('remarks', '')
+                }}
+                className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+              >
+                Clear Section
+              </Button>
+            </div>
           </CardHeader>
           <CardContent>
             <FormField
@@ -1508,10 +2000,16 @@ export function FileIntakeForm({ onSuccess }: FileIntakeFormProps = {}) {
             variant="outline"
             onClick={() => router.back()}
             disabled={isSubmitting}
+            className="cursor-pointer hover:bg-red-100 dark:hover:bg-red-900 hover:text-red-600 dark:hover:text-red-300"
           >
             Cancel
           </Button>
-          <Button type="submit" disabled={isSubmitting}>
+          <Button
+            type="submit"
+            disabled={isSubmitting}
+            variant="outline"
+            className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
+          >
             {isSubmitting ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />

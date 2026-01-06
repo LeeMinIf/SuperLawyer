@@ -11,6 +11,24 @@ import { Label } from "@/components/ui/label"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { ThemeToggle } from "@/components/theme-toggle"
 
+const demoCredentials = [
+  { role: 'SuperAdmin', email: 'superadmin@rubix.com', department: 'All Access', color: '#FF6B6B' },
+  { role: 'Admin', email: 'admin@rubix.com', department: 'General', color: '#4ECDC4' },
+  { role: 'Manager', email: 'manager.hr@rubix.com', department: 'HR', color: '#FF6B6B' },
+  { role: 'Manager', email: 'manager.marketing@rubix.com', department: 'Marketing', color: '#4ECDC4' },
+  { role: 'Manager', email: 'manager.accounts@rubix.com', department: 'Accounts', color: '#FFA07A' },
+  { role: 'Manager', email: 'manager.convey@rubix.com', department: 'Conveyancing', color: '#95E1D3' },
+  { role: 'Manager', email: 'manager.litigation@rubix.com', department: 'Litigation', color: '#F38181' },
+  { role: 'PIC', email: 'pic.hr@rubix.com', department: 'HR', color: '#FF6B6B' },
+  { role: 'PIC', email: 'pic.marketing@rubix.com', department: 'Marketing', color: '#4ECDC4' },
+  { role: 'PIC', email: 'pic.accounts@rubix.com', department: 'Accounts', color: '#FFA07A' },
+  { role: 'PIC', email: 'pic.convey@rubix.com', department: 'Conveyancing', color: '#95E1D3' },
+  { role: 'PIC', email: 'pic.litigation@rubix.com', department: 'Litigation', color: '#F38181' },
+  { role: 'User', email: 'user.frontdesk@rubix.com', department: 'Front Desk', color: '#B4E7CE' },
+]
+
+const DEMO_PASSWORD = 'SuperLawyer@2025!'
+
 export default function LoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState("")
@@ -18,6 +36,12 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState("")
   const [loading, setLoading] = useState(false)
+  const isDevelopment = process.env.NODE_ENV === 'development'
+
+  const handleQuickLogin = (emailToUse: string) => {
+    setEmail(emailToUse)
+    setPassword(DEMO_PASSWORD)
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -45,7 +69,7 @@ export default function LoginPage() {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4">
+    <div className="min-h-screen bg-background px-4 py-20">
       {/* Theme Toggle & Home Button - Top Right */}
       <div className="fixed top-4 right-4 z-50 flex items-center space-x-2">
         <div suppressHydrationWarning>
@@ -62,7 +86,10 @@ export default function LoginPage() {
         <ThemeToggle />
       </div>
 
-      <Card className="w-full max-w-md">
+      <div className={`w-full mx-auto ${isDevelopment ? 'max-w-6xl' : 'max-w-md'}`}>
+        <div className={`grid ${isDevelopment ? 'grid-cols-1 lg:grid-cols-2' : 'grid-cols-1'} gap-6 ${isDevelopment ? 'lg:items-start' : ''}`}>
+          {/* Login Form */}
+          <Card className={`w-full ${isDevelopment ? 'lg:sticky lg:top-8' : ''}`}>
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold">RBX Super Lawyer System</CardTitle>
           <CardDescription>Multi-Tenant Law Firm Management Platform</CardDescription>
@@ -97,8 +124,9 @@ export default function LoginPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition-colors"
                   tabIndex={-1}
+                  title={showPassword ? "Hide password" : "Show password"}
                 >
                   {showPassword ? (
                     <EyeOff className="h-4 w-4" />
@@ -125,13 +153,61 @@ export default function LoginPage() {
               {loading ? "Signing in..." : "Sign In"}
             </Button>
           </form>
-          <div className="mt-4 text-center text-sm text-muted-foreground">
-            <p>Demo Credentials:</p>
-            <p className="font-mono text-xs">admin@ahs.com</p>
-            <p className="font-mono text-xs">Password: SuperLawyer@2025!</p>
-          </div>
         </CardContent>
       </Card>
+
+          {/* Demo Credentials - Right Side */}
+          {isDevelopment && (
+            <Card className="w-full h-fit">
+              <CardHeader className="pb-3">
+                <CardTitle className="text-lg font-bold">Quick Login Testing</CardTitle>
+                <CardDescription className="text-xs">
+                  Click Login to auto-fill credentials • Password: {DEMO_PASSWORD}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="pt-0">
+                <div className="grid grid-cols-1 gap-1.5">
+                  {demoCredentials.map((cred, index) => (
+                    <button
+                      key={index}
+                      type="button"
+                      onClick={() => handleQuickLogin(cred.email)}
+                      className="flex items-center justify-between gap-2 p-2 rounded-md bg-muted/30 hover:bg-muted transition-all text-left group hover:shadow-sm border border-transparent hover:border-muted-foreground/20"
+                    >
+                      <div className="flex items-center gap-2 flex-1 min-w-0">
+                        <div
+                          className="w-2 h-2 rounded-full flex-shrink-0"
+                          style={{ backgroundColor: cred.color }}
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center gap-1.5 mb-0.5">
+                            <span className="text-xs font-semibold text-foreground">
+                              {cred.role}
+                            </span>
+                            <span className="text-[10px] text-muted-foreground">
+                              • {cred.department}
+                            </span>
+                          </div>
+                          <p className="font-mono text-[10px] text-muted-foreground truncate">
+                            {cred.email}
+                          </p>
+                        </div>
+                      </div>
+                      <div className="text-[10px] font-medium text-primary opacity-0 group-hover:opacity-100 transition-opacity">
+                        Click to login
+                      </div>
+                    </button>
+                  ))}
+                </div>
+
+                <p className="text-[10px] text-center text-muted-foreground mt-3 italic">
+                  * Development mode only - Hidden in production
+                </p>
+              </CardContent>
+            </Card>
+          )}
+        </div>
+      </div>
     </div>
   )
 }

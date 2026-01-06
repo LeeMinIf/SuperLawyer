@@ -53,6 +53,7 @@ const categoryNames: Record<string, string> = {
   SMALL_ESTATE: "Small Estate",
   ORDER_FOR_SALE: "Order for Sale",
   LETTER_OF_DEMAND: "Letter of Demand",
+  LITIGATION: "Litigation", // Legacy category name
 }
 
 export function StageTable({ stages, onEdit, onDelete, isAdmin = false, readOnly = false }: StageTableProps) {
