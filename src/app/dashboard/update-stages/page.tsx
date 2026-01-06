@@ -373,16 +373,6 @@ export default function UpdateStagesPage() {
       return
     }
 
-    // Check if file has been submitted
-    if (!selectedFile.submittedToPIC) {
-      toast({
-        title: "File Not Submitted",
-        description: "Please submit this file from 'My Files' page before completing stages.",
-        variant: "destructive"
-      })
-      return
-    }
-
     try {
       setSubmitting(true)
 
@@ -510,16 +500,6 @@ export default function UpdateStagesPage() {
       toast({
         title: "Error",
         description: "Please select a file and stage",
-        variant: "destructive"
-      })
-      return
-    }
-
-    // Check if file has been submitted
-    if (!selectedFile.submittedToPIC) {
-      toast({
-        title: "File Not Submitted",
-        description: "Please submit this file from 'My Files' page before submitting stages.",
         variant: "destructive"
       })
       return
@@ -1143,32 +1123,6 @@ export default function UpdateStagesPage() {
                       </p>
                     </div>
 
-                    {/* Submit File Button - Only show if not submitted */}
-                    {!selectedFile.submittedToPIC && (
-                      <div className="space-y-2">
-                        <Button
-                          type="button"
-                          onClick={handleSubmitFile}
-                          className="w-full bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
-                          disabled={submitting}
-                        >
-                          {submitting ? (
-                            <>
-                              <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
-                              Submitting File...
-                            </>
-                          ) : (
-                            <>
-                              <Send className="h-4 w-4 mr-2" />
-                              Submit File to Start Stages
-                            </>
-                          )}
-                        </Button>
-                        <p className="text-xs text-center text-blue-700 dark:text-blue-400">
-                          📋 Submit this file first before you can work on stages
-                        </p>
-                      </div>
-                    )}
 
                     {/* Check submission status */}
                     {(() => {
@@ -1306,7 +1260,7 @@ export default function UpdateStagesPage() {
                                 type="submit"
                                 onClick={handleUpdateStage}
                                 className="w-full bg-green-600 hover:bg-green-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
-                                disabled={submitting || !selectedFile.submittedToPIC}
+                                disabled={submitting}
                               >
                                 {submitting ? (
                                   <>
@@ -1480,18 +1434,13 @@ export default function UpdateStagesPage() {
                             <Button
                               type="button"
                               onClick={handleSubmitForApproval}
-                              className="w-full bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] disabled:bg-gray-400 disabled:hover:bg-gray-400 disabled:hover:shadow-none disabled:hover:scale-100 transition-all duration-200 ease-in-out"
-                              disabled={submitting || !selectedFile.submittedToPIC}
+                              className="w-full bg-blue-600 hover:bg-blue-700 hover:shadow-lg hover:scale-[1.02] active:scale-[0.98] transition-all duration-200 ease-in-out"
+                              disabled={submitting}
                             >
                               {submitting ? (
                                 <>
                                   <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-white mr-2"></div>
                                   Submitting...
-                                </>
-                              ) : !selectedFile.submittedToPIC ? (
-                                <>
-                                  <AlertCircle className="h-4 w-4 mr-2" />
-                                  File Not Submitted
                                 </>
                               ) : (
                                 <>

@@ -212,15 +212,18 @@ export async function PUT(
 
       // Log activity for client update
       const userId = session.user.id ? parseInt(session.user.id as string) : null
-      if (userId) {
+      if (userId && companyId) {
         try {
-          const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+          const { logActivity, ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
           await logActivity(
             userId,
-            ActivityActions.CLIENT_UPDATED,
+            companyId,
+            ActivityActions.UPDATE,
+            ActivityModules.CLIENTS,
+            `Updated client "${existingClient.name}"`,
             EntityTypes.CLIENT,
             clientId,
-            `Updated client "${existingClient.name}"`,
+            null,
             req
           )
         } catch (logError) {
@@ -245,18 +248,6 @@ export async function PUT(
       company: updatedClientData.company_name ? {
         name: updatedClientData.company_name
       } : null
-    }
-
-    // Log activity - Update client
-    if (companyId && session.user.id) {
-      logActivity(
-        parseInt(session.user.id as string),
-        'Updated client',
-        'client',
-        updatedClientData.id,
-        `Updated client: ${updatedClientData.name}`,
-        req
-      )
     }
 
     return successResponse(updatedClient, "Client updated successfully")
@@ -345,15 +336,18 @@ export async function DELETE(
     `, [userId, clientId])
 
     // Log activity for client deletion
-    if (userId) {
+    if (userId && companyId) {
       try {
-        const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+        const { logActivity, ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
         await logActivity(
           userId,
-          ActivityActions.CLIENT_DELETED,
+          companyId,
+          ActivityActions.DELETE,
+          ActivityModules.CLIENTS,
+          `Deleted client "${existingClient.name}"${filesCount > 0 ? ` (with ${filesCount} file${filesCount > 1 ? 's' : ''})` : ''}`,
           EntityTypes.CLIENT,
           clientId,
-          `Deleted client "${existingClient.name}"${filesCount > 0 ? ` (with ${filesCount} file${filesCount > 1 ? 's' : ''})` : ''}`,
+          null,
           req
         )
       } catch (logError) {
@@ -376,18 +370,6 @@ export async function DELETE(
         console.error("Error sending deletion notification:", notifError)
         // Don't fail the request if notification fails
       }
-    }
-
-    // Log activity - Delete client
-    if (companyId && userId) {
-      logActivity(
-        userId,
-        'Deleted client',
-        'client',
-        existingClient.id,
-        `Deleted client: ${existingClient.name} (${filesCount} files moved to history)`,
-        req
-      )
     }
 
     return successResponse(null, "Client and associated files moved to history bin")

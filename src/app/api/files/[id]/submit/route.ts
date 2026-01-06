@@ -121,13 +121,16 @@ export async function POST(
     }
 
     // Log activity using standardized action
-    const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+    const { logActivity, ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
     await logActivity(
       userId,
-      ActivityActions.FILE_STARTED,
+      companyId,
+      ActivityActions.START,
+      ActivityModules.FILES,
+      `Started file ${file.refNumber}`,
       EntityTypes.FILE,
       fileId,
-      `Started working on file ${file.refNumber}`,
+      null,
       req
     )
 

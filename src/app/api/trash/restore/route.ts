@@ -90,19 +90,43 @@ export async function POST(req: NextRequest) {
       restoredFilesCount = result || 0
 
       // Log activity for client restoration
-      if (userId) {
+      if (userId && companyId) {
         try {
-          const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+          const { logActivity, ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
           await logActivity(
             userId,
-            ActivityActions.CLIENT_RESTORED,
+            companyId,
+            ActivityActions.RESTORE,
+            ActivityModules.CLIENTS,
+            `Restored client "${existingItem.name}"${restoredFilesCount > 0 ? ` (with ${restoredFilesCount} file${restoredFilesCount > 1 ? 's' : ''})` : ''}`,
             EntityTypes.CLIENT,
             itemId,
-            `Restored client "${existingItem.name}"${restoredFilesCount > 0 ? ` (with ${restoredFilesCount} file${restoredFilesCount > 1 ? 's' : ''})` : ''}`,
+            null,
             req
           )
         } catch (logError) {
           console.error("Error logging client restoration activity:", logError)
+          // Don't fail the request if logging fails
+        }
+      }
+    } else if (itemType === "file") {
+      // Log activity for file restoration
+      if (userId && companyId) {
+        try {
+          const { logActivity, ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
+          await logActivity(
+            userId,
+            companyId,
+            ActivityActions.RESTORE,
+            ActivityModules.FILES,
+            `Restored file ${existingItem.refNumber || `#${itemId}`}`,
+            EntityTypes.FILE,
+            itemId,
+            null,
+            req
+          )
+        } catch (logError) {
+          console.error("Error logging file restoration activity:", logError)
           // Don't fail the request if logging fails
         }
       }

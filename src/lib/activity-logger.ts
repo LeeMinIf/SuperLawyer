@@ -5,15 +5,21 @@ import { NextRequest } from "next/server"
  * Log an activity to the activity_logs table
  *
  * @param userId - ID of the user performing the action
- * @param action - Description of the action (e.g., "Created client", "Updated file", "Completed stage")
+ * @param companyId - ID of the company (for multi-tenant isolation)
+ * @param action - Short action name (e.g., "update", "delete", "submit")
+ * @param module - Module name (e.g., "Files", "Clients", "Submissions")
+ * @param description - Human-readable description (e.g., "Deleted client 'Bibiana Kumar' (with 1 file)")
  * @param entityType - Type of entity affected (e.g., "file", "client", "stage", "property", "financial")
  * @param entityId - ID of the affected entity (optional)
- * @param details - Additional details about the action (optional, can be JSON string)
+ * @param details - Additional technical details (optional, can be JSON string)
  * @param req - NextRequest object to extract IP and user agent (optional)
  */
 export async function logActivity(
   userId: number,
+  companyId: number,
   action: string,
+  module: string,
+  description: string,
   entityType: string,
   entityId?: number | null,
   details?: string | null,
@@ -35,9 +41,9 @@ export async function logActivity(
 
     await insert(
       `INSERT INTO activity_logs
-       (userId, action, entityType, entityId, details, ipAddress, userAgent)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`,
-      [userId, action, entityType, entityId || null, details || null, ipAddress, userAgent]
+       (userId, companyId, action, module, description, entityType, entityId, details, ipAddress, userAgent)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      [userId, companyId, action, module, description, entityType, entityId || null, details || null, ipAddress, userAgent]
     )
   } catch (error) {
     // Log error but don't throw - activity logging should not break the main flow
@@ -46,50 +52,45 @@ export async function logActivity(
 }
 
 /**
- * Helper function to create standardized activity descriptions
+ * Helper constants for standardized activity logging
  */
+
+// Action types (short names for categorization)
 export const ActivityActions = {
-  // File actions
-  FILE_CREATED: "Created file",
-  FILE_UPDATED: "Updated file",
-  FILE_DELETED: "Deleted file",
-  FILE_STARTED: "Started file", // PIC starts working on file from Front Desk
+  // CRUD actions
+  CREATE: "create",
+  UPDATE: "update",
+  DELETE: "delete",
+  RESTORE: "restore",
+  VIEW: "view",
 
-  // Client actions
-  CLIENT_CREATED: "Created client",
-  CLIENT_UPDATED: "Updated client",
-  CLIENT_DELETED: "Deleted client",
-  CLIENT_RESTORED: "Restored client",
+  // File-specific actions
+  START: "start",
+  SUBMIT: "submit",
+  APPROVE: "approve",
+  REJECT: "reject",
+  COMPLETE: "complete",
+  UNDO: "undo",
 
-  // Property actions
-  PROPERTY_CREATED: "Created property",
-  PROPERTY_UPDATED: "Updated property",
-  PROPERTY_DELETED: "Deleted property",
+  // System actions
+  LOGIN: "login",
+  LOGOUT: "logout",
+  EXPORT: "export",
+  IMPORT: "import",
+}
 
-  // Financial actions
-  FINANCIAL_CREATED: "Created financial record",
-  FINANCIAL_UPDATED: "Updated financial record",
-  FINANCIAL_DELETED: "Deleted financial record",
-
-  // Stage actions
-  STAGE_CREATED: "Created stage",
-  STAGE_UPDATED: "Updated stage",
-  STAGE_COMPLETED: "Completed stage",
-  STAGE_SUBMITTED: "Submitted stage for approval",
-  STAGE_UNDONE: "Undone stage",
-
-  // Submission actions
-  SUBMISSION_CREATED: "Submitted for approval",
-  SUBMISSION_APPROVED: "Approved submission",
-  SUBMISSION_REJECTED: "Rejected submission",
-  SUBMISSION_CANCELLED: "Cancelled submission",
-
-  // User actions
-  USER_LOGIN: "Logged in",
-  USER_LOGOUT: "Logged out",
-
-  // Export actions
-  EXPORT_DATA: "Exported data",
+// Module names (for categorization and filtering)
+export const ActivityModules = {
+  FILES: "Files",
+  CLIENTS: "Clients",
+  PROPERTIES: "Properties",
+  FINANCIALS: "Financials",
+  STAGES: "Stages",
+  SUBMISSIONS: "Submissions",
+  USERS: "Users",
+  FRONT_DESK: "Front Desk",
+  SYSTEM: "System",
+  HISTORY: "History Bin",
 }
 
 /**

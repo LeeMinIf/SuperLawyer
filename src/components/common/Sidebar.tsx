@@ -1087,6 +1087,38 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </Link>
                 )}
 
+                {/* History Bin Link - For PIC role */}
+                {(userRole === 'PIC' || userRole === 'PIC Convey') && matchesSearch('History') && (
+                  <Link
+                    href="/dashboard/trash"
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      pathname.startsWith('/dashboard/trash')
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/trash') ? 'text-red-500' : ''}>
+                      <Trash2 size={20} />
+                    </span>
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1">History Bin</span>
+                        {stats.trash > 0 && (
+                          <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                            {stats.trash}
+                          </span>
+                        )}
+                      </>
+                    )}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        History Bin {stats.trash > 0 ? `(${stats.trash})` : ''}
+                      </div>
+                    )}
+                  </Link>
+                )}
+
               </nav>
             </div>
 

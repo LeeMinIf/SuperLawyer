@@ -117,9 +117,13 @@ export async function GET(req: NextRequest) {
         al.id,
         al.userId,
         u.name as userName,
+        u.role as userRole,
         al.action,
         al.module,
         al.description,
+        al.entityType,
+        al.entityId,
+        al.details,
         al.ipAddress,
         al.userAgent,
         al.createdAt

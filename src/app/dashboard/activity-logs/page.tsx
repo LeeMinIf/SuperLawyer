@@ -29,6 +29,8 @@ interface ActivityLog {
   id: number
   userId: number
   action: string
+  module: string
+  description: string
   entityType: string
   entityId: number | null
   details: string | null
@@ -403,15 +405,22 @@ export default function ActivityLogsPage() {
 
                   {/* Content */}
                   <div className="flex-1 min-w-0">
-                    <div className="flex items-center gap-2 flex-wrap">
+                    {/* Badges Row */}
+                    <div className="flex items-center gap-2 flex-wrap mb-2">
+                      {/* Action Badge */}
                       <Badge className={getActionColor(log.action)}>
                         {getActionIcon(log.action)}
-                        <span className="ml-1">{log.action || 'Unknown'}</span>
+                        <span className="ml-1 capitalize">{log.action || 'Unknown'}</span>
                       </Badge>
-                      {log.entityType && (
-                        <Badge variant="outline">{log.entityType}</Badge>
+
+                      {/* Module Badge */}
+                      {log.module && (
+                        <Badge variant="outline" className="text-xs">
+                          {log.module}
+                        </Badge>
                       )}
-                      {/* Show user name for Manager view */}
+
+                      {/* User Badge (Manager view) */}
                       {isManager && log.userName && (
                         <Badge variant="secondary" className="bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300">
                           <Users size={12} className="mr-1" />
@@ -420,12 +429,21 @@ export default function ActivityLogsPage() {
                       )}
                     </div>
 
+                    {/* Description (main text) */}
+                    {log.description && (
+                      <p className="text-sm font-medium text-foreground mb-1">
+                        {log.description}
+                      </p>
+                    )}
+
+                    {/* Additional details */}
                     {log.details && (
-                      <p className="text-sm text-muted-foreground mt-2">
+                      <p className="text-xs text-muted-foreground mt-1">
                         {log.details}
                       </p>
                     )}
 
+                    {/* Timestamp */}
                     <div className="flex items-center gap-2 mt-2 text-xs text-muted-foreground">
                       <Calendar className="h-3 w-3" />
                       {formatDate(log.createdAt)}

@@ -369,25 +369,32 @@ export async function DELETE(
       return errorResponse("File not found", 404)
     }
 
-    // Soft delete: Set deletedAt timestamp (moves to History)
+    // Soft delete: Set deletedAt timestamp and deletedBy user (moves to History)
+    const userId = parseInt(session.user.id as string)
     await execute(
-      'UPDATE files SET deletedAt = NOW() WHERE id = ?',
-      [fileId]
+      'UPDATE files SET deletedAt = NOW(), deletedBy = ? WHERE id = ?',
+      [userId, fileId]
     )
 
     // Log activity for file deletion
-    try {
-      await logActivity(
-        parseInt(session.user.id as string),
-        'Deleted file',
-        'file',
-        fileId,
-        `Deleted file ${existingFile.refNumber}`,
-        req
-      )
-    } catch (logError) {
-      console.error('Failed to log activity:', logError)
-      // Don't fail the request if logging fails
+    if (companyId) {
+      try {
+        const { logActivity, ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
+        await logActivity(
+          userId,
+          companyId,
+          ActivityActions.DELETE,
+          ActivityModules.FILES,
+          `Deleted file ${existingFile.refNumber}`,
+          EntityTypes.FILE,
+          fileId,
+          null,
+          req
+        )
+      } catch (logError) {
+        console.error('Failed to log activity:', logError)
+        // Don't fail the request if logging fails
+      }
     }
 
     return successResponse(null, "File moved to History")

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { auth } from '@/lib/auth'
 import { beginTransaction } from '@/lib/db'
-import { logActivity, ActivityActions, EntityTypes } from '@/lib/activity-logger'
+import { logActivity, ActivityActions, ActivityModules, EntityTypes } from '@/lib/activity-logger'
 
 /**
  * POST /api/files/[id]/stages/undo
@@ -152,10 +152,13 @@ export async function POST(
       // Log activity
       await logActivity(
         userId,
-        ActivityActions.STAGE_UNDONE,
+        companyId,
+        ActivityActions.UNDO,
+        ActivityModules.STAGES,
+        `Undone stage for file #${fileId}${nextStages.length > 0 ? ` (removed ${nextStages.length} next stage${nextStages.length > 1 ? 's' : ''})` : ''}`,
         EntityTypes.FILE_STAGE,
         fileStageId,
-        `Undone completed stage (File: ${fileId}${nextStages.length > 0 ? `, removed ${nextStages.length} next stage(s)` : ''})`,
+        null,
         req
       )
 
