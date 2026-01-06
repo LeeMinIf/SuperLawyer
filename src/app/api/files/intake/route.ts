@@ -358,12 +358,16 @@ export async function POST(req: NextRequest) {
 
       // Log activity after successful file creation
       try {
+        const { ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
         await logActivity(
           parseInt(session.user.id as string),
-          'Created file',
-          'file',
-          fileId,
+          user.companyId,
+          ActivityActions.CREATE,
+          ActivityModules.FILES,
           `Created new file ${refNumber} (${fileType})`,
+          EntityTypes.FILE,
+          fileId,
+          null,
           req
         )
       } catch (logError) {

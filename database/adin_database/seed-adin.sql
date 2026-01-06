@@ -405,164 +405,164 @@ FROM stage_masters WHERE companyId = 1;
 -- ============================================
 -- 13. FILE STAGES (Complete progress tracking for all files)
 -- ============================================
-INSERT INTO file_stages (fileId, stageId, status, startDate, submittedDate, completedDate, remarks, companyId) VALUES
+INSERT INTO file_stages (fileId, stageId, status, requiresApproval, startDate, submittedDate, completedDate, remarks, companyId) VALUES
 -- ==========================================
 -- RUBIX FILE STAGES (Company 1)
 -- ==========================================
 
 -- FILE 1: SPA-2025-001 (Active - 4 stages completed, currently at stage 4)
-(1, 1, 'Completed', '2025-01-15 10:00:00', '2025-01-16 09:00:00', '2025-01-16 11:00:00', 'File opened and assigned to Bob', 1),
-(1, 2, 'Completed', '2025-01-17 09:00:00', '2025-01-19 14:00:00', '2025-01-20 15:00:00', 'Consent application submitted', 1),
-(1, 3, 'Completed', '2025-01-21 10:00:00', '2025-01-29 15:00:00', '2025-01-30 16:00:00', 'SPA and LA signed by all parties', 1),
-(1, 4, 'In Progress', '2025-02-01 09:00:00', '2025-02-05 10:00:00', NULL, 'Awaiting developer response for LONO', 1),
+(1, 1, 'Completed', FALSE, '2025-01-15 10:00:00', '2025-01-16 09:00:00', '2025-01-16 11:00:00', 'File opened and assigned to Bob', 1),
+(1, 2, 'Completed', FALSE, '2025-01-17 09:00:00', '2025-01-19 14:00:00', '2025-01-20 15:00:00', 'Consent application submitted', 1),
+(1, 3, 'Completed', TRUE, '2025-01-21 10:00:00', '2025-01-29 15:00:00', '2025-01-30 16:00:00', 'SPA and LA signed by all parties', 1),
+(1, 4, 'In Progress', TRUE, '2025-02-01 09:00:00', '2025-02-05 10:00:00', NULL, 'Awaiting developer response for LONO', 1),
 
 -- FILE 2: SPA-2025-002 (In Progress - 2 stages completed)
-(2, 1, 'Completed', '2025-02-20 09:00:00', '2025-02-21 08:00:00', '2025-02-21 10:00:00', 'File setup completed', 1),
-(2, 2, 'In Progress', '2025-02-22 08:00:00', '2025-02-25 14:00:00', NULL, 'Working on consent applications', 1),
+(2, 1, 'Completed', FALSE, '2025-02-20 09:00:00', '2025-02-21 08:00:00', '2025-02-21 10:00:00', 'File setup completed', 1),
+(2, 2, 'In Progress', FALSE, '2025-02-22 08:00:00', '2025-02-25 14:00:00', NULL, 'Working on consent applications', 1),
 
 -- FILE 3: SPA-2025-003 (Completed - All 17 stages)
-(3, 1, 'Completed', '2025-03-10 08:30:00', '2025-03-11 08:00:00', '2025-03-11 09:00:00', 'File opened', 1),
-(3, 2, 'Completed', '2025-03-12 09:00:00', '2025-03-14 16:00:00', '2025-03-15 10:00:00', 'Consent obtained', 1),
-(3, 3, 'Completed', '2025-03-16 10:00:00', '2025-03-19 14:00:00', '2025-03-20 11:00:00', 'Agreement executed', 1),
-(3, 4, 'Completed', '2025-03-21 09:00:00', '2025-04-04 16:00:00', '2025-04-05 14:00:00', 'Documents received', 1),
-(3, 5, 'Completed', '2025-04-06 09:00:00', '2025-04-09 15:00:00', '2025-04-10 10:00:00', 'LA executed', 1),
-(3, 6, 'Completed', '2025-04-11 08:00:00', '2025-04-14 14:00:00', '2025-04-15 15:00:00', 'FA stamped', 1),
-(3, 7, 'Completed', '2025-04-16 09:00:00', '2025-04-19 16:00:00', '2025-04-20 10:00:00', 'Applications submitted', 1),
-(3, 8, 'Completed', '2025-04-21 10:00:00', '2025-04-24 15:00:00', '2025-04-25 11:00:00', 'Caveat registered', 1),
-(3, 9, 'Completed', '2025-04-26 09:00:00', '2025-05-04 16:00:00', '2025-05-05 14:00:00', 'Redemption prepared', 1),
-(3, 10, 'Completed', '2025-05-06 08:00:00', '2025-05-09 14:00:00', '2025-05-10 15:00:00', 'Redemption executed', 1),
-(3, 11, 'Completed', '2025-05-11 09:00:00', '2025-05-19 15:00:00', '2025-05-20 10:00:00', 'Discharge processed', 1),
-(3, 12, 'Completed', '2025-05-21 10:00:00', '2025-05-27 16:00:00', '2025-05-28 11:00:00', 'Documents stamped', 1),
-(3, 13, 'Completed', '2025-05-29 09:00:00', '2025-06-04 15:00:00', '2025-06-05 10:00:00', 'Blanket consent obtained', 1),
-(3, 14, 'Completed', '2025-06-06 08:00:00', '2025-06-11 16:00:00', '2025-06-12 14:00:00', 'Presented to Land Office', 1),
-(3, 15, 'Completed', '2025-06-13 09:00:00', '2025-06-14 15:00:00', '2025-06-15 10:00:00', 'BPP advised', 1),
-(3, 16, 'Completed', '2025-06-16 10:00:00', '2025-06-17 16:00:00', '2025-06-18 11:00:00', 'Bank disbursed', 1),
-(3, 17, 'Completed', '2025-06-19 09:00:00', '2025-06-20 13:00:00', '2025-06-20 14:00:00', 'VP completed, file closed', 1),
+(3, 1, 'Completed', FALSE, '2025-03-10 08:30:00', '2025-03-11 08:00:00', '2025-03-11 09:00:00', 'File opened', 1),
+(3, 2, 'Completed', FALSE, '2025-03-12 09:00:00', '2025-03-14 16:00:00', '2025-03-15 10:00:00', 'Consent obtained', 1),
+(3, 3, 'Completed', TRUE, '2025-03-16 10:00:00', '2025-03-19 14:00:00', '2025-03-20 11:00:00', 'Agreement executed', 1),
+(3, 4, 'Completed', FALSE, '2025-03-21 09:00:00', '2025-04-04 16:00:00', '2025-04-05 14:00:00', 'Documents received', 1),
+(3, 5, 'Completed', FALSE, '2025-04-06 09:00:00', '2025-04-09 15:00:00', '2025-04-10 10:00:00', 'LA executed', 1),
+(3, 6, 'Completed', FALSE, '2025-04-11 08:00:00', '2025-04-14 14:00:00', '2025-04-15 15:00:00', 'FA stamped', 1),
+(3, 7, 'Completed', FALSE, '2025-04-16 09:00:00', '2025-04-19 16:00:00', '2025-04-20 10:00:00', 'Applications submitted', 1),
+(3, 8, 'Completed', FALSE, '2025-04-21 10:00:00', '2025-04-24 15:00:00', '2025-04-25 11:00:00', 'Caveat registered', 1),
+(3, 9, 'Completed', FALSE, '2025-04-26 09:00:00', '2025-05-04 16:00:00', '2025-05-05 14:00:00', 'Redemption prepared', 1),
+(3, 10, 'Completed', FALSE, '2025-05-06 08:00:00', '2025-05-09 14:00:00', '2025-05-10 15:00:00', 'Redemption executed', 1),
+(3, 11, 'Completed', TRUE, '2025-05-11 09:00:00', '2025-05-19 15:00:00', '2025-05-20 10:00:00', 'Discharge processed', 1),
+(3, 12, 'Completed', FALSE, '2025-05-21 10:00:00', '2025-05-27 16:00:00', '2025-05-28 11:00:00', 'Documents stamped', 1),
+(3, 13, 'Completed', FALSE, '2025-05-29 09:00:00', '2025-06-04 15:00:00', '2025-06-05 10:00:00', 'Blanket consent obtained', 1),
+(3, 14, 'Completed', FALSE, '2025-06-06 08:00:00', '2025-06-11 16:00:00', '2025-06-12 14:00:00', 'Presented to Land Office', 1),
+(3, 15, 'Completed', FALSE, '2025-06-13 09:00:00', '2025-06-14 15:00:00', '2025-06-15 10:00:00', 'BPP advised', 1),
+(3, 16, 'Completed', FALSE, '2025-06-16 10:00:00', '2025-06-17 16:00:00', '2025-06-18 11:00:00', 'Bank disbursed', 1),
+(3, 17, 'Completed', FALSE, '2025-06-19 09:00:00', '2025-06-20 13:00:00', '2025-06-20 14:00:00', 'VP completed, file closed', 1),
 
 -- FILE 4: LOAN-2025-001 (Active - 6 stages, sequential from 1-6)
-(4, 1, 'Completed', '2025-01-15 11:00:00', '2025-01-16 10:00:00', '2025-01-16 12:00:00', 'Loan file opened', 1),
-(4, 2, 'Completed', '2025-01-17 09:00:00', '2025-01-18 14:00:00', '2025-01-18 15:00:00', 'Consent obtained', 1),
-(4, 3, 'Completed', '2025-01-19 08:00:00', '2025-01-20 10:00:00', '2025-01-20 11:00:00', 'SPA and LA signed', 1),
-(4, 4, 'Completed', '2025-01-21 09:00:00', '2025-01-22 14:00:00', '2025-01-22 15:00:00', 'LONO to developer', 1),
-(4, 5, 'Completed', '2025-01-23 09:00:00', '2025-01-24 14:00:00', '2025-01-24 16:00:00', 'LA executed', 1),
-(4, 6, 'In Progress', '2025-01-25 08:00:00', '2025-01-26 10:00:00', NULL, 'FA stamping in progress', 1),
+(4, 1, 'Completed', FALSE, '2025-01-15 11:00:00', '2025-01-16 10:00:00', '2025-01-16 12:00:00', 'Loan file opened', 1),
+(4, 2, 'Completed', FALSE, '2025-01-17 09:00:00', '2025-01-18 14:00:00', '2025-01-18 15:00:00', 'Consent obtained', 1),
+(4, 3, 'Completed', TRUE, '2025-01-19 08:00:00', '2025-01-20 10:00:00', '2025-01-20 11:00:00', 'SPA and LA signed', 1),
+(4, 4, 'Completed', TRUE, '2025-01-21 09:00:00', '2025-01-22 14:00:00', '2025-01-22 15:00:00', 'LONO to developer', 1),
+(4, 5, 'Completed', FALSE, '2025-01-23 09:00:00', '2025-01-24 14:00:00', '2025-01-24 16:00:00', 'LA executed', 1),
+(4, 6, 'In Progress', FALSE, '2025-01-25 08:00:00', '2025-01-26 10:00:00', NULL, 'FA stamping in progress', 1),
 
 -- FILE 5: LOAN-2025-002 (In Progress - 5 stages sequential, currently at stage 5)
-(5, 1, 'Completed', '2025-02-20 10:00:00', '2025-02-21 09:00:00', '2025-02-21 11:00:00', 'File setup', 1),
-(5, 2, 'Completed', '2025-02-22 08:00:00', '2025-02-23 10:00:00', '2025-02-23 11:00:00', 'Consent processed', 1),
-(5, 3, 'Completed', '2025-02-24 09:00:00', '2025-02-25 14:00:00', '2025-02-25 15:00:00', 'Agreements signed', 1),
-(5, 4, 'Completed', '2025-02-26 08:00:00', '2025-02-27 10:00:00', '2025-02-27 11:00:00', 'LONO sent', 1),
-(5, 5, 'In Progress', '2025-02-28 08:00:00', '2025-03-01 10:00:00', NULL, 'Working on LA execution', 1),
+(5, 1, 'Completed', FALSE, '2025-02-20 10:00:00', '2025-02-21 09:00:00', '2025-02-21 11:00:00', 'File setup', 1),
+(5, 2, 'Completed', FALSE, '2025-02-22 08:00:00', '2025-02-23 10:00:00', '2025-02-23 11:00:00', 'Consent processed', 1),
+(5, 3, 'Completed', TRUE, '2025-02-24 09:00:00', '2025-02-25 14:00:00', '2025-02-25 15:00:00', 'Agreements signed', 1),
+(5, 4, 'Completed', TRUE, '2025-02-26 08:00:00', '2025-02-27 10:00:00', '2025-02-27 11:00:00', 'LONO sent', 1),
+(5, 5, 'In Progress', FALSE, '2025-02-28 08:00:00', '2025-03-01 10:00:00', NULL, 'Working on LA execution', 1),
 
 -- FILE 6: LOAN-2025-003 (Pending - 1 stage)
-(6, 1, 'Pending', '2025-04-05 09:30:00', NULL, NULL, 'Awaiting client documents', 1),
+(6, 1, 'Pending', FALSE, '2025-04-05 09:30:00', NULL, NULL, 'Awaiting client documents', 1),
 
 -- FILE 7: POT-2025-001 (In Progress - 4 stages starting from stage 1)
-(7, 18, 'Completed', '2025-02-10 09:00:00', '2025-02-11 10:00:00', '2025-02-11 11:00:00', 'Documents requested from client', 1),
-(7, 19, 'Completed', '2025-02-12 08:00:00', '2025-02-14 15:00:00', '2025-02-14 16:00:00', 'Documents drafted, appointment set', 1),
-(7, 20, 'Completed', '2025-02-15 10:00:00', '2025-02-15 11:30:00', '2025-02-15 12:00:00', 'All parties signed documents', 1),
-(7, 21, 'In Progress', '2025-02-16 09:00:00', '2025-02-17 10:00:00', NULL, 'MOT submitted to developer, awaiting confirmation', 1),
+(7, 18, 'Completed', FALSE, '2025-02-10 09:00:00', '2025-02-11 10:00:00', '2025-02-11 11:00:00', 'Documents requested from client', 1),
+(7, 19, 'Completed', FALSE, '2025-02-12 08:00:00', '2025-02-14 15:00:00', '2025-02-14 16:00:00', 'Documents drafted, appointment set', 1),
+(7, 20, 'Completed', TRUE, '2025-02-15 10:00:00', '2025-02-15 11:30:00', '2025-02-15 12:00:00', 'All parties signed documents', 1),
+(7, 21, 'In Progress', TRUE, '2025-02-16 09:00:00', '2025-02-17 10:00:00', NULL, 'MOT submitted to developer, awaiting confirmation', 1),
 
 -- FILE 8: POT-2025-002 (Active - 3 stages starting from stage 1)
-(8, 18, 'Completed', '2025-03-20 08:00:00', '2025-03-21 09:00:00', '2025-03-21 10:00:00', 'Docs requested', 1),
-(8, 19, 'Completed', '2025-03-22 10:00:00', '2025-03-24 11:00:00', '2025-03-24 12:00:00', 'Docs drafted', 1),
-(8, 20, 'In Progress', '2025-03-25 09:00:00', '2025-03-26 10:00:00', NULL, 'Arranging signing appointment', 1),
+(8, 18, 'Completed', FALSE, '2025-03-20 08:00:00', '2025-03-21 09:00:00', '2025-03-21 10:00:00', 'Docs requested', 1),
+(8, 19, 'Completed', FALSE, '2025-03-22 10:00:00', '2025-03-24 11:00:00', '2025-03-24 12:00:00', 'Docs drafted', 1),
+(8, 20, 'In Progress', TRUE, '2025-03-25 09:00:00', '2025-03-26 10:00:00', NULL, 'Arranging signing appointment', 1),
 
 -- FILE 9: POC-2025-001 (Completed - All 12 POT/POC stages sequential 18-29)
-(9, 18, 'Completed', '2025-01-25 10:00:00', '2025-01-26 11:00:00', '2025-01-26 12:00:00', 'Documents requested', 1),
-(9, 19, 'Completed', '2025-01-27 09:00:00', '2025-01-28 14:00:00', '2025-01-28 15:00:00', 'Docs drafted', 1),
-(9, 20, 'Completed', '2025-01-29 10:00:00', '2025-01-29 11:00:00', '2025-01-29 11:30:00', 'Signed', 1),
-(9, 21, 'Completed', '2025-01-30 09:00:00', '2025-02-04 14:00:00', '2025-02-05 10:00:00', 'MOT submitted to developer', 1),
-(9, 22, 'Completed', '2025-02-06 08:00:00', '2025-02-14 15:00:00', '2025-02-15 10:00:00', 'MOC submitted to bank', 1),
-(9, 23, 'Completed', '2025-02-16 09:00:00', '2025-02-27 14:00:00', '2025-02-28 11:00:00', 'Original title requested', 1),
-(9, 24, 'Completed', '2025-03-01 08:00:00', '2025-03-14 15:00:00', '2025-03-15 15:00:00', 'Forms stamped by LHDN', 1),
-(9, 25, 'Completed', '2025-03-16 09:00:00', '2025-03-17 14:00:00', '2025-03-18 10:00:00', 'Redemption statement obtained', 1),
-(9, 26, 'Completed', '2025-03-19 09:00:00', '2025-03-20 14:00:00', '2025-03-21 10:00:00', 'Original FA received', 1),
-(9, 27, 'Completed', '2025-03-22 09:00:00', '2025-05-04 16:00:00', '2025-05-05 14:00:00', 'Presented to Land Office', 1),
-(9, 28, 'Completed', '2025-05-08 10:00:00', '2025-05-09 15:00:00', '2025-05-10 11:00:00', 'Documents in safekeeping', 1),
-(9, 29, 'Completed', '2025-05-10 15:00:00', '2025-05-10 15:00:00', '2025-05-10 15:30:00', 'File completed', 1),
+(9, 18, 'Completed', FALSE, '2025-01-25 10:00:00', '2025-01-26 11:00:00', '2025-01-26 12:00:00', 'Documents requested', 1),
+(9, 19, 'Completed', FALSE, '2025-01-27 09:00:00', '2025-01-28 14:00:00', '2025-01-28 15:00:00', 'Docs drafted', 1),
+(9, 20, 'Completed', TRUE, '2025-01-29 10:00:00', '2025-01-29 11:00:00', '2025-01-29 11:30:00', 'Signed', 1),
+(9, 21, 'Completed', TRUE, '2025-01-30 09:00:00', '2025-02-04 14:00:00', '2025-02-05 10:00:00', 'MOT submitted to developer', 1),
+(9, 22, 'Completed', FALSE, '2025-02-06 08:00:00', '2025-02-14 15:00:00', '2025-02-15 10:00:00', 'MOC submitted to bank', 1),
+(9, 23, 'Completed', FALSE, '2025-02-16 09:00:00', '2025-02-27 14:00:00', '2025-02-28 11:00:00', 'Original title requested', 1),
+(9, 24, 'Completed', FALSE, '2025-03-01 08:00:00', '2025-03-14 15:00:00', '2025-03-15 15:00:00', 'Forms stamped by LHDN', 1),
+(9, 25, 'Completed', FALSE, '2025-03-16 09:00:00', '2025-03-17 14:00:00', '2025-03-18 10:00:00', 'Redemption statement obtained', 1),
+(9, 26, 'Completed', FALSE, '2025-03-19 09:00:00', '2025-03-20 14:00:00', '2025-03-21 10:00:00', 'Original FA received', 1),
+(9, 27, 'Completed', FALSE, '2025-03-22 09:00:00', '2025-05-04 16:00:00', '2025-05-05 14:00:00', 'Presented to Land Office', 1),
+(9, 28, 'Completed', FALSE, '2025-05-08 10:00:00', '2025-05-09 15:00:00', '2025-05-10 11:00:00', 'Documents in safekeeping', 1),
+(9, 29, 'Completed', FALSE, '2025-05-10 15:00:00', '2025-05-10 15:00:00', '2025-05-10 15:30:00', 'File completed', 1),
 
 -- FILE 10: POC-2025-002 (Active - 2 stages)
-(10, 18, 'Completed', '2025-04-15 09:00:00', '2025-04-16 10:00:00', '2025-04-16 11:00:00', 'Initial docs collected', 1),
-(10, 19, 'In Progress', '2025-04-17 08:00:00', '2025-04-18 10:00:00', NULL, 'Drafting in progress', 1),
+(10, 18, 'Completed', FALSE, '2025-04-15 09:00:00', '2025-04-16 10:00:00', '2025-04-16 11:00:00', 'Initial docs collected', 1),
+(10, 19, 'In Progress', FALSE, '2025-04-17 08:00:00', '2025-04-18 10:00:00', NULL, 'Drafting in progress', 1),
 
 -- FILE 11: DEV-2025-001 (Pending - 1 stage)
-(11, 1, 'Pending', '2025-04-01 10:00:00', NULL, NULL, 'Developer file initiated', 1),
+(11, 1, 'Pending', FALSE, '2025-04-01 10:00:00', NULL, NULL, 'Developer file initiated', 1),
 
 -- FILE 12: DEV-2025-002 (Active - 2 stages)
-(12, 1, 'Completed', '2025-05-10 08:00:00', '2025-05-11 09:00:00', '2025-05-11 10:00:00', 'File opened', 1),
-(12, 2, 'In Progress', '2025-05-12 10:00:00', '2025-05-13 11:00:00', NULL, 'Working on consents', 1),
+(12, 1, 'Completed', FALSE, '2025-05-10 08:00:00', '2025-05-11 09:00:00', '2025-05-11 10:00:00', 'File opened', 1),
+(12, 2, 'In Progress', FALSE, '2025-05-12 10:00:00', '2025-05-13 11:00:00', NULL, 'Working on consents', 1),
 
 -- FILE 13: DEV-2025-003 (In Progress - 3 stages)
-(13, 1, 'Completed', '2025-06-01 09:00:00', '2025-06-02 10:00:00', '2025-06-02 11:00:00', 'File setup', 1),
-(13, 2, 'Completed', '2025-06-03 08:00:00', '2025-06-05 11:00:00', '2025-06-05 12:00:00', 'Consent obtained', 1),
-(13, 3, 'In Progress', '2025-06-06 09:00:00', '2025-06-07 10:00:00', NULL, 'Preparing agreements', 1),
+(13, 1, 'Completed', FALSE, '2025-06-01 09:00:00', '2025-06-02 10:00:00', '2025-06-02 11:00:00', 'File setup', 1),
+(13, 2, 'Completed', FALSE, '2025-06-03 08:00:00', '2025-06-05 11:00:00', '2025-06-05 12:00:00', 'Consent obtained', 1),
+(13, 3, 'In Progress', TRUE, '2025-06-06 09:00:00', '2025-06-07 10:00:00', NULL, 'Preparing agreements', 1),
 
 -- FILE 14: LIT-2025-001 (Active - 7 stages completed, currently at stage 8)
-(14, 30, 'Completed', '2025-03-05 08:00:00', '2025-03-06 09:00:00', '2025-03-07 09:00:00', 'First meeting completed', 1),
-(14, 31, 'Completed', '2025-03-08 09:00:00', '2025-03-12 14:00:00', '2025-03-13 10:00:00', 'All documents collected', 1),
-(14, 32, 'Completed', '2025-03-14 08:00:00', '2025-03-20 15:00:00', '2025-03-21 11:00:00', 'Legal research completed', 1),
-(14, 33, 'Completed', '2025-03-22 09:00:00', '2025-03-28 16:00:00', '2025-03-29 10:00:00', 'Statement of Claim drafted', 1),
-(14, 34, 'Completed', '2025-04-01 08:00:00', '2025-04-03 14:00:00', '2025-04-04 09:00:00', 'Documents filed and served', 1),
-(14, 35, 'Completed', '2025-04-15 09:00:00', '2025-04-15 10:00:00', '2025-04-15 10:30:00', 'Case management attended', 1),
-(14, 36, 'Completed', '2025-04-20 08:00:00', '2025-05-10 15:00:00', '2025-05-11 11:00:00', 'Discovery completed', 1),
-(14, 37, 'In Progress', '2025-05-12 09:00:00', '2025-05-20 14:00:00', NULL, 'Preparing witness statements', 1),
+(14, 30, 'Completed', FALSE, '2025-03-05 08:00:00', '2025-03-06 09:00:00', '2025-03-07 09:00:00', 'First meeting completed', 1),
+(14, 31, 'Completed', FALSE, '2025-03-08 09:00:00', '2025-03-12 14:00:00', '2025-03-13 10:00:00', 'All documents collected', 1),
+(14, 32, 'Completed', FALSE, '2025-03-14 08:00:00', '2025-03-20 15:00:00', '2025-03-21 11:00:00', 'Legal research completed', 1),
+(14, 33, 'Completed', FALSE, '2025-03-22 09:00:00', '2025-03-28 16:00:00', '2025-03-29 10:00:00', 'Statement of Claim drafted', 1),
+(14, 34, 'Completed', FALSE, '2025-04-01 08:00:00', '2025-04-03 14:00:00', '2025-04-04 09:00:00', 'Documents filed and served', 1),
+(14, 35, 'Completed', FALSE, '2025-04-15 09:00:00', '2025-04-15 10:00:00', '2025-04-15 10:30:00', 'Case management attended', 1),
+(14, 36, 'Completed', FALSE, '2025-04-20 08:00:00', '2025-05-10 15:00:00', '2025-05-11 11:00:00', 'Discovery completed', 1),
+(14, 37, 'In Progress', FALSE, '2025-05-12 09:00:00', '2025-05-20 14:00:00', NULL, 'Preparing witness statements', 1),
 
 -- FILE 15: LIT-2025-002 (In Progress - 4 stages completed, currently at stage 5)
-(15, 30, 'Completed', '2025-04-20 10:00:00', '2025-04-21 11:00:00', '2025-04-22 09:00:00', 'Initial meeting done', 1),
-(15, 31, 'Completed', '2025-04-23 08:00:00', '2025-04-28 14:00:00', '2025-04-29 10:00:00', 'Documents gathered', 1),
-(15, 32, 'Completed', '2025-04-30 09:00:00', '2025-05-08 15:00:00', '2025-05-09 11:00:00', 'Research completed', 1),
-(15, 33, 'Completed', '2025-05-10 08:00:00', '2025-05-18 16:00:00', '2025-05-19 10:00:00', 'Defence drafted', 1),
-(15, 34, 'In Progress', '2025-05-20 09:00:00', '2025-05-25 14:00:00', NULL, 'Filing documents with court', 1),
+(15, 30, 'Completed', FALSE, '2025-04-20 10:00:00', '2025-04-21 11:00:00', '2025-04-22 09:00:00', 'Initial meeting done', 1),
+(15, 31, 'Completed', FALSE, '2025-04-23 08:00:00', '2025-04-28 14:00:00', '2025-04-29 10:00:00', 'Documents gathered', 1),
+(15, 32, 'Completed', FALSE, '2025-04-30 09:00:00', '2025-05-08 15:00:00', '2025-05-09 11:00:00', 'Research completed', 1),
+(15, 33, 'Completed', FALSE, '2025-05-10 08:00:00', '2025-05-18 16:00:00', '2025-05-19 10:00:00', 'Defence drafted', 1),
+(15, 34, 'In Progress', FALSE, '2025-05-20 09:00:00', '2025-05-25 14:00:00', NULL, 'Filing documents with court', 1),
 
 -- FILE 16: LIT-2025-003 (Pending - 1 stage)
-(16, 30, 'Pending', '2025-05-15 09:00:00', NULL, NULL, 'Awaiting client instructions', 1),
+(16, 30, 'Pending', FALSE, '2025-05-15 09:00:00', NULL, NULL, 'Awaiting client instructions', 1),
 
 -- FILE 17: SPA-2025-004 (Active - 2 stages)
-(17, 1, 'Completed', '2025-06-10 10:00:00', '2025-06-11 11:00:00', '2025-06-11 12:00:00', 'File initiated', 1),
-(17, 2, 'In Progress', '2025-06-12 09:00:00', '2025-06-13 10:00:00', NULL, 'Processing consents', 1),
+(17, 1, 'Completed', FALSE, '2025-06-10 10:00:00', '2025-06-11 11:00:00', '2025-06-11 12:00:00', 'File initiated', 1),
+(17, 2, 'In Progress', FALSE, '2025-06-12 09:00:00', '2025-06-13 10:00:00', NULL, 'Processing consents', 1),
 
 -- FILE 18: POT-2025-003 (Pending - 1 stage)
-(18, 18, 'Pending', '2025-07-01 09:00:00', NULL, NULL, 'Awaiting client documents', 1),
+(18, 18, 'Pending', FALSE, '2025-07-01 09:00:00', NULL, NULL, 'Awaiting client documents', 1),
 
 -- ==========================================
 -- ASIAH & HISAM FILE STAGES (Company 2)
 -- ==========================================
 
 -- FILE 19: SPA-2025-001 (Active - 3 stages) - Stage IDs 72-88 (company 2 CONVEYANCING)
-(19, 72, 'Completed', '2025-02-15 09:00:00', '2025-02-16 10:00:00', '2025-02-16 11:00:00', 'File opened by Patricia', 2),
-(19, 73, 'Completed', '2025-02-17 08:00:00', '2025-02-20 14:00:00', '2025-02-20 15:00:00', 'Consent prep underway', 2),
-(19, 74, 'In Progress', '2025-02-21 09:00:00', '2025-02-22 10:00:00', NULL, 'Preparing for SPA signing', 2),
+(19, 72, 'Completed', FALSE, '2025-02-15 09:00:00', '2025-02-16 10:00:00', '2025-02-16 11:00:00', 'File opened by Patricia', 2),
+(19, 73, 'Completed', FALSE, '2025-02-17 08:00:00', '2025-02-20 14:00:00', '2025-02-20 15:00:00', 'Consent prep underway', 2),
+(19, 74, 'In Progress', FALSE, '2025-02-21 09:00:00', '2025-02-22 10:00:00', NULL, 'Preparing for SPA signing', 2),
 
 -- FILE 20: SPA-2025-002 (In Progress - 2 stages)
-(20, 72, 'Completed', '2025-03-25 08:00:00', '2025-03-26 09:00:00', '2025-03-26 10:00:00', 'File setup complete', 2),
-(20, 73, 'In Progress', '2025-03-27 10:00:00', '2025-03-28 11:00:00', NULL, 'Working on MOT prep', 2),
+(20, 72, 'Completed', FALSE, '2025-03-25 08:00:00', '2025-03-26 09:00:00', '2025-03-26 10:00:00', 'File setup complete', 2),
+(20, 73, 'In Progress', FALSE, '2025-03-27 10:00:00', '2025-03-28 11:00:00', NULL, 'Working on MOT prep', 2),
 
 -- FILE 21: LOAN-2025-001 (Active - 6 stages sequential 72-77)
-(21, 72, 'Completed', '2025-02-15 10:00:00', '2025-02-16 11:00:00', '2025-02-16 12:00:00', 'Loan file opened', 2),
-(21, 73, 'Completed', '2025-02-17 09:00:00', '2025-02-18 14:00:00', '2025-02-18 15:00:00', 'Consent processed', 2),
-(21, 74, 'Completed', '2025-02-19 08:00:00', '2025-02-20 10:00:00', '2025-02-20 11:00:00', 'SPA and LA signed', 2),
-(21, 75, 'Completed', '2025-02-21 09:00:00', '2025-02-22 10:00:00', '2025-02-22 11:00:00', 'LONO sent to developer', 2),
-(21, 76, 'Completed', '2025-02-23 08:00:00', '2025-02-24 14:00:00', '2025-02-24 15:00:00', 'LA executed', 2),
-(21, 77, 'In Progress', '2025-02-25 08:00:00', '2025-02-26 10:00:00', NULL, 'FA stamping in progress', 2),
+(21, 72, 'Completed', FALSE, '2025-02-15 10:00:00', '2025-02-16 11:00:00', '2025-02-16 12:00:00', 'Loan file opened', 2),
+(21, 73, 'Completed', FALSE, '2025-02-17 09:00:00', '2025-02-18 14:00:00', '2025-02-18 15:00:00', 'Consent processed', 2),
+(21, 74, 'Completed', FALSE, '2025-02-19 08:00:00', '2025-02-20 10:00:00', '2025-02-20 11:00:00', 'SPA and LA signed', 2),
+(21, 75, 'Completed', FALSE, '2025-02-21 09:00:00', '2025-02-22 10:00:00', '2025-02-22 11:00:00', 'LONO sent to developer', 2),
+(21, 76, 'Completed', FALSE, '2025-02-23 08:00:00', '2025-02-24 14:00:00', '2025-02-24 15:00:00', 'LA executed', 2),
+(21, 77, 'In Progress', FALSE, '2025-02-25 08:00:00', '2025-02-26 10:00:00', NULL, 'FA stamping in progress', 2),
 
 -- FILE 22: POT-2025-001 (Active - 3 stages) - Stage IDs 89-100 (company 2 POT_POC)
-(22, 89, 'Completed', '2025-04-10 09:00:00', '2025-04-11 10:00:00', '2025-04-11 11:00:00', 'Documents requested', 2),
-(22, 90, 'Completed', '2025-04-12 08:00:00', '2025-04-14 11:00:00', '2025-04-14 12:00:00', 'Docs drafted and appointment set', 2),
-(22, 91, 'In Progress', '2025-04-15 10:00:00', '2025-04-16 11:00:00', NULL, 'Signing in progress', 2),
+(22, 89, 'Completed', FALSE, '2025-04-10 09:00:00', '2025-04-11 10:00:00', '2025-04-11 11:00:00', 'Documents requested', 2),
+(22, 90, 'Completed', FALSE, '2025-04-12 08:00:00', '2025-04-14 11:00:00', '2025-04-14 12:00:00', 'Docs drafted and appointment set', 2),
+(22, 91, 'In Progress', FALSE, '2025-04-15 10:00:00', '2025-04-16 11:00:00', NULL, 'Signing in progress', 2),
 
 -- FILE 23: POC-2025-001 (Pending - 1 stage)
-(23, 89, 'Pending', '2025-05-20 10:00:00', NULL, NULL, 'Awaiting initial documents', 2),
+(23, 89, 'Pending', FALSE, '2025-05-20 10:00:00', NULL, NULL, 'Awaiting initial documents', 2),
 
 -- FILE 24: DEV-2025-001 (Active - 2 stages)
-(24, 72, 'Completed', '2025-06-15 08:00:00', '2025-06-16 09:00:00', '2025-06-16 10:00:00', 'Developer file opened', 2),
-(24, 73, 'In Progress', '2025-06-17 10:00:00', '2025-06-18 11:00:00', NULL, 'Processing developer consents', 2),
+(24, 72, 'Completed', FALSE, '2025-06-15 08:00:00', '2025-06-16 09:00:00', '2025-06-16 10:00:00', 'Developer file opened', 2),
+(24, 73, 'In Progress', FALSE, '2025-06-17 10:00:00', '2025-06-18 11:00:00', NULL, 'Processing developer consents', 2),
 
 -- FILE 25: LIT-2025-001 (Active - 3 stages, currently at stage 4) - Stage IDs 101-115 (company 2 CIVIL_SYARIAH)
-(25, 101, 'Completed', '2025-05-10 09:00:00', '2025-05-11 10:00:00', '2025-05-12 11:00:00', 'First meeting completed', 2),
-(25, 102, 'Completed', '2025-05-13 08:00:00', '2025-05-18 14:00:00', '2025-05-19 10:00:00', 'Documents collected', 2),
-(25, 103, 'Completed', '2025-05-20 09:00:00', '2025-05-28 15:00:00', '2025-05-29 11:00:00', 'Legal research done', 2),
-(25, 104, 'In Progress', '2025-05-30 08:00:00', '2025-06-05 14:00:00', NULL, 'Drafting court documents', 2);
+(25, 101, 'Completed', FALSE, '2025-05-10 09:00:00', '2025-05-11 10:00:00', '2025-05-12 11:00:00', 'First meeting completed', 2),
+(25, 102, 'Completed', FALSE, '2025-05-13 08:00:00', '2025-05-18 14:00:00', '2025-05-19 10:00:00', 'Documents collected', 2),
+(25, 103, 'Completed', FALSE, '2025-05-20 09:00:00', '2025-05-28 15:00:00', '2025-05-29 11:00:00', 'Legal research done', 2),
+(25, 104, 'In Progress', FALSE, '2025-05-30 08:00:00', '2025-06-05 14:00:00', NULL, 'Drafting court documents', 2);
 
 -- ============================================
 -- 14. MARKETING TABLES
@@ -689,51 +689,66 @@ UPDATE files SET agencyId = 6, agentId = 8 WHERE id IN (21, 24);
 -- 18. ACTIVITY LOGS (Sample data with new module/description fields)
 -- ============================================
 INSERT INTO activity_logs (userId, companyId, action, module, description, entityType, entityId, ipAddress, createdAt) VALUES
--- Rubix Company Activities
-(11, 1, 'start', 'Files', 'Started file SPA-2025-001', 'file', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 30 DAY)),
-(11, 1, 'submit', 'Submissions', 'Submitted stage "Loan Agreement Execution" for approval (File: SPA-TEST-2024-001)', 'submission', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 25 DAY)),
-(7, 1, 'approve', 'Submissions', 'Approved stage submission for file SPA-TEST-2024-001', 'submission', 1, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 24 DAY)),
-(11, 1, 'complete', 'Stages', 'Completed stage "Loan Agreement Execution" for file SPA-2025-001', 'file_stage', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 23 DAY)),
-(11, 1, 'undo', 'Stages', 'Undone stage for file #1 (removed 2 next stages)', 'file_stage', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 22 DAY)),
+-- Rubix Company Activities - Front Desk (David Front Desk User - userId 13)
+(13, 1, 'create', 'Files', 'Created new file SPA-2025-001 (SPA)', 'file', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 30 DAY)),
+(13, 1, 'create', 'Clients', 'Created client "Ahmad bin Abdullah"', 'client', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 30 DAY)),
+(13, 1, 'create', 'Files', 'Created new file LOAN-2025-002 (LOAN)', 'file', 2, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 28 DAY)),
+(13, 1, 'update', 'Files', 'Updated file SPA-2025-001 details', 'file', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 27 DAY)),
 
--- Client Management Activities
-(7, 1, 'create', 'Clients', 'Created client "Ahmad bin Abdullah"', 'client', 1, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 20 DAY)),
-(7, 1, 'update', 'Clients', 'Updated client "Ahmad bin Abdullah"', 'client', 1, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 19 DAY)),
-(7, 1, 'delete', 'Clients', 'Deleted client "Test Client" (with 1 file)', 'client', 25, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(7, 1, 'restore', 'Clients', 'Restored client "Test Client" (with 1 file)', 'client', 25, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 9 DAY)),
+-- PIC Activities (Hadi Convey PIC - userId 11) - Submit for approval
+(11, 1, 'submit', 'Submissions', 'Submitted stage "SPA/LA Execution" for approval (File: SPA-2025-001)', 'submission', 1, '192.168.1.101', DATE_SUB(NOW(), INTERVAL 25 DAY)),
 
--- File Management Activities
-(11, 1, 'create', 'Files', 'Created file LOAN-2025-002', 'file', 2, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 18 DAY)),
-(11, 1, 'update', 'Files', 'Updated file SPA-2025-001 details', 'file', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 17 DAY)),
-(11, 1, 'delete', 'Files', 'Deleted file POT-2025-003', 'file', 15, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 8 DAY)),
-(11, 1, 'restore', 'Files', 'Restored file POT-2025-003', 'file', 15, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 7 DAY)),
+-- Manager Activities (Alice Conveyancing Manager - userId 6) - Approve submissions
+(6, 1, 'approve', 'Submissions', 'Approved stage "SPA/LA Execution" for file SPA-2025-001', 'submission', 1, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 24 DAY)),
 
--- Financial Activities
-(9, 1, 'create', 'Financials', 'Created financial record for file SPA-2025-001', 'financial', 1, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 16 DAY)),
-(9, 1, 'update', 'Financials', 'Updated payment status to "Partially Paid"', 'financial', 1, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 15 DAY)),
+-- PIC Completes stage after approval
+(11, 1, 'complete', 'Stages', 'Completed stage "SPA/LA Execution" (File: SPA-2025-001)', 'file_stage', 3, '192.168.1.101', DATE_SUB(NOW(), INTERVAL 23 DAY)),
 
--- Marketing Activities
-(6, 1, 'create', 'Clients', 'Created client from marketing campaign', 'client', 5, '192.168.1.108', DATE_SUB(NOW(), INTERVAL 14 DAY)),
-(6, 1, 'update', 'Clients', 'Updated client contact information', 'client', 5, '192.168.1.108', DATE_SUB(NOW(), INTERVAL 13 DAY)),
+-- Front Desk - Client Management
+(13, 1, 'update', 'Clients', 'Updated client "Ahmad bin Abdullah" contact details', 'client', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 20 DAY)),
+(13, 1, 'create', 'Clients', 'Created client "Fatimah binti Hassan"', 'client', 2, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 19 DAY)),
+(13, 1, 'delete', 'Clients', 'Deleted client "Test Client" (with 1 file)', 'client', 25, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(13, 1, 'restore', 'Clients', 'Restored client "Test Client" (with 1 file)', 'client', 25, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 9 DAY)),
 
--- Asiah & Hisam Company Activities
-(17, 2, 'start', 'Files', 'Started file SPA-2025-019', 'file', 19, '192.168.2.100', DATE_SUB(NOW(), INTERVAL 12 DAY)),
-(17, 2, 'submit', 'Submissions', 'Submitted stage "Document Preparation" for approval', 'submission', 2, '192.168.2.100', DATE_SUB(NOW(), INTERVAL 11 DAY)),
-(13, 2, 'approve', 'Submissions', 'Approved stage submission', 'submission', 2, '192.168.2.105', DATE_SUB(NOW(), INTERVAL 10 DAY)),
-(17, 2, 'complete', 'Stages', 'Completed stage "Document Preparation"', 'file_stage', 50, '192.168.2.100', DATE_SUB(NOW(), INTERVAL 9 DAY)),
+-- Front Desk - File Management
+(13, 1, 'create', 'Files', 'Created new file POT-2025-001 (POT)', 'file', 7, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 18 DAY)),
+(13, 1, 'update', 'Files', 'Updated file LOAN-2025-002 property details', 'file', 2, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 17 DAY)),
+(13, 1, 'delete', 'Files', 'Deleted file POT-2025-003', 'file', 15, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(13, 1, 'restore', 'Files', 'Restored file POT-2025-003', 'file', 15, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 7 DAY)),
 
--- Recent Activities (Last 7 days)
-(11, 1, 'update', 'Files', 'Updated file status to "In Progress"', 'file', 3, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 6 DAY)),
-(11, 1, 'submit', 'Submissions', 'Submitted stage "Stamping" for approval (File: SPA-2025-003)', 'submission', 3, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 5 DAY)),
-(7, 1, 'approve', 'Submissions', 'Approved stage submission for file SPA-2025-003', 'submission', 3, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 4 DAY)),
-(9, 1, 'update', 'Financials', 'Updated total quotation amount', 'financial', 3, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 3 DAY)),
-(11, 1, 'complete', 'Stages', 'Completed stage "Stamping" for file SPA-2025-003', 'file_stage', 25, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+-- Accounts Activities (Ismail Accounts - userId 9)
+(9, 1, 'update', 'Financials', 'Updated payment status to "Partially Paid"', 'financial', 1, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 16 DAY)),
+(9, 1, 'update', 'Financials', 'Updated total quotation amount for file SPA-2025-001', 'financial', 1, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 15 DAY)),
 
--- Today's Activities
-(11, 1, 'start', 'Files', 'Started file LOAN-2025-010', 'file', 10, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 3 HOUR)),
-(7, 1, 'create', 'Clients', 'Created client "Sarah binti Ahmad"', 'client', 26, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 2 HOUR)),
-(11, 1, 'update', 'Files', 'Updated file details for LOAN-2025-010', 'file', 10, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 1 HOUR)),
-(9, 1, 'update', 'Financials', 'Updated payment status to "Fully Paid"', 'financial', 5, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 30 MINUTE));
+-- Marketing Activities (Farah Marketing - userId 6)
+(6, 1, 'create', 'Clients', 'Created client "Rahman Trading Sdn Bhd" from marketing campaign', 'client', 5, '192.168.1.108', DATE_SUB(NOW(), INTERVAL 14 DAY)),
+(6, 1, 'update', 'Clients', 'Updated client "Rahman Trading Sdn Bhd" business license', 'client', 5, '192.168.1.108', DATE_SUB(NOW(), INTERVAL 13 DAY)),
+
+-- Asiah & Hisam Company Activities - Front Desk (Rachel Front Desk - userId 25)
+(25, 2, 'create', 'Files', 'Created new file SPA-2025-019 (SPA)', 'file', 19, '192.168.2.100', DATE_SUB(NOW(), INTERVAL 12 DAY)),
+(25, 2, 'create', 'Clients', 'Created client "Lee Property Holdings"', 'client', 11, '192.168.2.100', DATE_SUB(NOW(), INTERVAL 12 DAY)),
+
+-- PIC submits for approval (Company 2 - Nurul Convey PIC - userId 22)
+(22, 2, 'submit', 'Submissions', 'Submitted stage "Document Preparation" for approval (File: SPA-2025-019)', 'submission', 2, '192.168.2.101', DATE_SUB(NOW(), INTERVAL 11 DAY)),
+
+-- Manager approves (Company 2 - Emily Conveyancing Manager - userId 17)
+(17, 2, 'approve', 'Submissions', 'Approved stage "Document Preparation" for file SPA-2025-019', 'submission', 2, '192.168.2.105', DATE_SUB(NOW(), INTERVAL 10 DAY)),
+
+-- PIC completes stage after approval
+(22, 2, 'complete', 'Stages', 'Completed stage "Document Preparation" (File: SPA-2025-019)', 'file_stage', 50, '192.168.2.101', DATE_SUB(NOW(), INTERVAL 9 DAY)),
+
+-- Recent Activities (Last 7 days) - Front Desk
+(13, 1, 'create', 'Files', 'Created new file SPA-2025-003 (SPA)', 'file', 3, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 6 DAY)),
+(13, 1, 'update', 'Files', 'Updated file SPA-2025-003 client information', 'file', 3, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 5 DAY)),
+
+-- Accounts updates
+(10, 1, 'update', 'Financials', 'Updated payment received RM 5,000 for file SPA-2025-003', 'financial', 3, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+
+-- Today's Activities - Front Desk
+(13, 1, 'create', 'Files', 'Created new file LOAN-2025-010 (LOAN)', 'file', 10, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 3 HOUR)),
+(13, 1, 'create', 'Clients', 'Created client "Sarah binti Ahmad"', 'client', 26, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 2 HOUR)),
+(13, 1, 'update', 'Files', 'Updated file LOAN-2025-010 property and financial details', 'file', 10, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 1 HOUR)),
+(10, 1, 'update', 'Financials', 'Updated payment status to "Fully Paid" for file LOAN-2025-005', 'financial', 5, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 30 MINUTE));
 
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;

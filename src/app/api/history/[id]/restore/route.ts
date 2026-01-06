@@ -64,12 +64,16 @@ export async function PUT(
     // Log activity - Restore file
     if (companyId && session.user.id) {
       try {
+        const { ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
         await logActivity(
           parseInt(session.user.id as string),
-          'Restored file',
-          'file',
-          fileId,
+          companyId,
+          ActivityActions.RESTORE,
+          ActivityModules.FILES,
           `Restored file from history: ${existingFile.refNumber}`,
+          EntityTypes.FILE,
+          fileId,
+          null,
           _req
         )
       } catch (logError) {

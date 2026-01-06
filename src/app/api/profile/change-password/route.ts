@@ -64,12 +64,16 @@ export async function PUT(req: NextRequest) {
     // Log activity - Change password
     if (user.companyId) {
       try {
+        const { ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
         await logActivity(
           user.id,
-          'Changed password',
-          'user',
-          user.id,
+          user.companyId,
+          ActivityActions.UPDATE,
+          ActivityModules.USERS,
           'Changed account password',
+          EntityTypes.USER,
+          user.id,
+          null,
           req
         )
       } catch (logError) {

@@ -86,7 +86,9 @@ export default function ActivityLogsPage() {
       const data = await response.json()
 
       if (data.success && data.data) {
-        setLogs(data.data || [])
+        // API now returns { logs, pics, isManager } instead of just logs array
+        const logsArray = Array.isArray(data.data) ? data.data : (data.data.logs || [])
+        setLogs(logsArray)
         setTotalPages(Math.ceil((data.total || 0) / itemsPerPage))
       } else {
         setLogs([])

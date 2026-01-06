@@ -315,15 +315,19 @@ export async function PUT(
 
     // Log activity for file update
     const userId = session.user.id ? parseInt(session.user.id as string) : null
-    if (userId) {
+    const fileCompanyId = existingFile.companyId
+    if (userId && fileCompanyId) {
       try {
-        const { logActivity, ActivityActions, EntityTypes } = await import('@/lib/activity-logger')
+        const { logActivity, ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
         await logActivity(
           userId,
-          ActivityActions.FILE_UPDATED,
+          fileCompanyId,
+          ActivityActions.UPDATE,
+          ActivityModules.FILES,
+          `Updated file "${existingFile.refNumber}"`,
           EntityTypes.FILE,
           fileId,
-          `Updated file "${existingFile.refNumber}"`,
+          null,
           req
         )
       } catch (logError) {

@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { query, queryOne, insert, execute } from "@/lib/db"
 import { getFileCategoryByType } from "@/lib/utils"
-import { logActivity, ActivityActions, EntityTypes } from "@/lib/activity-logger"
+import { logActivity, ActivityActions, ActivityModules, EntityTypes } from "@/lib/activity-logger"
 
 /**
  * GET /api/files/:id/stages
@@ -514,10 +514,13 @@ export async function PUT(
     if (status === 'Completed' && existingFileStage.status !== 'Completed') {
       await logActivity(
         userId,
-        ActivityActions.STAGE_COMPLETED,
+        companyId,
+        ActivityActions.COMPLETE,
+        ActivityModules.STAGES,
+        `Completed stage "${updatedFileStage.stageName}" (File: ${file.refNumber})`,
         EntityTypes.FILE_STAGE,
         fileStageId,
-        `Completed stage "${updatedFileStage.stageName}" (File: ${file.refNumber})`,
+        null,
         req
       )
     }

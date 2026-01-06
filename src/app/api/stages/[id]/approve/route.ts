@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
 import { query, queryOne, insert, execute } from "@/lib/db"
-import { logActivity, ActivityActions, EntityTypes } from "@/lib/activity-logger"
+import { logActivity, ActivityActions, ActivityModules, EntityTypes } from "@/lib/activity-logger"
 
 /**
  * PUT /api/stages/[id]/approve
@@ -128,15 +128,18 @@ export async function PUT(
     )
 
     // Log activity
-    const activityAction = action === 'approve' ? ActivityActions.SUBMISSION_APPROVED : ActivityActions.SUBMISSION_REJECTED
+    const activityAction = action === 'approve' ? ActivityActions.APPROVE : ActivityActions.REJECT
     const activityDetails = `${action === 'approve' ? 'Approved' : 'Rejected'} "${stageName}" for file ${submission.refNumber}${reviewRemarks ? ` - ${reviewRemarks}` : ''}`
 
     await logActivity(
       userId,
+      companyId,
       activityAction,
+      ActivityModules.SUBMISSIONS,
+      activityDetails,
       EntityTypes.SUBMISSION,
       submissionId,
-      activityDetails,
+      null,
       req
     )
 

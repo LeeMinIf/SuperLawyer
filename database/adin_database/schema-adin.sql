@@ -461,6 +461,7 @@ CREATE TABLE file_stages (
   submittedDate DATETIME COMMENT 'Date when stage documents/work were submitted',
   remarks TEXT,
   status VARCHAR(100) COMMENT 'Pending, Completed, In Progress, Overdue',
+  requiresApproval BOOLEAN DEFAULT FALSE COMMENT 'If true, stage submission requires manager approval',
   companyId INT NOT NULL,
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,

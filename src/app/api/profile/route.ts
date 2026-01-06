@@ -100,12 +100,16 @@ export async function PUT(req: NextRequest) {
     const companyId = session.user.companyId ? parseInt(session.user.companyId as string) : null
     if (companyId) {
       try {
+        const { ActivityActions, ActivityModules, EntityTypes } = await import('@/lib/activity-logger')
         await logActivity(
           userId,
-          'Updated profile',
-          'user',
-          userId,
+          companyId,
+          ActivityActions.UPDATE,
+          ActivityModules.USERS,
           `Updated profile information${shouldUpdateImage ? ' and profile picture' : ''}`,
+          EntityTypes.USER,
+          userId,
+          null,
           req
         )
       } catch (logError) {
