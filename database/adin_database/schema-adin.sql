@@ -19,6 +19,7 @@ DROP TABLE IF EXISTS export_logs;
 DROP TABLE IF EXISTS import_logs;
 DROP TABLE IF EXISTS notifications;
 DROP TABLE IF EXISTS file_metadata;
+DROP TABLE IF EXISTS stage_submissions;
 DROP TABLE IF EXISTS file_stages;
 DROP TABLE IF EXISTS stage_masters;
 DROP TABLE IF EXISTS files;
