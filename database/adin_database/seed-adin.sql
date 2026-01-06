@@ -685,6 +685,56 @@ UPDATE files SET agencyId = 6, agentId = 6 WHERE id IN (19, 22);
 UPDATE files SET agencyId = 7, agentId = 7 WHERE id IN (20, 23);
 UPDATE files SET agencyId = 6, agentId = 8 WHERE id IN (21, 24);
 
+-- ============================================
+-- 18. ACTIVITY LOGS (Sample data with new module/description fields)
+-- ============================================
+INSERT INTO activity_logs (userId, companyId, action, module, description, entityType, entityId, ipAddress, createdAt) VALUES
+-- Rubix Company Activities
+(11, 1, 'start', 'Files', 'Started file SPA-2025-001', 'file', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 30 DAY)),
+(11, 1, 'submit', 'Submissions', 'Submitted stage "Loan Agreement Execution" for approval (File: SPA-TEST-2024-001)', 'submission', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 25 DAY)),
+(7, 1, 'approve', 'Submissions', 'Approved stage submission for file SPA-TEST-2024-001', 'submission', 1, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 24 DAY)),
+(11, 1, 'complete', 'Stages', 'Completed stage "Loan Agreement Execution" for file SPA-2025-001', 'file_stage', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 23 DAY)),
+(11, 1, 'undo', 'Stages', 'Undone stage for file #1 (removed 2 next stages)', 'file_stage', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 22 DAY)),
+
+-- Client Management Activities
+(7, 1, 'create', 'Clients', 'Created client "Ahmad bin Abdullah"', 'client', 1, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 20 DAY)),
+(7, 1, 'update', 'Clients', 'Updated client "Ahmad bin Abdullah"', 'client', 1, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 19 DAY)),
+(7, 1, 'delete', 'Clients', 'Deleted client "Test Client" (with 1 file)', 'client', 25, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(7, 1, 'restore', 'Clients', 'Restored client "Test Client" (with 1 file)', 'client', 25, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 9 DAY)),
+
+-- File Management Activities
+(11, 1, 'create', 'Files', 'Created file LOAN-2025-002', 'file', 2, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 18 DAY)),
+(11, 1, 'update', 'Files', 'Updated file SPA-2025-001 details', 'file', 1, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 17 DAY)),
+(11, 1, 'delete', 'Files', 'Deleted file POT-2025-003', 'file', 15, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 8 DAY)),
+(11, 1, 'restore', 'Files', 'Restored file POT-2025-003', 'file', 15, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 7 DAY)),
+
+-- Financial Activities
+(9, 1, 'create', 'Financials', 'Created financial record for file SPA-2025-001', 'financial', 1, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 16 DAY)),
+(9, 1, 'update', 'Financials', 'Updated payment status to "Partially Paid"', 'financial', 1, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 15 DAY)),
+
+-- Marketing Activities
+(6, 1, 'create', 'Clients', 'Created client from marketing campaign', 'client', 5, '192.168.1.108', DATE_SUB(NOW(), INTERVAL 14 DAY)),
+(6, 1, 'update', 'Clients', 'Updated client contact information', 'client', 5, '192.168.1.108', DATE_SUB(NOW(), INTERVAL 13 DAY)),
+
+-- Asiah & Hisam Company Activities
+(17, 2, 'start', 'Files', 'Started file SPA-2025-019', 'file', 19, '192.168.2.100', DATE_SUB(NOW(), INTERVAL 12 DAY)),
+(17, 2, 'submit', 'Submissions', 'Submitted stage "Document Preparation" for approval', 'submission', 2, '192.168.2.100', DATE_SUB(NOW(), INTERVAL 11 DAY)),
+(13, 2, 'approve', 'Submissions', 'Approved stage submission', 'submission', 2, '192.168.2.105', DATE_SUB(NOW(), INTERVAL 10 DAY)),
+(17, 2, 'complete', 'Stages', 'Completed stage "Document Preparation"', 'file_stage', 50, '192.168.2.100', DATE_SUB(NOW(), INTERVAL 9 DAY)),
+
+-- Recent Activities (Last 7 days)
+(11, 1, 'update', 'Files', 'Updated file status to "In Progress"', 'file', 3, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 6 DAY)),
+(11, 1, 'submit', 'Submissions', 'Submitted stage "Stamping" for approval (File: SPA-2025-003)', 'submission', 3, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 5 DAY)),
+(7, 1, 'approve', 'Submissions', 'Approved stage submission for file SPA-2025-003', 'submission', 3, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 4 DAY)),
+(9, 1, 'update', 'Financials', 'Updated total quotation amount', 'financial', 3, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 3 DAY)),
+(11, 1, 'complete', 'Stages', 'Completed stage "Stamping" for file SPA-2025-003', 'file_stage', 25, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 2 DAY)),
+
+-- Today's Activities
+(11, 1, 'start', 'Files', 'Started file LOAN-2025-010', 'file', 10, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 3 HOUR)),
+(7, 1, 'create', 'Clients', 'Created client "Sarah binti Ahmad"', 'client', 26, '192.168.1.105', DATE_SUB(NOW(), INTERVAL 2 HOUR)),
+(11, 1, 'update', 'Files', 'Updated file details for LOAN-2025-010', 'file', 10, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 1 HOUR)),
+(9, 1, 'update', 'Financials', 'Updated payment status to "Fully Paid"', 'financial', 5, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 30 MINUTE));
+
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -728,6 +778,11 @@ UNION ALL SELECT '  → File 3: Completed - All 17 CONVEYANCING stages'
 UNION ALL SELECT '  → File 9: Completed - All 12 POT/POC stages'
 UNION ALL SELECT '  → File 14: In Progress - 8 LITIGATION stages'
 UNION ALL SELECT '  → All files follow sequential order (NO stage skipping)'
+UNION ALL SELECT 'Activity Logs: 30 entries (with module & description fields)'
+UNION ALL SELECT '  → File actions: start, update, delete, restore'
+UNION ALL SELECT '  → Client actions: create, update, delete, restore'
+UNION ALL SELECT '  → Stage actions: submit, approve, complete, undo'
+UNION ALL SELECT '  → Financial actions: create, update'
 UNION ALL SELECT ''
 UNION ALL SELECT '============================================'
 UNION ALL SELECT '🔐 LOGIN CREDENTIALS'
@@ -752,6 +807,10 @@ UNION ALL SELECT '✅ Financial tracking & payments'
 UNION ALL SELECT '✅ Property details management'
 UNION ALL SELECT '✅ Client information system'
 UNION ALL SELECT '✅ RBAC (Role-Based Access Control)'
-UNION ALL SELECT '✅ Comprehensive audit logs structure'
+UNION ALL SELECT '✅ Activity logs with module & description fields'
+UNION ALL SELECT '✅ Soft delete with deletedBy tracking'
+UNION ALL SELECT '✅ Stage submission & approval workflow'
+UNION ALL SELECT '✅ Notifications system'
+UNION ALL SELECT '✅ Staff filter for managers (Activity Logs)'
 UNION ALL SELECT ''
 UNION ALL SELECT '🎉 Ready for testing with full 2025 data!';
