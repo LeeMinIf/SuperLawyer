@@ -24,6 +24,7 @@ export async function GET(req: NextRequest) {
     const action = searchParams.get('action')
     const dateRange = searchParams.get('dateRange')
     const search = searchParams.get('search')
+    const picId = searchParams.get('picId') // Staff filter (for managers)
 
     const offset = (page - 1) * limit
 
@@ -97,6 +98,26 @@ export async function GET(req: NextRequest) {
       params.push(`%${search}%`, `%${search}%`)
     }
 
+    // Staff filter (for managers filtering by specific staff member)
+    if (picId && picId !== 'all') {
+      conditions.push('al.userId = ?')
+      params.push(parseInt(picId))
+    }
+
+    // Start date filter
+    const startDate = searchParams.get('startDate')
+    if (startDate) {
+      conditions.push('DATE(al.createdAt) >= ?')
+      params.push(startDate)
+    }
+
+    // End date filter
+    const endDate = searchParams.get('endDate')
+    if (endDate) {
+      conditions.push('DATE(al.createdAt) <= ?')
+      params.push(endDate)
+    }
+
     const whereClause = conditions.length > 0 ? `WHERE ${conditions.join(' AND ')}` : ''
 
     // Get total count
@@ -138,9 +159,44 @@ export async function GET(req: NextRequest) {
     // Log activity - View activity logs (avoid infinite loop by not logging this action)
     // We skip logging "view activity logs" to prevent recursive logging
 
+    // Check if user is Manager (to show staff filter)
+    const isManager = userRole === 'Manager' || userRole === 'Admin' || userRole === 'SuperAdmin'
+
+    // If manager, get list of staff in their department for filtering
+    let staffList: any[] = []
+    if (isManager && companyId) {
+      // Get current user's department if not SuperAdmin/Admin
+      let departmentFilter = ''
+      let departmentParams: any[] = [companyId]
+
+      if (userRole === 'Manager') {
+        const currentUser = await query(
+          'SELECT departmentId FROM users WHERE id = ?',
+          [userId]
+        )
+        if (currentUser.length > 0 && currentUser[0].departmentId) {
+          departmentFilter = ' AND departmentId = ?'
+          departmentParams.push(currentUser[0].departmentId)
+        }
+      }
+
+      staffList = await query(
+        `SELECT id, name, role
+         FROM users
+         WHERE companyId = ?${departmentFilter}
+           AND isActive = TRUE
+         ORDER BY name ASC`,
+        departmentParams
+      )
+    }
+
     return NextResponse.json({
       success: true,
-      data: logs,
+      data: {
+        logs,
+        pics: staffList,
+        isManager
+      },
       total,
       page,
       limit,
