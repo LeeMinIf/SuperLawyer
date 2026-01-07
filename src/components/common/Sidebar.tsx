@@ -292,8 +292,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
   const menuItems = getMenuItemsByRole();
 
-  // Department items - visible to Admin and Manager roles only
-  const departmentItems: SidebarItem[] = (userRole === 'Admin' || userRole === 'Manager' || userRole === 'SuperAdmin')
+  // Department items - visible to Admin and SuperAdmin roles only (NOT Manager)
+  const departmentItems: SidebarItem[] = (userRole === 'Admin' || userRole === 'SuperAdmin')
     ? [
         { href: '/dashboard/departments/marketing', label: 'Marketing', icon: <Megaphone size={20} /> },
         { href: '/dashboard/departments/conveyancing', label: 'Conveyancing', icon: <Building2 size={20} /> },
