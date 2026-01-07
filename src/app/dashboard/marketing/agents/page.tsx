@@ -67,13 +67,13 @@ export default function AgentsPage() {
     fetchAgents()
   }
 
-  const isAdmin = ["Admin", "SuperAdmin"].includes(session?.user?.role as string)
+  const isAdmin = ["Admin", "SuperAdmin", "Manager"].includes(session?.user?.role as string)
 
-  // Group agents by department
-  const agentsByDepartment = agents.reduce((acc, agent) => {
-    const dept = agent.departmentName || "Unassigned"
-    if (!acc[dept]) acc[dept] = []
-    acc[dept].push(agent)
+  // Group agents by agency
+  const agentsByAgency = agents.reduce((acc, agent) => {
+    const agency = agent.agencyName || "Independent"
+    if (!acc[agency]) acc[agency] = []
+    acc[agency].push(agent)
     return acc
   }, {} as Record<string, Agent[]>)
 
@@ -191,22 +191,22 @@ export default function AgentsPage() {
         </Card>
       ) : (
         <div className="space-y-6">
-          {Object.entries(agentsByDepartment).map(([department, deptAgents]) => (
-            <div key={department}>
+          {Object.entries(agentsByAgency).map(([agency, agencyAgents]) => (
+            <div key={agency}>
               <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
                 <Briefcase className="h-5 w-5" />
-                {department}
-                <Badge variant="secondary">{deptAgents.length}</Badge>
+                {agency}
+                <Badge variant="secondary">{agencyAgents.length}</Badge>
               </h2>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {deptAgents.map((agent) => (
+                {agencyAgents.map((agent) => (
                   <Card key={agent.id} className="hover:shadow-lg transition-shadow">
                     <CardHeader>
                       <div className="flex justify-between items-start">
                         <div className="flex-1">
                           <CardTitle className="text-lg">{agent.agentName}</CardTitle>
                           <CardDescription className="font-mono text-xs mt-1">
-                            {agent.agentCode}
+                            {agent.agentCode || 'N/A'}
                           </CardDescription>
                         </div>
                         <Badge variant={agent.isActive ? "default" : "secondary"}>
@@ -215,16 +215,10 @@ export default function AgentsPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      {/* Department Badge */}
-                      {agent.departmentName && (
-                        <Badge
-                          variant="outline"
-                          style={{
-                            borderColor: agent.departmentColor || undefined,
-                            color: agent.departmentColor || undefined
-                          }}
-                        >
-                          {agent.departmentName}
+                      {/* Agency Badge */}
+                      {agent.agencyName && (
+                        <Badge variant="outline">
+                          {agent.agencyName}
                         </Badge>
                       )}
 
@@ -248,7 +242,7 @@ export default function AgentsPage() {
                       <div className="pt-3 border-t">
                         <div className="flex justify-between items-center">
                           <span className="text-sm text-muted-foreground">Files Introduced</span>
-                          <span className="text-2xl font-bold text-teal-600">
+                          <span className="text-2xl font-bold text-slate-900 dark:text-slate-100">
                             {agent.totalFilesIntroduced}
                           </span>
                         </div>

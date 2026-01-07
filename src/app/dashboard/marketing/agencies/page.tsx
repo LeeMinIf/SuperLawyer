@@ -67,7 +67,7 @@ export default function AgenciesPage() {
     fetchAgencies()
   }
 
-  const isAdmin = ["Admin", "SuperAdmin"].includes(session?.user?.role as string)
+  const isAdmin = ["Admin", "SuperAdmin", "Manager"].includes(session?.user?.role as string)
 
   return (
     <div className="p-6 space-y-6">
@@ -225,7 +225,7 @@ export default function AgenciesPage() {
                 <div className="pt-3 border-t">
                   <div className="flex justify-between items-center">
                     <span className="text-sm text-muted-foreground">Total Files</span>
-                    <span className="text-2xl font-bold text-purple-600">
+                    <span className="text-2xl font-bold text-purple-600 dark:text-purple-400">
                       {agency.totalFilesReceived}
                     </span>
                   </div>

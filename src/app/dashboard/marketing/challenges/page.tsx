@@ -67,7 +67,7 @@ export default function ChallengesPage() {
     router.push(`/dashboard/marketing/challenges/${challengeId}/leaderboard`)
   }
 
-  const isAdmin = ["Admin", "SuperAdmin"].includes(session?.user?.role as string)
+  const isAdmin = ["Admin", "SuperAdmin", "Manager"].includes(session?.user?.role as string)
 
   const getChallengeTypeColor = (type: string) => {
     switch (type) {

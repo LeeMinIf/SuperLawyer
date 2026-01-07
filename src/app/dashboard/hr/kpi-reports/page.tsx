@@ -245,7 +245,7 @@ export default function KPIReportsPage() {
         </CardHeader>
         <CardContent>
           <ResponsiveContainer width="100%" height={300}>
-            <AreaChart data={data?.dailyTrends.reverse()}>
+            <AreaChart data={data?.dailyTrends ? [...data.dailyTrends].reverse() : []}>
               <CartesianGrid strokeDasharray="3 3" />
               <XAxis
                 dataKey="date"
