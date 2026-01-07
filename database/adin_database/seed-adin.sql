@@ -35,6 +35,22 @@ TRUNCATE TABLE ref_number_config;
 TRUNCATE TABLE companies;
 TRUNCATE TABLE subscriptions;
 
+-- HR Module Tables (truncate in reverse dependency order)
+TRUNCATE TABLE hr_documents;
+TRUNCATE TABLE kpi_file_contributions;
+TRUNCATE TABLE kpi_scores;
+TRUNCATE TABLE kpi_targets;
+TRUNCATE TABLE kpi_metrics;
+TRUNCATE TABLE training_participants;
+TRUNCATE TABLE training_programs;
+TRUNCATE TABLE performance_reviews;
+TRUNCATE TABLE salary_components;
+TRUNCATE TABLE leave_applications;
+TRUNCATE TABLE leave_balances;
+TRUNCATE TABLE leave_types;
+TRUNCATE TABLE attendances;
+TRUNCATE TABLE employees;
+
 -- ============================================
 -- 1. SUBSCRIPTIONS (Feature Flags)
 -- ============================================
@@ -750,6 +766,136 @@ INSERT INTO activity_logs (userId, companyId, action, module, description, entit
 (13, 1, 'update', 'Files', 'Updated file LOAN-2025-010 property and financial details', 'file', 10, '192.168.1.100', DATE_SUB(NOW(), INTERVAL 1 HOUR)),
 (10, 1, 'update', 'Financials', 'Updated payment status to "Fully Paid" for file LOAN-2025-005', 'financial', 5, '192.168.1.110', DATE_SUB(NOW(), INTERVAL 30 MINUTE));
 
+-- ============================================
+-- HR MODULE SEED DATA
+-- ============================================
+
+-- Employees (5 staff members for Rubix company)
+INSERT INTO employees (id, userId, fullName, icNumber, dateOfBirth, gender, maritalStatus, nationality, employeeNumber, jobTitle, jobGrade, joinDate, confirmationDate, employmentStatus, basicSalary, emergencyContactName, emergencyContactRelationship, emergencyContactPhone, bankName, bankAccountNumber, epfNumber, socsoNumber, taxNumber, companyId) VALUES
+(1, 2, 'Anna HR Manager', '850123-10-5678', '1985-01-23', 'Female', 'Married', 'Malaysian', 'EMP001', 'HR Manager', 'M3', '2020-01-15', '2020-04-15', 'Confirmed', 6500.00, 'James Wong', 'Husband', '+60123456789', 'Maybank', '1234567890', 'EPF-12345', 'SOCSO-67890', 'SG-12345678', 1),
+(2, 3, 'Sarah Marketing Manager', '880315-08-1234', '1988-03-15', 'Female', 'Single', 'Malaysian', 'EMP002', 'Marketing Manager', 'M3', '2020-03-01', '2020-06-01', 'Confirmed', 5800.00, 'Lisa Tan', 'Sister', '+60198765432', 'CIMB', '9876543210', 'EPF-23456', 'SOCSO-78901', 'SG-23456789', 1),
+(3, 5, 'George Accounts Manager', '820710-14-9876', '1982-07-10', 'Male', 'Married', 'Malaysian', 'EMP003', 'Accounts Manager', 'M3', '2019-06-01', '2019-09-01', 'Confirmed', 7200.00, 'Emily George', 'Wife', '+60176543210', 'Public Bank', '5555666677', 'EPF-34567', 'SOCSO-89012', 'SG-34567890', 1),
+(4, 6, 'Alice Conveyancing Manager', '870520-11-4567', '1987-05-20', 'Female', 'Single', 'Malaysian', 'EMP004', 'Conveyancing Manager', 'M3', '2021-02-01', '2021-05-01', 'Confirmed', 6000.00, 'David Lee', 'Brother', '+60134567890', 'Hong Leong Bank', '8888999900', 'EPF-45678', 'SOCSO-90123', 'SG-45678901', 1),
+(5, 7, 'Michael Litigation Manager', '830912-10-7890', '1983-09-12', 'Male', 'Married', 'Malaysian', 'EMP005', 'Litigation Manager', 'M3', '2020-08-01', '2020-11-01', 'Confirmed', 7500.00, 'Sarah Michael', 'Wife', '+60165432109', 'RHB Bank', '1111222233', 'EPF-56789', 'SOCSO-01234', 'SG-56789012', 1);
+
+-- Leave Types
+INSERT INTO leave_types (id, name, code, maxDaysPerYear, isPaid, requiresApproval, requiresDocument, carryForward, description, color, companyId) VALUES
+(1, 'Annual Leave', 'AL', 14, TRUE, TRUE, FALSE, TRUE, 'Paid annual leave entitlement', '#4CAF50', 1),
+(2, 'Medical Leave', 'MC', 14, TRUE, TRUE, TRUE, FALSE, 'Medical certificate required', '#2196F3', 1),
+(3, 'Emergency Leave', 'EL', 3, TRUE, TRUE, FALSE, FALSE, 'Unpredictable emergencies only', '#FF9800', 1),
+(4, 'Unpaid Leave', 'UL', NULL, FALSE, TRUE, FALSE, FALSE, 'Leave without pay', '#9E9E9E', 1),
+(5, 'Maternity Leave', 'ML', 60, TRUE, TRUE, TRUE, FALSE, 'For expecting mothers', '#E91E63', 1),
+(6, 'Paternity Leave', 'PL', 7, TRUE, TRUE, FALSE, FALSE, 'For new fathers', '#3F51B5', 1);
+
+-- Leave Balances (for 2025)
+INSERT INTO leave_balances (employeeId, leaveTypeId, year, entitledDays, usedDays, pendingDays, companyId) VALUES
+-- Anna
+(1, 1, 2025, 14, 7, 0, 1),
+(1, 2, 2025, 14, 2, 0, 1),
+(1, 3, 2025, 3, 1, 0, 1),
+-- Sarah
+(2, 1, 2025, 14, 5, 5, 1),
+(2, 2, 2025, 14, 3, 0, 1),
+(2, 3, 2025, 3, 1, 0, 1),
+-- George
+(3, 1, 2025, 14, 10, 0, 1),
+(3, 2, 2025, 14, 2, 0, 1),
+(3, 3, 2025, 3, 0, 0, 1),
+-- Alice
+(4, 1, 2025, 14, 0, 7, 1),
+(4, 2, 2025, 14, 0, 0, 1),
+(4, 3, 2025, 3, 1, 0, 1),
+-- Michael
+(5, 1, 2025, 14, 10, 0, 1),
+(5, 2, 2025, 14, 2, 0, 1),
+(5, 3, 2025, 3, 0, 0, 1);
+
+-- Leave Applications (sample data)
+INSERT INTO leave_applications (employeeId, leaveTypeId, startDate, endDate, totalDays, reason, status, approvedBy, companyId, createdAt) VALUES
+(1, 1, '2025-12-20', '2025-12-27', 7, 'Year-end family vacation', 'Approved', 1, 1, '2025-11-15 09:00:00'),
+(1, 2, '2025-11-05', '2025-11-06', 2, 'Flu and fever', 'Approved', 1, 1, '2025-11-05 08:30:00'),
+(2, 1, '2026-01-15', '2026-01-19', 5, 'Personal trip to Singapore', 'Pending', NULL, 1, '2025-12-28 10:00:00'),
+(2, 2, '2025-10-10', '2025-10-11', 2, 'Medical checkup', 'Approved', 1, 1, '2025-10-09 14:00:00'),
+(3, 1, '2025-08-01', '2025-08-10', 10, 'Summer holiday with family', 'Approved', 1, 1, '2025-07-15 11:00:00'),
+(4, 1, '2026-02-01', '2026-02-07', 7, 'Chinese New Year vacation', 'Pending', NULL, 1, '2026-01-02 09:30:00'),
+(5, 1, '2025-07-10', '2025-07-17', 7, 'Overseas legal conference', 'Approved', 1, 1, '2025-06-20 10:00:00');
+
+-- Training Programs
+INSERT INTO training_programs (id, title, description, category, trainer, startDate, endDate, duration, location, capacity, enrolled, completed, budget, status, companyId) VALUES
+(1, 'Legal Research Fundamentals', 'Essential legal research techniques', 'Technical', 'Dr. Ahmad', '2025-01-15', '2025-01-17', 3, 'Main Office', 20, 4, 4, 5000, 'Completed', 1),
+(2, 'Customer Service Excellence', 'Client communication skills', 'Soft Skills', 'Mary Lee', '2025-02-20', '2025-02-21', 2, 'Conference Hall', 25, 3, 3, 3500, 'Completed', 1),
+(3, 'Cybersecurity Awareness', 'Data protection best practices', 'Compliance', 'Tech Security', '2025-03-10', '2025-03-10', 1, 'Online', 50, 5, 5, 2000, 'Completed', 1),
+(4, 'Advanced Conveyancing', 'Property law updates', 'Technical', 'Dato\' Ramesh', '2025-12-01', '2026-01-31', 14, 'Hybrid', 15, 2, 0, 15000, 'Ongoing', 1),
+(5, 'Leadership Skills', 'Management competencies', 'Leadership', 'Executive Training', '2026-01-06', '2026-01-10', 5, 'PWTC', 10, 3, 0, 12000, 'Ongoing', 1);
+
+-- Training Participants
+INSERT INTO training_participants (trainingProgramId, employeeId, enrollmentDate, status, completionDate, certificateIssued, feedback, companyId) VALUES
+(1, 1, '2025-01-05', 'Completed', '2025-01-17', TRUE, 'Excellent training', 1),
+(1, 2, '2025-01-05', 'Completed', '2025-01-17', TRUE, 'Very informative', 1),
+(1, 4, '2025-01-05', 'Completed', '2025-01-17', TRUE, 'Good refresher', 1),
+(1, 5, '2025-01-05', 'Completed', '2025-01-17', TRUE, 'Useful for cases', 1),
+(2, 1, '2025-02-10', 'Completed', '2025-02-21', TRUE, 'Great insights', 1),
+(2, 2, '2025-02-10', 'Completed', '2025-02-21', TRUE, 'Practical techniques', 1),
+(2, 3, '2025-02-10', 'Completed', '2025-02-21', TRUE, NULL, 1),
+(3, 1, '2025-03-01', 'Completed', '2025-03-10', TRUE, 'Eye-opening', 1),
+(3, 2, '2025-03-01', 'Completed', '2025-03-10', TRUE, 'Will implement', 1),
+(3, 3, '2025-03-01', 'Completed', '2025-03-10', TRUE, 'Important training', 1),
+(3, 4, '2025-03-01', 'Completed', '2025-03-10', TRUE, NULL, 1),
+(3, 5, '2025-03-01', 'Completed', '2025-03-10', TRUE, 'Good awareness', 1),
+(4, 4, '2025-11-25', 'Enrolled', NULL, FALSE, NULL, 1),
+(4, 1, '2025-11-25', 'Enrolled', NULL, FALSE, NULL, 1),
+(5, 1, '2025-12-20', 'Enrolled', NULL, FALSE, NULL, 1),
+(5, 2, '2025-12-20', 'Enrolled', NULL, FALSE, NULL, 1),
+(5, 3, '2025-12-20', 'Enrolled', NULL, FALSE, NULL, 1);
+
+-- Salary Components (Last 3 months: Oct, Nov, Dec 2025)
+INSERT INTO salary_components (employeeId, basicSalary, allowances, epfEmployee, epfEmployer, socsoEmployee, socsoEmployer, eisEmployee, eisEmployer, taxDeduction, otherDeductions, netSalary, paymentDate, paymentMethod, companyId) VALUES
+-- December 2025
+(1, 6500, 800, 715, 845, 39.25, 64.75, 19.50, 19.50, 450, 0, 6095.25, '2025-12-25', 'Bank Transfer', 1),
+(2, 5800, 600, 638, 754, 35.10, 57.90, 19.50, 19.50, 380, 0, 5362.90, '2025-12-25', 'Bank Transfer', 1),
+(3, 7200, 900, 792, 936, 43.65, 72.00, 19.50, 19.50, 580, 0, 6664.85, '2025-12-25', 'Bank Transfer', 1),
+(4, 6000, 700, 660, 780, 36.30, 59.85, 19.50, 19.50, 420, 0, 5564.20, '2025-12-25', 'Bank Transfer', 1),
+(5, 7500, 1000, 825, 975, 45.45, 75.00, 19.50, 19.50, 640, 0, 6890.05, '2025-12-25', 'Bank Transfer', 1),
+-- November 2025
+(1, 6500, 800, 715, 845, 39.25, 64.75, 19.50, 19.50, 450, 0, 6095.25, '2025-11-25', 'Bank Transfer', 1),
+(2, 5800, 600, 638, 754, 35.10, 57.90, 19.50, 19.50, 380, 0, 5362.90, '2025-11-25', 'Bank Transfer', 1),
+(3, 7200, 900, 792, 936, 43.65, 72.00, 19.50, 19.50, 580, 0, 6664.85, '2025-11-25', 'Bank Transfer', 1),
+(4, 6000, 700, 660, 780, 36.30, 59.85, 19.50, 19.50, 420, 0, 5564.20, '2025-11-25', 'Bank Transfer', 1),
+(5, 7500, 1000, 825, 975, 45.45, 75.00, 19.50, 19.50, 640, 0, 6890.05, '2025-11-25', 'Bank Transfer', 1),
+-- October 2025
+(1, 6500, 800, 715, 845, 39.25, 64.75, 19.50, 19.50, 450, 0, 6095.25, '2025-10-25', 'Bank Transfer', 1),
+(2, 5800, 600, 638, 754, 35.10, 57.90, 19.50, 19.50, 380, 0, 5362.90, '2025-10-25', 'Bank Transfer', 1),
+(3, 7200, 900, 792, 936, 43.65, 72.00, 19.50, 19.50, 580, 0, 6664.85, '2025-10-25', 'Bank Transfer', 1),
+(4, 6000, 700, 660, 780, 36.30, 59.85, 19.50, 19.50, 420, 0, 5564.20, '2025-10-25', 'Bank Transfer', 1),
+(5, 7500, 1000, 825, 975, 45.45, 75.00, 19.50, 19.50, 640, 0, 6890.05, '2025-10-25', 'Bank Transfer', 1);
+
+-- KPI Metrics
+INSERT INTO kpi_metrics (id, metricName, description, category, unit, weight, companyId) VALUES
+(1, 'Files Completed', 'Number of files completed per month', 'Productivity', 'Files', 30.00, 1),
+(2, 'Client Satisfaction', 'Client satisfaction score', 'Quality', 'Percentage', 25.00, 1),
+(3, 'Response Time', 'Average response time to client queries', 'Efficiency', 'Hours', 20.00, 1),
+(4, 'Revenue Generated', 'Total revenue from completed files', 'Financial', 'RM', 25.00, 1);
+
+-- Performance Reviews (Sample)
+INSERT INTO performance_reviews (employeeId, reviewPeriodStart, reviewPeriodEnd, reviewDate, reviewedBy, overallRating, workQualityScore, productivityScore, communicationScore, teamworkScore, leadershipScore, strengths, areasForImprovement, goals, status, companyId) VALUES
+(1, '2025-01-01', '2025-06-30', '2025-07-15', 1, 5, 5, 4, 5, 5, 5, 'Excellent leadership and HR management', 'Could improve on technical systems knowledge', 'Implement new HRIS system by Q4', 'Acknowledged', 1),
+(2, '2025-01-01', '2025-06-30', '2025-07-15', 1, 4, 4, 4, 5, 4, 4, 'Great marketing strategies and client relations', 'Time management during peak seasons', 'Increase lead conversion by 20%', 'Acknowledged', 1);
+
+-- HR Documents (Sample)
+INSERT INTO hr_documents (employeeId, documentType, documentName, description, filePath, fileSize, mimeType, uploadedBy, companyId, isConfidential) VALUES
+(1, 'Employment Contract', 'Anna_Contract_2023.pdf', 'Employment contract', '/hr/anna_contract.pdf', 524288, 'application/pdf', 1, 1, TRUE),
+(1, 'IC Copy', 'Anna_IC.pdf', 'National ID photocopy', '/hr/anna_ic.pdf', 102400, 'application/pdf', 1, 1, FALSE),
+(2, 'Employment Contract', 'Sarah_Contract_2023.pdf', 'Employment contract', '/hr/sarah_contract.pdf', 550000, 'application/pdf', 1, 1, TRUE),
+(3, 'Professional Certificate', 'George_ACCA.pdf', 'ACCA Certificate', '/hr/george_acca.pdf', 450000, 'application/pdf', 1, 1, FALSE);
+
+SELECT '✅ HR Module seed data added successfully!' AS Status;
+SELECT CONCAT('👥 Employees: ', COUNT(*)) as Info FROM employees WHERE companyId = 1
+UNION ALL SELECT CONCAT('📋 Leave Types: ', COUNT(*)) FROM leave_types WHERE companyId = 1
+UNION ALL SELECT CONCAT('🎓 Training Programs: ', COUNT(*)) FROM training_programs WHERE companyId = 1
+UNION ALL SELECT CONCAT('💰 Salary Records: ', COUNT(*)) FROM salary_components WHERE companyId = 1
+UNION ALL SELECT CONCAT('📊 KPI Metrics: ', COUNT(*)) FROM kpi_metrics WHERE companyId = 1
+UNION ALL SELECT CONCAT('📄 HR Documents: ', COUNT(*)) FROM hr_documents WHERE companyId = 1;
+
 -- Re-enable foreign key checks
 SET FOREIGN_KEY_CHECKS = 1;
 
@@ -827,5 +973,6 @@ UNION ALL SELECT '✅ Soft delete with deletedBy tracking'
 UNION ALL SELECT '✅ Stage submission & approval workflow'
 UNION ALL SELECT '✅ Notifications system'
 UNION ALL SELECT '✅ Staff filter for managers (Activity Logs)'
+UNION ALL SELECT '✅ HR Management Module (14 tables - employees, attendance, leave, payroll, training, KPI, reviews, documents)'
 UNION ALL SELECT ''
-UNION ALL SELECT '🎉 Ready for testing with full 2025 data!';
+UNION ALL SELECT '🎉 Ready for testing with full 2025 data + HR Module!';

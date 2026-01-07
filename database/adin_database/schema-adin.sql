@@ -34,6 +34,22 @@ DROP TABLE IF EXISTS ref_number_config;
 DROP TABLE IF EXISTS companies;
 DROP TABLE IF EXISTS subscriptions;
 
+-- HR Module Tables (drop in reverse dependency order)
+DROP TABLE IF EXISTS hr_documents;
+DROP TABLE IF EXISTS kpi_file_contributions;
+DROP TABLE IF EXISTS kpi_scores;
+DROP TABLE IF EXISTS kpi_targets;
+DROP TABLE IF EXISTS kpi_metrics;
+DROP TABLE IF EXISTS training_participants;
+DROP TABLE IF EXISTS training_programs;
+DROP TABLE IF EXISTS performance_reviews;
+DROP TABLE IF EXISTS salary_components;
+DROP TABLE IF EXISTS leave_applications;
+DROP TABLE IF EXISTS leave_balances;
+DROP TABLE IF EXISTS leave_types;
+DROP TABLE IF EXISTS attendances;
+DROP TABLE IF EXISTS employees;
+
 -- ============================================
 -- MULTI-TENANT TABLES
 -- ============================================
@@ -608,6 +624,393 @@ CREATE TABLE activity_logs (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci COMMENT='Tracks all user activities across the system for audit trail';
 
 -- ============================================
+-- HR MODULE TABLES
+-- ============================================
+
+-- Employees table (CORE HR TABLE - All HR tables reference this)
+CREATE TABLE employees (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  userId INT COMMENT 'Link to users table for authentication',
+  fullName VARCHAR(255) NOT NULL,
+  icNumber VARCHAR(50) COMMENT 'National ID / NRIC',
+  dateOfBirth DATE,
+  gender VARCHAR(10) COMMENT 'Male, Female',
+  maritalStatus VARCHAR(20) COMMENT 'Single, Married, Divorced, Widowed',
+  nationality VARCHAR(100) DEFAULT 'Malaysian',
+  employeeNumber VARCHAR(50) UNIQUE NOT NULL,
+  jobTitle VARCHAR(255),
+  jobGrade VARCHAR(50) COMMENT 'M1, M2, M3, etc.',
+  joinDate DATE NOT NULL,
+  confirmationDate DATE,
+  employmentStatus VARCHAR(50) DEFAULT 'Probation' COMMENT 'Probation, Confirmed, Resigned',
+  resignationDate DATE,
+  basicSalary DECIMAL(15, 2),
+
+  -- Emergency contact
+  emergencyContactName VARCHAR(255),
+  emergencyContactRelationship VARCHAR(100),
+  emergencyContactPhone VARCHAR(50),
+
+  -- Banking details
+  bankName VARCHAR(255),
+  bankAccountNumber VARCHAR(100),
+
+  -- Statutory details (Malaysia)
+  epfNumber VARCHAR(50),
+  socsoNumber VARCHAR(50),
+  taxNumber VARCHAR(50),
+
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (userId) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_employeeNumber (employeeNumber),
+  INDEX idx_userId (userId),
+  INDEX idx_companyId (companyId),
+  INDEX idx_employmentStatus (employmentStatus)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Attendances table
+CREATE TABLE attendances (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  employeeId INT NOT NULL,
+  attendanceDate DATE NOT NULL,
+  clockIn DATETIME,
+  clockOut DATETIME,
+  workHours DECIMAL(5, 2),
+  status VARCHAR(50) COMMENT 'Present, Late, Absent, Leave, Half-day',
+  isLate BOOLEAN DEFAULT FALSE,
+  lateMinutes INT DEFAULT 0,
+  earlyLeaveMinutes INT DEFAULT 0,
+  clockInLocation VARCHAR(255),
+  clockOutLocation VARCHAR(255),
+  remarks TEXT,
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_employee_date (employeeId, attendanceDate),
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_attendanceDate (attendanceDate),
+  INDEX idx_companyId (companyId),
+  INDEX idx_status (status)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Leave Types table
+CREATE TABLE leave_types (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  name VARCHAR(255) NOT NULL,
+  code VARCHAR(50) NOT NULL,
+  maxDaysPerYear INT COMMENT 'Maximum days allowed per year',
+  isPaid BOOLEAN DEFAULT TRUE,
+  requiresApproval BOOLEAN DEFAULT TRUE,
+  requiresDocument BOOLEAN DEFAULT FALSE COMMENT 'Medical certificate required',
+  carryForward BOOLEAN DEFAULT FALSE COMMENT 'Can be carried forward to next year',
+  description TEXT,
+  color VARCHAR(50) COMMENT 'UI color code',
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_company_code (companyId, code),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Leave Applications table
+CREATE TABLE leave_applications (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  employeeId INT NOT NULL,
+  leaveTypeId INT NOT NULL,
+  startDate DATE NOT NULL,
+  endDate DATE NOT NULL,
+  totalDays DECIMAL(5, 2) NOT NULL,
+  reason TEXT,
+  status VARCHAR(50) DEFAULT 'Pending' COMMENT 'Pending, Approved, Rejected, Cancelled',
+  approvedBy INT,
+  approvedAt DATETIME,
+  rejectionReason TEXT,
+  attachmentUrl VARCHAR(500),
+  remarks TEXT,
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (leaveTypeId) REFERENCES leave_types(id) ON DELETE CASCADE,
+  FOREIGN KEY (approvedBy) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_leaveTypeId (leaveTypeId),
+  INDEX idx_status (status),
+  INDEX idx_startDate (startDate),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Leave Balances table
+CREATE TABLE leave_balances (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  employeeId INT NOT NULL,
+  leaveTypeId INT NOT NULL,
+  year INT NOT NULL,
+  entitledDays DECIMAL(5, 2) DEFAULT 0,
+  usedDays DECIMAL(5, 2) DEFAULT 0,
+  pendingDays DECIMAL(5, 2) DEFAULT 0,
+  remainingDays DECIMAL(5, 2) GENERATED ALWAYS AS (entitledDays - usedDays - pendingDays) STORED,
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (leaveTypeId) REFERENCES leave_types(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_employee_type_year (employeeId, leaveTypeId, year),
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_year (year),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Salary Components table (Payroll)
+CREATE TABLE salary_components (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  employeeId INT NOT NULL,
+  basicSalary DECIMAL(15, 2) NOT NULL,
+  allowances DECIMAL(15, 2) DEFAULT 0 COMMENT 'Housing, transport, meal, phone, etc.',
+
+  -- Statutory deductions (Malaysia)
+  epfEmployee DECIMAL(15, 2) DEFAULT 0 COMMENT 'Employee EPF contribution',
+  epfEmployer DECIMAL(15, 2) DEFAULT 0 COMMENT 'Employer EPF contribution',
+  socsoEmployee DECIMAL(15, 2) DEFAULT 0 COMMENT 'Employee SOCSO contribution',
+  socsoEmployer DECIMAL(15, 2) DEFAULT 0 COMMENT 'Employer SOCSO contribution',
+  eisEmployee DECIMAL(15, 2) DEFAULT 0 COMMENT 'Employee EIS contribution',
+  eisEmployer DECIMAL(15, 2) DEFAULT 0 COMMENT 'Employer EIS contribution',
+
+  -- Tax and other deductions
+  taxDeduction DECIMAL(15, 2) DEFAULT 0 COMMENT 'Monthly tax deduction (PCB)',
+  otherDeductions DECIMAL(15, 2) DEFAULT 0 COMMENT 'Loan, advance, etc.',
+
+  netSalary DECIMAL(15, 2) NOT NULL COMMENT 'Final take-home pay',
+  paymentDate DATE,
+  paymentMethod VARCHAR(50) DEFAULT 'Bank Transfer',
+
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_paymentDate (paymentDate),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Performance Reviews table
+CREATE TABLE performance_reviews (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  employeeId INT NOT NULL,
+  reviewPeriodStart DATE NOT NULL,
+  reviewPeriodEnd DATE NOT NULL,
+  reviewDate DATE,
+  reviewedBy INT NOT NULL COMMENT 'Manager/HR who conducted review',
+
+  -- Ratings (1-5 scale)
+  overallRating INT,
+  workQualityScore INT,
+  productivityScore INT,
+  communicationScore INT,
+  teamworkScore INT,
+  leadershipScore INT,
+
+  -- Comments
+  strengths TEXT,
+  areasForImprovement TEXT,
+  goals TEXT COMMENT 'Goals for next review period',
+  employeeComments TEXT COMMENT 'Employee feedback on review',
+
+  status VARCHAR(50) DEFAULT 'Draft' COMMENT 'Draft, Submitted, Acknowledged',
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (reviewedBy) REFERENCES users(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_reviewDate (reviewDate),
+  INDEX idx_status (status),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Training Programs table
+CREATE TABLE training_programs (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  title VARCHAR(255) NOT NULL,
+  description TEXT,
+  category VARCHAR(100) COMMENT 'Technical, Soft Skills, Compliance, Leadership, Marketing',
+  trainer VARCHAR(255),
+  startDate DATE NOT NULL,
+  endDate DATE,
+  duration INT COMMENT 'Duration in days',
+  location VARCHAR(255) COMMENT 'Office, External, Online, Hybrid',
+  capacity INT COMMENT 'Maximum participants',
+  enrolled INT DEFAULT 0 COMMENT 'Current enrollment count',
+  completed INT DEFAULT 0 COMMENT 'Completed participants count',
+  budget DECIMAL(15, 2),
+  status VARCHAR(50) DEFAULT 'Planned' COMMENT 'Planned, Ongoing, Completed, Cancelled',
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_status (status),
+  INDEX idx_startDate (startDate),
+  INDEX idx_category (category),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- Training Participants table
+CREATE TABLE training_participants (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  trainingProgramId INT NOT NULL,
+  employeeId INT NOT NULL,
+  enrollmentDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+  status VARCHAR(50) DEFAULT 'Enrolled' COMMENT 'Enrolled, Attended, Completed, Absent',
+  completionDate DATE,
+  certificateIssued BOOLEAN DEFAULT FALSE,
+  feedback TEXT COMMENT 'Participant feedback on training',
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (trainingProgramId) REFERENCES training_programs(id) ON DELETE CASCADE,
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_training_employee (trainingProgramId, employeeId),
+  INDEX idx_trainingProgramId (trainingProgramId),
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_status (status),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- KPI Metrics table
+CREATE TABLE kpi_metrics (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  metricName VARCHAR(255) NOT NULL,
+  description TEXT,
+  category VARCHAR(100) COMMENT 'Productivity, Quality, Efficiency, Financial',
+  unit VARCHAR(50) COMMENT 'Files, RM, Days, Percentage, Hours',
+  weight DECIMAL(5, 2) COMMENT 'Weight percentage in overall KPI score',
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_category (category),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- KPI Targets table
+CREATE TABLE kpi_targets (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  employeeId INT NOT NULL,
+  metricId INT NOT NULL,
+  targetValue DECIMAL(15, 2) NOT NULL,
+  period VARCHAR(50) COMMENT 'Monthly, Quarterly, Yearly',
+  year INT NOT NULL,
+  month INT COMMENT 'NULL for quarterly/yearly targets',
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (metricId) REFERENCES kpi_metrics(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  UNIQUE KEY unique_employee_metric_period (employeeId, metricId, period, year, month),
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_metricId (metricId),
+  INDEX idx_year (year),
+  INDEX idx_period (period),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- KPI Scores table
+CREATE TABLE kpi_scores (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  employeeId INT NOT NULL,
+  metricId INT NOT NULL,
+  actualValue DECIMAL(15, 2) NOT NULL,
+  targetValue DECIMAL(15, 2) NOT NULL,
+  achievementPercentage DECIMAL(5, 2) GENERATED ALWAYS AS ((actualValue / NULLIF(targetValue, 0)) * 100) STORED,
+  period VARCHAR(50),
+  year INT NOT NULL,
+  month INT,
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (metricId) REFERENCES kpi_metrics(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_metricId (metricId),
+  INDEX idx_year (year),
+  INDEX idx_period (period),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- KPI File Contributions table
+CREATE TABLE kpi_file_contributions (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  fileId INT NOT NULL,
+  employeeId INT NOT NULL,
+  contributionType VARCHAR(50) COMMENT 'Created, Completed, Reviewed, Assisted',
+  contributionDate DATETIME DEFAULT CURRENT_TIMESTAMP,
+  companyId INT NOT NULL,
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (fileId) REFERENCES files(id) ON DELETE CASCADE,
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_fileId (fileId),
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_contributionType (contributionType),
+  INDEX idx_contributionDate (contributionDate),
+  INDEX idx_companyId (companyId)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- HR Documents table
+CREATE TABLE hr_documents (
+  id INT PRIMARY KEY AUTO_INCREMENT,
+  employeeId INT NOT NULL,
+  documentType VARCHAR(100) NOT NULL COMMENT 'Employment Contract, IC Copy, Certificate, Payslip, Resume, etc.',
+  documentName VARCHAR(255) NOT NULL,
+  description TEXT,
+  filePath VARCHAR(500) NOT NULL COMMENT 'S3 path or local file path',
+  fileSize BIGINT COMMENT 'File size in bytes',
+  mimeType VARCHAR(100) COMMENT 'application/pdf, image/jpeg, etc.',
+  uploadedBy INT COMMENT 'User who uploaded the document',
+  companyId INT NOT NULL,
+  expiryDate DATE COMMENT 'For documents with expiration (permits, licenses)',
+  isConfidential BOOLEAN DEFAULT FALSE COMMENT 'Restrict access to HR/Admin only',
+  version INT DEFAULT 1 COMMENT 'Document version number',
+  createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
+  updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+
+  FOREIGN KEY (employeeId) REFERENCES employees(id) ON DELETE CASCADE,
+  FOREIGN KEY (uploadedBy) REFERENCES users(id) ON DELETE SET NULL,
+  FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  INDEX idx_employeeId (employeeId),
+  INDEX idx_documentType (documentType),
+  INDEX idx_uploadedBy (uploadedBy),
+  INDEX idx_companyId (companyId),
+  INDEX idx_createdAt (createdAt)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ============================================
 -- INITIAL SETUP
 -- ============================================
 
@@ -626,11 +1029,12 @@ FROM information_schema.TABLES
 WHERE TABLE_SCHEMA = DATABASE()
 ORDER BY TABLE_NAME;
 
-SELECT '✅ Complete database schema created successfully (Adin Version)!' AS Status;
-SELECT '📊 Total tables: 27 (includes notifications)' AS Info;
+SELECT '✅ Complete database schema created successfully (Adin Version + HR Module)!' AS Status;
+SELECT '📊 Total tables: 41 (27 core + 14 HR)' AS Info;
 SELECT '🏢 Multi-tenant: ✅' AS Feature1;
 SELECT '📁 File Management: ✅' AS Feature2;
 SELECT '📊 Marketing Dashboard: ✅' AS Feature3;
 SELECT '🏛️ Law Firm & Branches: ✅' AS Feature4;
 SELECT '🔔 Notifications System: ✅' AS Feature5;
 SELECT '🗑️ Soft Delete Support: ✅' AS Feature6;
+SELECT '👥 HR Management Module: ✅' AS Feature7;
