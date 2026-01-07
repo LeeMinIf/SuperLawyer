@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { redirect } from "next/navigation"
 import { formatCurrency } from "@/lib/utils"
 import { AnimatedNumber, AnimatedCurrency, AnimatedPercentage } from "@/components/ui/animated-number"
+import MarketingDashboardContent from "./marketing-dashboard-content"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -25,6 +26,7 @@ export default async function DashboardPage() {
   if (session?.user?.role === 'SuperAdmin') {
     redirect('/dashboard/superadmin')
   }
+
 
   // Ensure companyId is a valid number
   if (!session?.user?.companyId) {
@@ -35,6 +37,11 @@ export default async function DashboardPage() {
   const userRole = session.user.role
   const userDepartment = session.user.department
   const userName = session.user.name
+
+  // Show Marketing Dashboard for Marketing Managers
+  if (userRole === 'Manager' && userDepartment === 'Marketing') {
+    return <MarketingDashboardContent year={new Date().getFullYear()} />
+  }
 
   // Build WHERE clause for SQL based on role
   const buildFileWhereSQL = () => {

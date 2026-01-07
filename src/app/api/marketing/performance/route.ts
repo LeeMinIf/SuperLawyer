@@ -120,12 +120,14 @@ export async function GET(req: NextRequest) {
       rank: index + 1
     }))
 
-    // Get monthly breakdown for the year
+    // Get monthly breakdown for the year with purchase price and legal fees
     const monthlyBreakdownQuery = `
       SELECT
         MONTH(f.dof) as monthNum,
-        DATE_FORMAT(f.dof, '%b') as month,
+        DATE_FORMAT(f.dof, '%M') as month,
         COUNT(f.id) as files,
+        COALESCE(SUM(p.purchasePrice), 0) as purchasePrice,
+        COALESCE(SUM(fin.legalFees), 0) as legalFees,
         COALESCE(SUM(CASE
           WHEN f.fileType = 'LOAN' THEN p.loanAmount
           WHEN f.fileType = 'SPA' THEN p.purchasePrice
@@ -136,10 +138,70 @@ export async function GET(req: NextRequest) {
       LEFT JOIN properties p ON f.propertyId = p.id
       WHERE f.companyId = ?
         AND YEAR(f.dof) = ?
-      GROUP BY MONTH(f.dof), DATE_FORMAT(f.dof, '%b')
+      GROUP BY MONTH(f.dof), DATE_FORMAT(f.dof, '%M')
       ORDER BY MONTH(f.dof)
     `
     const monthlyBreakdown = await query(monthlyBreakdownQuery, [companyId, year])
+
+    // Get quarterly breakdown
+    const quarterlyBreakdownQuery = `
+      SELECT
+        QUARTER(f.dof) as quarter,
+        COUNT(f.id) as files
+      FROM files f
+      WHERE f.companyId = ?
+        AND YEAR(f.dof) = ?
+      GROUP BY QUARTER(f.dof)
+      ORDER BY QUARTER(f.dof)
+    `
+    const quarterlyBreakdown = await query(quarterlyBreakdownQuery, [companyId, year])
+
+    // Transform quarterly data to object
+    const quarterlyData_obj: any = { Q1: 0, Q2: 0, Q3: 0, Q4: 0 }
+    quarterlyBreakdown.forEach((q: any) => {
+      quarterlyData_obj[`Q${q.quarter}`] = q.files
+    })
+
+    // Get travel challenge data (top stamping charges)
+    const travelChallengeQuery = `
+      SELECT
+        f.agentBanker as name,
+        a.agencyName as type,
+        COALESCE(SUM(fin.stampDuty), 0) as amount
+      FROM files f
+      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN agencies a ON f.agencyId = a.id
+      WHERE f.companyId = ?
+        AND YEAR(f.dof) = ?
+        AND f.agentBanker IS NOT NULL
+        AND fin.stampDuty > 0
+      GROUP BY f.agentBanker, a.agencyName
+      ORDER BY amount DESC
+      LIMIT 10
+    `
+    const travelChallenge = await query(travelChallengeQuery, [companyId, year])
+
+    // Get Merdeka Challenge winners (top by total value)
+    const merdekaChallengeQuery = `
+      SELECT
+        f.agentBanker as name,
+        f.agencyBank as agency,
+        COALESCE(SUM(CASE
+          WHEN f.fileType = 'LOAN' THEN p.loanAmount
+          WHEN f.fileType = 'SPA' THEN p.purchasePrice
+          ELSE fin.totalQuotation
+        END), 0) as totalValue
+      FROM files f
+      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN properties p ON f.propertyId = p.id
+      WHERE f.companyId = ?
+        AND YEAR(f.dof) = ?
+        AND f.agentBanker IS NOT NULL
+      GROUP BY f.agentBanker, f.agencyBank
+      ORDER BY totalValue DESC
+      LIMIT 10
+    `
+    const merdekaChallenge = await query(merdekaChallengeQuery, [companyId, year])
 
     // Compile response
     const response = {
@@ -151,11 +213,16 @@ export async function GET(req: NextRequest) {
         monthlyFiles: monthlyData[0]?.monthlyFiles || 0,
         quarterlyFiles: quarterlyData[0]?.quarterlyFiles || 0,
         yearlyFiles: stats[0]?.totalFiles || 0,
-        conversionRate: 0 // TODO: Calculate conversion rate
+        conversionRate: 0
       },
       agencies: rankedAgencies,
       agents: rankedAgents,
-      monthlyBreakdown
+      monthlyBreakdown,
+      quarterlyData: quarterlyData_obj,
+      challenges: {
+        travel: travelChallenge,
+        merdeka: merdekaChallenge
+      }
     }
 
     return NextResponse.json({ success: true, data: response })
