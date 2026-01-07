@@ -32,6 +32,7 @@ import {
   Download,
   Trash2,
   Activity,
+  FileSpreadsheet,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
@@ -224,12 +225,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
       // Department-specific menu items
       switch (userDepartment) {
         case 'Marketing':
-          return [
-            ...baseMenu,
-            { href: '/dashboard/marketing/leads', label: 'Leads', icon: <Megaphone size={20} /> },
-            { href: '/dashboard/marketing/introducers', label: 'Introducers', icon: <Users2 size={20} /> },
-            { href: '/dashboard/marketing/reports', label: 'Reports', icon: <BarChart3 size={20} /> },
-          ];
+          // Marketing Manager uses Marketing Dashboard dropdown section instead
+          return baseMenu;
 
         case 'Accounts':
           return [
@@ -1494,6 +1491,30 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
                   {!isCollapsed && expandedSections.marketingDashboard && (
                     <div className="ml-6 space-y-1 border-l border-purple-800/30 pl-3">
+                      <Link
+                        href="/dashboard/marketing/performance"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/marketing/performance'
+                            ? 'bg-purple-900/30 text-white'
+                            : 'text-gray-400 hover:bg-purple-900/10 hover:text-white'
+                        }`}
+                      >
+                        <BarChart3 size={16} />
+                        <span>Performance</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/marketing/import"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/marketing/import'
+                            ? 'bg-purple-900/30 text-white'
+                            : 'text-gray-400 hover:bg-purple-900/10 hover:text-white'
+                        }`}
+                      >
+                        <FileSpreadsheet size={16} />
+                        <span>Import Data</span>
+                      </Link>
                       <Link
                         href="/dashboard/marketing/agencies"
                         onClick={handleLinkClick}
