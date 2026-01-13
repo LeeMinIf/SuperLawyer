@@ -134,6 +134,9 @@ INSERT INTO users (id, email, password, name, role, departmentId, isActive, comp
 -- Rubix Admin
 (2, 'admin@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'John Admin', 'Admin', 1, TRUE, 1),
 
+-- Rubix Partner (Managing Partner - No department, firm-wide view)
+(28, 'partner@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Robert Managing Partner', 'Partner', NULL, TRUE, 1),
+
 -- Rubix Managers (5 departments)
 (3, 'manager.hr@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Anna HR Manager', 'Manager', 1, TRUE, 1),
 (4, 'manager.marketing@rubix.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Sarah Marketing Manager', 'Manager', 2, TRUE, 1),
@@ -154,6 +157,9 @@ INSERT INTO users (id, email, password, name, role, departmentId, isActive, comp
 -- ASIAH & HISAM USERS
 -- Admin
 (14, 'admin@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Michael Admin', 'Admin', 7, TRUE, 2),
+
+-- Asiah & Hisam Partner (Managing Partner - No department, firm-wide view)
+(29, 'partner@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Catherine Managing Partner', 'Partner', NULL, TRUE, 2),
 
 -- Managers (6 departments: HR=7, Marketing=8, Conveyancing=9, Litigation=10, Accounts=11, Front Desk=12)
 (15, 'manager.hr@ahs.com', '$2b$12$0KNPKUWsSwzCvMwOktS6I.Qrtg3PKPzk.6yVHYerAI6jsv0sTfKNi', 'Linda HR Manager', 'Manager', 7, TRUE, 2),
@@ -240,92 +246,92 @@ INSERT INTO properties (id, propertyAddress, propertyType, unitNo, developerName
 -- ============================================
 -- 10. FINANCIALS (Sample data - 25 records)
 -- ============================================
-INSERT INTO financials (id, totalQuotation, legalFees, disbursement, sst, stampDuty, balanceUnpaid, paidToDate, statusPayment, companyId) VALUES
--- RUBIX FINANCIALS (1-18)
-(1, 15000.00, 8000.00, 3000.00, 480.00, 3520.00, 5000.00, 10000.00, 'Partially Paid', 1),
-(2, 25000.00, 15000.00, 5000.00, 1200.00, 3800.00, 0.00, 25000.00, 'Fully Paid', 1),
-(3, 12000.00, 7000.00, 2500.00, 570.00, 1930.00, 12000.00, 0.00, 'Unpaid', 1),
-(4, 18000.00, 10000.00, 4000.00, 840.00, 3160.00, 8000.00, 10000.00, 'Partially Paid', 1),
-(5, 20000.00, 12000.00, 4500.00, 990.00, 2510.00, 15000.00, 5000.00, 'Partially Paid', 1),
-(6, 22000.00, 13000.00, 4800.00, 1074.00, 3126.00, 0.00, 22000.00, 'Fully Paid', 1),
-(7, 35000.00, 20000.00, 7000.00, 1620.00, 6380.00, 20000.00, 15000.00, 'Partially Paid', 1),
-(8, 45000.00, 25000.00, 9000.00, 2040.00, 8960.00, 0.00, 45000.00, 'Fully Paid', 1),
-(9, 8000.00, 5000.00, 1500.00, 390.00, 1110.00, 8000.00, 0.00, 'Unpaid', 1),
-(10, 28000.00, 16000.00, 6000.00, 1320.00, 4680.00, 10000.00, 18000.00, 'Partially Paid', 1),
-(11, 10000.00, 6000.00, 2000.00, 480.00, 1520.00, 5000.00, 5000.00, 'Partially Paid', 1),
-(12, 16000.00, 9000.00, 3500.00, 750.00, 2750.00, 0.00, 16000.00, 'Fully Paid', 1),
-(13, 32000.00, 18000.00, 6500.00, 1470.00, 6030.00, 15000.00, 17000.00, 'Partially Paid', 1),
-(14, 50000.00, 28000.00, 10000.00, 2280.00, 9720.00, 0.00, 50000.00, 'Fully Paid', 1),
-(15, 75000.00, 40000.00, 15000.00, 3300.00, 16700.00, 40000.00, 35000.00, 'Partially Paid', 1),
-(16, 14000.00, 8000.00, 3000.00, 660.00, 2340.00, 14000.00, 0.00, 'Unpaid', 1),
-(17, 19000.00, 11000.00, 4000.00, 900.00, 3100.00, 8000.00, 11000.00, 'Partially Paid', 1),
-(18, 24000.00, 14000.00, 5000.00, 1140.00, 3860.00, 0.00, 24000.00, 'Fully Paid', 1),
+INSERT INTO financials (id, fileId, totalQuotation, legalFees, disbursement, sst, stampDuty, balanceUnpaid, paidToDate, statusPayment, companyId) VALUES
+-- RUBIX FINANCIALS (1-18) - fileId matches file id (1-to-1 relationship)
+(1, 1, 15000.00, 8000.00, 3000.00, 480.00, 3520.00, 5000.00, 10000.00, 'Partially Paid', 1),
+(2, 2, 25000.00, 15000.00, 5000.00, 1200.00, 3800.00, 0.00, 25000.00, 'Fully Paid', 1),
+(3, 3, 12000.00, 7000.00, 2500.00, 570.00, 1930.00, 12000.00, 0.00, 'Unpaid', 1),
+(4, 4, 18000.00, 10000.00, 4000.00, 840.00, 3160.00, 8000.00, 10000.00, 'Partially Paid', 1),
+(5, 5, 20000.00, 12000.00, 4500.00, 990.00, 2510.00, 15000.00, 5000.00, 'Partially Paid', 1),
+(6, 6, 22000.00, 13000.00, 4800.00, 1074.00, 3126.00, 0.00, 22000.00, 'Fully Paid', 1),
+(7, 7, 35000.00, 20000.00, 7000.00, 1620.00, 6380.00, 20000.00, 15000.00, 'Partially Paid', 1),
+(8, 8, 45000.00, 25000.00, 9000.00, 2040.00, 8960.00, 0.00, 45000.00, 'Fully Paid', 1),
+(9, 9, 8000.00, 5000.00, 1500.00, 390.00, 1110.00, 8000.00, 0.00, 'Unpaid', 1),
+(10, 10, 28000.00, 16000.00, 6000.00, 1320.00, 4680.00, 10000.00, 18000.00, 'Partially Paid', 1),
+(11, 11, 10000.00, 6000.00, 2000.00, 480.00, 1520.00, 5000.00, 5000.00, 'Partially Paid', 1),
+(12, 12, 16000.00, 9000.00, 3500.00, 750.00, 2750.00, 0.00, 16000.00, 'Fully Paid', 1),
+(13, 13, 32000.00, 18000.00, 6500.00, 1470.00, 6030.00, 15000.00, 17000.00, 'Partially Paid', 1),
+(14, 14, 50000.00, 28000.00, 10000.00, 2280.00, 9720.00, 0.00, 50000.00, 'Fully Paid', 1),
+(15, 15, 75000.00, 40000.00, 15000.00, 3300.00, 16700.00, 40000.00, 35000.00, 'Partially Paid', 1),
+(16, 16, 14000.00, 8000.00, 3000.00, 660.00, 2340.00, 14000.00, 0.00, 'Unpaid', 1),
+(17, 17, 19000.00, 11000.00, 4000.00, 900.00, 3100.00, 8000.00, 11000.00, 'Partially Paid', 1),
+(18, 18, 24000.00, 14000.00, 5000.00, 1140.00, 3860.00, 0.00, 24000.00, 'Fully Paid', 1),
 
--- ASIAH & HISAM FINANCIALS (19-25)
-(19, 11000.00, 6500.00, 2200.00, 522.00, 1778.00, 6000.00, 5000.00, 'Partially Paid', 2),
-(20, 17000.00, 10000.00, 3500.00, 810.00, 2690.00, 0.00, 17000.00, 'Fully Paid', 2),
-(21, 30000.00, 17000.00, 6500.00, 1410.00, 5090.00, 15000.00, 15000.00, 'Partially Paid', 2),
-(22, 42000.00, 24000.00, 8500.00, 1950.00, 7550.00, 0.00, 42000.00, 'Fully Paid', 2),
-(23, 65000.00, 35000.00, 13000.00, 2880.00, 14120.00, 30000.00, 35000.00, 'Partially Paid', 2),
-(24, 13000.00, 7500.00, 2800.00, 618.00, 2082.00, 7000.00, 6000.00, 'Partially Paid', 2),
-(25, 21000.00, 12000.00, 4500.00, 990.00, 3510.00, 0.00, 21000.00, 'Fully Paid', 2);
+-- ASIAH & HISAM FINANCIALS (19-25) - fileId matches file id (1-to-1 relationship)
+(19, 19, 11000.00, 6500.00, 2200.00, 522.00, 1778.00, 6000.00, 5000.00, 'Partially Paid', 2),
+(20, 20, 17000.00, 10000.00, 3500.00, 810.00, 2690.00, 0.00, 17000.00, 'Fully Paid', 2),
+(21, 21, 30000.00, 17000.00, 6500.00, 1410.00, 5090.00, 15000.00, 15000.00, 'Partially Paid', 2),
+(22, 22, 42000.00, 24000.00, 8500.00, 1950.00, 7550.00, 0.00, 42000.00, 'Fully Paid', 2),
+(23, 23, 65000.00, 35000.00, 13000.00, 2880.00, 14120.00, 30000.00, 35000.00, 'Partially Paid', 2),
+(24, 24, 13000.00, 7500.00, 2800.00, 618.00, 2082.00, 7000.00, 6000.00, 'Partially Paid', 2),
+(25, 25, 21000.00, 12000.00, 4500.00, 990.00, 3510.00, 0.00, 21000.00, 'Fully Paid', 2);
 
 -- ============================================
 -- 11. FILES (Comprehensive - All file types for both companies)
 -- ============================================
-INSERT INTO files (id, refNumber, fileType, picId, dof, handoverDate, fileStatus, department, year, clientId, propertyId, financialId, pairingFile, actingFor, bank, bankBranch, agentBanker, agencyBank, loanSolicitor, purchaserSolicitor, vendorSolicitor, dateReceivedLI, dateClosedFile, spaDate, completionDate, estimatedCompDate, companyId) VALUES
+INSERT INTO files (id, refNumber, fileType, picId, dof, handoverDate, fileStatus, department, year, clientId, propertyId, pairingFile, actingFor, bank, bankBranch, agentBanker, agencyBank, loanSolicitor, purchaserSolicitor, vendorSolicitor, dateReceivedLI, dateClosedFile, spaDate, completionDate, estimatedCompDate, companyId) VALUES
 -- RUBIX FILES (1-18) - All file types with PICs assigned
--- SPA Files (Conveyancing Department)
-(1, 'RBX/SPA/2025/01/001', 'SPA', 11, '2025-01-15 10:00:00', '2025-01-20 14:00:00', 'In Progress', 'Conveyancing', 2025, 1, 1, 1, 'RBX/LOAN/2025/01/001', 'Purchaser', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Solicitors', '2025-01-18 09:00:00', NULL, '2025-02-01', '2025-06-01', '2025-05-30', 1),
-(2, 'RBX/SPA/2025/02/001', 'SPA', 26, '2025-02-20 09:00:00', '2025-02-25 10:00:00', 'In Progress', 'Conveyancing', 2025, 6, 6, 6, 'RBX/LOAN/2025/02/001', 'Purchaser', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. ABC Solicitors', '2025-02-22 11:00:00', NULL, '2025-03-15', '2025-07-15', '2025-07-10', 1),
-(3, 'RBX/SPA/2025/03/001', 'SPA', 27, '2025-03-10 08:30:00', '2025-03-15 09:00:00', 'Completed', 'Conveyancing', 2025, 11, 11, 11, NULL, 'Purchaser & Vendor', 'Hong Leong Bank', 'KL Branch', 'David Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. XYZ Lawyers', '2025-03-12 10:00:00', '2025-06-20 14:00:00', '2025-04-01', '2025-06-20', '2025-06-15', 1),
+-- SPA Files (Conveyancing Department) - financialId removed, use financials.fileId instead
+(1, 'RBX/SPA/2025/01/001', 'SPA','2025-01-15 10:00:00', '2025-01-20 14:00:00', 'In Progress', 'Conveyancing', 2025, 1, 1, 'RBX/LOAN/2025/01/001', 'Purchaser', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Solicitors', '2025-01-18 09:00:00', NULL, '2025-02-01', '2025-06-01', '2025-05-30', 1),
+(2, 'RBX/SPA/2025/02/001', 'SPA','2025-02-20 09:00:00', '2025-02-25 10:00:00', 'In Progress', 'Conveyancing', 2025, 6, 6, 'RBX/LOAN/2025/02/001', 'Purchaser', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. ABC Solicitors', '2025-02-22 11:00:00', NULL, '2025-03-15', '2025-07-15', '2025-07-10', 1),
+(3, 'RBX/SPA/2025/03/001', 'SPA', 27, '2025-03-10 08:30:00', '2025-03-15 09:00:00', 'Completed', 'Conveyancing', 2025, 11,NULL, 'Purchaser & Vendor', 'Hong Leong Bank', 'KL Branch', 'David Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. XYZ Lawyers', '2025-03-12 10:00:00', '2025-06-20 14:00:00', '2025-04-01', '2025-06-20', '2025-06-15', 1),
 
 -- LOAN Files (Conveyancing Department)
-(4, 'RBX/LOAN/2025/01/001', 'LOAN', 11, '2025-01-15 11:00:00', '2025-01-20 15:00:00', 'In Progress', 'Conveyancing', 2025, 1, 1, 2, 'RBX/SPA/2025/01/001', 'Bank', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', 'Messrs. Bank Panel Solicitors', NULL, NULL, '2025-01-19 10:00:00', NULL, NULL, NULL, NULL, 1),
-(5, 'RBX/LOAN/2025/02/001', 'LOAN', 26, '2025-02-20 10:00:00', '2025-02-25 11:00:00', 'In Progress', 'Conveyancing', 2025, 6, 6, 7, 'RBX/SPA/2025/02/001', 'Bank', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', 'CIMB Islamic', 'Messrs. CIMB Panel', NULL, NULL, '2025-02-23 09:00:00', NULL, NULL, NULL, NULL, 1),
-(6, 'RBX/LOAN/2025/04/001', 'LOAN', 27, '2025-04-05 09:30:00', '2025-04-10 10:00:00', 'In Progress', 'Conveyancing', 2025, 14, 14, 14, NULL, 'Bank', 'RHB Bank', 'Bangsar Branch', 'Emily Banker', NULL, 'Messrs. RHB Panel Law', NULL, NULL, '2025-04-08 11:00:00', NULL, NULL, NULL, NULL, 1),
+(4, 'RBX/LOAN/2025/01/001', 'LOAN','2025-01-15 11:00:00', '2025-01-20 15:00:00', 'In Progress', 'Conveyancing', 2025, 1, 1, 2, 'RBX/SPA/2025/01/001', 'Bank', 'Maybank', 'KLCC Branch', 'Ahmad Banker', 'Maybank Islamic', 'Messrs. Bank Panel Solicitors', NULL, NULL, '2025-01-19 10:00:00', NULL, NULL, NULL, NULL, 1),
+(5, 'RBX/LOAN/2025/02/001', 'LOAN','2025-02-20 10:00:00', '2025-02-25 11:00:00', 'In Progress', 'Conveyancing', 2025, 6, 6, 7, 'RBX/SPA/2025/02/001', 'Bank', 'CIMB Bank', 'Mid Valley Branch', 'Sarah Banker', 'CIMB Islamic', 'Messrs. CIMB Panel', NULL, NULL, '2025-02-23 09:00:00', NULL, NULL, NULL, NULL, 1),
+(6, 'RBX/LOAN/2025/04/001', 'LOAN', 27, '2025-04-05 09:30:00', '2025-04-10 10:00:00', 'In Progress', 'Conveyancing', 2025, 14, 14,NULL, 'Bank', 'RHB Bank', 'Bangsar Branch', 'Emily Banker', NULL, 'Messrs. RHB Panel Law', NULL, NULL, '2025-04-08 11:00:00', NULL, NULL, NULL, NULL, 1),
 
 -- POT Files (Conveyancing Department)
-(7, 'RBX/POT/2025/02/001', 'POT', 11, '2025-02-10 09:00:00', '2025-02-12 10:00:00', 'In Progress', 'Conveyancing', 2025, 2, 2, 3, NULL, 'Purchaser & Vendor', 'CIMB Bank', 'Bangsar Branch', 'Siti Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Law Firm', '2025-02-15 11:00:00', NULL, '2025-03-01', '2025-08-01', '2025-07-30', 1),
-(8, 'RBX/POT/2025/03/001', 'POT', 26, '2025-03-20 08:00:00', '2025-03-25 09:00:00', 'In Progress', 'Conveyancing', 2025, 7, 7, 8, NULL, 'Purchaser', 'Public Bank', 'Wangsa Maju Branch', 'Kumar Agent', NULL, NULL, 'Messrs. Rubix Legal', NULL, '2025-03-22 10:00:00', NULL, '2025-04-15', '2025-09-15', '2025-09-10', 1),
+(7, 'RBX/POT/2025/02/001', 'POT', 11, '2025-02-10 09:00:00', '2025-02-12 10:00:00', 'In Progress', 'Conveyancing', 2025, 2, 2,NULL, 'Purchaser & Vendor', 'CIMB Bank', 'Bangsar Branch', 'Siti Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Vendor Law Firm', '2025-02-15 11:00:00', NULL, '2025-03-01', '2025-08-01', '2025-07-30', 1),
+(8, 'RBX/POT/2025/03/001', 'POT', 26, '2025-03-20 08:00:00', '2025-03-25 09:00:00', 'In Progress', 'Conveyancing', 2025, 7, 7,NULL, 'Purchaser', 'Public Bank', 'Wangsa Maju Branch', 'Kumar Agent', NULL, NULL, 'Messrs. Rubix Legal', NULL, '2025-03-22 10:00:00', NULL, '2025-04-15', '2025-09-15', '2025-09-10', 1),
 
 -- POC Files (Conveyancing Department)
-(9, 'RBX/POC/2025/01/001', 'POC', 27, '2025-01-25 10:00:00', '2025-01-30 11:00:00', 'Completed', 'Conveyancing', 2025, 3, 3, 4, NULL, 'Bank', 'AmBank', 'Subang Branch', 'Lina Officer', NULL, 'Messrs. AmBank Panel', NULL, NULL, '2025-01-28 09:00:00', '2025-05-10 15:00:00', NULL, '2025-05-10', '2025-05-05', 1),
-(10, 'RBX/POC/2025/04/001', 'POC', 11, '2025-04-15 09:00:00', '2025-04-20 10:00:00', 'In Progress', 'Conveyancing', 2025, 9, 9, 10, NULL, 'Bank', 'Bank Islam', 'Shah Alam Branch', 'Fatimah Agent', NULL, 'Messrs. Bank Islam Panel', NULL, NULL, '2025-04-18 11:00:00', NULL, NULL, '2025-10-15', '2025-10-10', 1),
+(9, 'RBX/POC/2025/01/001', 'POC', 27, '2025-01-25 10:00:00', '2025-01-30 11:00:00', 'Completed', 'Conveyancing', 2025, 3, 3,NULL, 'Bank', 'AmBank', 'Subang Branch', 'Lina Officer', NULL, 'Messrs. AmBank Panel', NULL, NULL, '2025-01-28 09:00:00', '2025-05-10 15:00:00', NULL, '2025-05-10', '2025-05-05', 1),
+(10, 'RBX/POC/2025/04/001', 'POC', 11, '2025-04-15 09:00:00', '2025-04-20 10:00:00', 'In Progress', 'Conveyancing', 2025, 9, 9,NULL, 'Bank', 'Bank Islam', 'Shah Alam Branch', 'Fatimah Agent', NULL, 'Messrs. Bank Islam Panel', NULL, NULL, '2025-04-18 11:00:00', NULL, NULL, '2025-10-15', '2025-10-10', 1),
 
 -- Developer Files (Conveyancing Department)
-(11, 'RBX/DEV/2025/04/001', 'Developer', 26, '2025-04-01 10:00:00', '2025-04-03 11:00:00', 'In Progress', 'Conveyancing', 2025, 4, 4, 5, NULL, 'Developer', 'Public Bank', 'Mont Kiara Branch', 'Kumar Officer', NULL, NULL, NULL, 'Messrs. Developer Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
-(12, 'RBX/DEV/2025/05/001', 'Developer', 27, '2025-05-10 08:00:00', '2025-05-15 09:00:00', 'In Progress', 'Conveyancing', 2025, 8, 8, 9, NULL, 'Developer', 'Maybank', 'TTDI Branch', 'Hassan Dev Manager', NULL, NULL, NULL, 'Messrs. EcoWorld Legal', NULL, NULL, NULL, NULL, NULL, 1),
-(13, 'RBX/DEV/2025/06/001', 'Developer', 11, '2025-06-01 09:00:00', '2025-06-05 10:00:00', 'In Progress', 'Conveyancing', 2025, 13, 13, 13, NULL, 'Developer', 'RHB Bank', 'Kota Kemuning Branch', 'Ali Dev Officer', NULL, NULL, NULL, 'Messrs. Gamuda Legal Panel', NULL, NULL, NULL, NULL, NULL, 1),
+(11, 'RBX/DEV/2025/04/001', 'Developer', 26, '2025-04-01 10:00:00', '2025-04-03 11:00:00', 'In Progress', 'Conveyancing', 2025, 4, 4,NULL, 'Developer', 'Public Bank', 'Mont Kiara Branch', 'Kumar Officer', NULL, NULL, NULL, 'Messrs. Developer Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
+(12, 'RBX/DEV/2025/05/001', 'Developer', 27, '2025-05-10 08:00:00', '2025-05-15 09:00:00', 'In Progress', 'Conveyancing', 2025, 8, 8,NULL, 'Developer', 'Maybank', 'TTDI Branch', 'Hassan Dev Manager', NULL, NULL, NULL, 'Messrs. EcoWorld Legal', NULL, NULL, NULL, NULL, NULL, 1),
+(13, 'RBX/DEV/2025/06/001', 'Developer', 11, '2025-06-01 09:00:00', '2025-06-05 10:00:00', 'In Progress', 'Conveyancing', 2025, 13, 13,NULL, 'Developer', 'RHB Bank', 'Kota Kemuning Branch', 'Ali Dev Officer', NULL, NULL, NULL, 'Messrs. Gamuda Legal Panel', NULL, NULL, NULL, NULL, NULL, 1),
 
 -- Litigation Files (Litigation Department)
-(14, 'RBX/LIT/2025/03/001', 'Litigation', 12, '2025-03-05 08:00:00', '2025-03-07 09:00:00', 'In Progress', 'Litigation', 2025, 3, NULL, 12, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Opponent Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
-(15, 'RBX/LIT/2025/04/001', 'Litigation', 12, '2025-04-20 10:00:00', '2025-04-25 11:00:00', 'In Progress', 'Litigation', 2025, 10, NULL, 16, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Defendant Lawyers', NULL, NULL, NULL, NULL, NULL, 1),
-(16, 'RBX/LIT/2025/05/001', 'Litigation', 12, '2025-05-15 09:00:00', '2025-05-20 10:00:00', 'In Progress', 'Litigation', 2025, 12, NULL, 17, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Respondent Attorneys', NULL, NULL, NULL, NULL, NULL, 1),
+(14, 'RBX/LIT/2025/03/001', 'Litigation', 12, '2025-03-05 08:00:00', '2025-03-07 09:00:00', 'In Progress', 'Litigation', 2025,NULL, 12, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Opponent Solicitors', NULL, NULL, NULL, NULL, NULL, 1),
+(15, 'RBX/LIT/2025/04/001', 'Litigation', 12, '2025-04-20 10:00:00', '2025-04-25 11:00:00', 'In Progress', 'Litigation', 2025,NULL, 16, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Defendant Lawyers', NULL, NULL, NULL, NULL, NULL, 1),
+(16, 'RBX/LIT/2025/05/001', 'Litigation', 12, '2025-05-15 09:00:00', '2025-05-20 10:00:00', 'In Progress', 'Litigation', 2025,NULL, 17, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Respondent Attorneys', NULL, NULL, NULL, NULL, NULL, 1),
 
 -- Additional files for variety
-(17, 'RBX/SPA/2025/06/001', 'SPA', 11, '2025-06-10 10:00:00', '2025-06-15 11:00:00', 'In Progress', 'Conveyancing', 2025, 15, 15, 15, NULL, 'Purchaser', 'Affin Bank', 'Shah Alam Branch', 'Nora Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Seller Solicitors', '2025-06-12 09:00:00', NULL, '2025-07-01', '2025-12-01', '2025-11-25', 1),
-(18, 'RBX/POT/2025/07/001', 'POT', 27, '2025-07-01 09:00:00', '2025-07-05 10:00:00', 'In Progress', 'Conveyancing', 2025, 5, 5, 18, NULL, 'Purchaser', 'Bank Muamalat', 'Subang Branch', 'Zainab Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Transfer Lawyers', '2025-07-03 11:00:00', NULL, '2025-08-01', '2025-01-01', '2025-12-25', 1),
+(17, 'RBX/SPA/2025/06/001', 'SPA', 11, '2025-06-10 10:00:00', '2025-06-15 11:00:00', 'In Progress', 'Conveyancing', 2025, 15, 15,NULL, 'Purchaser', 'Affin Bank', 'Shah Alam Branch', 'Nora Agent', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Seller Solicitors', '2025-06-12 09:00:00', NULL, '2025-07-01', '2025-12-01', '2025-11-25', 1),
+(18, 'RBX/POT/2025/07/001', 'POT', 27, '2025-07-01 09:00:00', '2025-07-05 10:00:00', 'In Progress', 'Conveyancing', 2025, 5, 5,NULL, 'Purchaser', 'Bank Muamalat', 'Subang Branch', 'Zainab Officer', NULL, NULL, 'Messrs. Rubix Legal', 'Messrs. Transfer Lawyers', '2025-07-03 11:00:00', NULL, '2025-08-01', '2025-01-01', '2025-12-25', 1),
 
 -- ASIAH & HISAM FILES (19-25) - All file types
 -- SPA Files
-(19, 'AHS/SPA/2025/02/001', 'SPA', 22, '2025-02-15 09:00:00', '2025-02-20 10:00:00', 'In Progress', 'Conveyancing', 2025, 16, 16, 19, 'AHS/LOAN/2025/02/001', 'Purchaser', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Seller Solicitors', '2025-02-18 11:00:00', NULL, '2025-03-10', '2025-07-10', '2025-07-05', 2),
-(20, 'AHS/SPA/2025/03/001', 'SPA', 22, '2025-03-25 08:00:00', '2025-03-30 09:00:00', 'In Progress', 'Conveyancing', 2025, 20, 17, 20, NULL, 'Purchaser & Vendor', 'RHB Bank', 'PJ Branch', 'Michelle Agent', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Vendor Lawyers', '2025-03-28 10:00:00', NULL, '2025-04-20', '2025-08-20', '2025-08-15', 2),
+(19, 'AHS/SPA/2025/02/001', 'SPA','2025-02-15 09:00:00', '2025-02-20 10:00:00', 'In Progress', 'Conveyancing', 2025, 16, 16, 19, 'AHS/LOAN/2025/02/001', 'Purchaser', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Seller Solicitors', '2025-02-18 11:00:00', NULL, '2025-03-10', '2025-07-10', '2025-07-05', 2),
+(20, 'AHS/SPA/2025/03/001', 'SPA', 22, '2025-03-25 08:00:00', '2025-03-30 09:00:00', 'In Progress', 'Conveyancing', 2025, 20, 17,NULL, 'Purchaser & Vendor', 'RHB Bank', 'PJ Branch', 'Michelle Agent', NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Vendor Lawyers', '2025-03-28 10:00:00', NULL, '2025-04-20', '2025-08-20', '2025-08-15', 2),
 
 -- LOAN Files
-(21, 'AHS/LOAN/2025/02/001', 'LOAN', 22, '2025-02-15 10:00:00', '2025-02-20 11:00:00', 'In Progress', 'Conveyancing', 2025, 16, 16, 21, 'AHS/SPA/2025/02/001', 'Bank', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', 'Hong Leong Islamic', 'Messrs. HLB Panel', NULL, NULL, '2025-02-19 09:00:00', NULL, NULL, NULL, NULL, 2),
+(21, 'AHS/LOAN/2025/02/001', 'LOAN','2025-02-15 10:00:00', '2025-02-20 11:00:00', 'In Progress', 'Conveyancing', 2025, 16, 16, 21, 'AHS/SPA/2025/02/001', 'Bank', 'Hong Leong Bank', 'Sunway Branch', 'Jason Banker', 'Hong Leong Islamic', 'Messrs. HLB Panel', NULL, NULL, '2025-02-19 09:00:00', NULL, NULL, NULL, NULL, 2),
 
 -- POT Files
-(22, 'AHS/POT/2025/04/001', 'POT', 22, '2025-04-10 09:00:00', '2025-04-15 10:00:00', 'In Progress', 'Conveyancing', 2025, 18, 18, 22, NULL, 'Purchaser', 'Maybank', 'Kelana Jaya Branch', 'Ahmad Agent', NULL, NULL, 'Messrs. Asiah & Hisam', NULL, '2025-04-12 11:00:00', NULL, '2025-05-05', '2025-10-05', '2025-10-01', 2),
+(22, 'AHS/POT/2025/04/001', 'POT', 22, '2025-04-10 09:00:00', '2025-04-15 10:00:00', 'In Progress', 'Conveyancing', 2025, 18, 18,NULL, 'Purchaser', 'Maybank', 'Kelana Jaya Branch', 'Ahmad Agent', NULL, NULL, 'Messrs. Asiah & Hisam', NULL, '2025-04-12 11:00:00', NULL, '2025-05-05', '2025-10-05', '2025-10-01', 2),
 
 -- POC Files
-(23, 'AHS/POC/2025/05/001', 'POC', 22, '2025-05-20 10:00:00', '2025-05-25 11:00:00', 'In Progress', 'Conveyancing', 2025, 22, 19, 23, NULL, 'Bank', 'CIMB Bank', 'Paramount Branch', 'Siti Banker', NULL, 'Messrs. CIMB Panel Law', NULL, NULL, '2025-05-23 09:00:00', NULL, NULL, '2025-11-20', '2025-11-15', 2),
+(23, 'AHS/POC/2025/05/001', 'POC', 22, '2025-05-20 10:00:00', '2025-05-25 11:00:00', 'In Progress', 'Conveyancing', 2025, 22, 19,NULL, 'Bank', 'CIMB Bank', 'Paramount Branch', 'Siti Banker', NULL, 'Messrs. CIMB Panel Law', NULL, NULL, '2025-05-23 09:00:00', NULL, NULL, '2025-11-20', '2025-11-15', 2),
 
 -- Developer Files
-(24, 'AHS/DEV/2025/06/001', 'Developer', 22, '2025-06-15 08:00:00', '2025-06-20 09:00:00', 'In Progress', 'Conveyancing', 2025, 25, 20, 24, NULL, 'Developer', 'Public Bank', 'Bandar Utama Branch', 'Kumar Dev Manager', NULL, NULL, NULL, 'Messrs. Developer Panel', NULL, NULL, NULL, NULL, NULL, 2),
+(24, 'AHS/DEV/2025/06/001', 'Developer', 22, '2025-06-15 08:00:00', '2025-06-20 09:00:00', 'In Progress', 'Conveyancing', 2025, 25, 20,NULL, 'Developer', 'Public Bank', 'Bandar Utama Branch', 'Kumar Dev Manager', NULL, NULL, NULL, 'Messrs. Developer Panel', NULL, NULL, NULL, NULL, NULL, 2),
 
 -- Litigation Files
-(25, 'AHS/LIT/2025/05/001', 'Litigation', 23, '2025-05-10 09:00:00', '2025-05-15 10:00:00', 'In Progress', 'Litigation', 2025, 19, NULL, 25, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Defense Attorneys', NULL, NULL, NULL, NULL, NULL, 2);
+(25, 'AHS/LIT/2025/05/001', 'Litigation', 23, '2025-05-10 09:00:00', '2025-05-15 10:00:00', 'In Progress', 'Litigation', 2025,NULL, 25, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'Messrs. Asiah & Hisam', 'Messrs. Defense Attorneys', NULL, NULL, NULL, NULL, NULL, 2);
 
 -- ============================================
 -- 12. STAGE MASTERS (Following docs/stage.md structure)
@@ -676,9 +682,9 @@ INSERT INTO challenge_results (id, challengeId, participantType, agencyId, agent
 (10, 3, 'agent', NULL, 5, 8, 6, 5, 78000.00, 3, 78000.00),
 
 -- RUBIX Q2 Stamping Challenge - Agencies
-(11, 4, 'agency', 1, NULL, 25, 20, 15, 250000.00, 1, 15.00),
-(12, 4, 'agency', 2, NULL, 18, 15, 12, 180000.00, 2, 12.00),
-(13, 4, 'agency', 3, NULL, 15, 12, 10, 150000.00, 3, 10.00),
+(11, 4, 'agency',NULL, 25, 20, 15, 250000.00, 1, 15.00),
+(12, 4, 'agency',NULL, 18, 15, 12, 180000.00, 2, 12.00),
+(13, 4, 'agency',NULL, 15, 12, 10, 150000.00, 3, 10.00),
 
 -- ASIAH & HISAM Q1 Challenge Results
 (14, 5, 'agent', NULL, 6, 16, 12, 10, 160000.00, 1, 16.00),
@@ -686,8 +692,8 @@ INSERT INTO challenge_results (id, challengeId, participantType, agencyId, agent
 (16, 5, 'agent', NULL, 8, 9, 7, 6, 90000.00, 3, 9.00),
 
 -- ASIAH & HISAM Revenue Challenge - Agencies
-(17, 7, 'agency', 6, NULL, 10, 8, 6, 100000.00, 1, 100000.00),
-(18, 7, 'agency', 7, NULL, 7, 6, 5, 70000.00, 2, 70000.00);
+(17, 7, 'agency',NULL, 10, 8, 6, 100000.00, 1, 100000.00),
+(18, 7, 'agency',NULL, 7, 6, 5, 70000.00, 2, 70000.00);
 
 -- Update files with agency and agent relationships
 UPDATE files SET agencyId = 1, agentId = 1 WHERE id IN (1, 4);

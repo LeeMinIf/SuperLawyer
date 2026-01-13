@@ -27,9 +27,11 @@ export default async function DashboardPage() {
     redirect('/dashboard/superadmin')
   }
 
+  // Note: Partners can access this page as "Company Overview"
+  // Their default landing page is /dashboard/partner, but they can view this for detailed company stats
 
   // Ensure companyId is a valid number
-  if (!session?.user?.companyId) {
+  if (!session?.user?.companyId && session?.user?.role !== 'SuperAdmin') {
     return <div>Error: No company associated with user</div>
   }
 

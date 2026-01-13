@@ -150,11 +150,14 @@ CREATE TABLE departments (
   headOfDepartment VARCHAR(255),
   color VARCHAR(50),
   companyId INT NOT NULL,
+  deletedAt DATETIME NULL COMMENT 'Soft delete timestamp',
+  deletedBy INT NULL COMMENT 'User who deleted this department',
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
   UNIQUE KEY unique_company_department (companyId, name),
-  INDEX idx_companyId (companyId)
+  INDEX idx_companyId (companyId),
+  INDEX idx_deletedAt (deletedAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- User table (authentication & RBAC)
@@ -164,11 +167,13 @@ CREATE TABLE users (
   password VARCHAR(255) NOT NULL COMMENT 'bcrypt hashed',
   name VARCHAR(255) NOT NULL,
   profilePicture VARCHAR(500) NULL COMMENT 'URL or path to profile picture',
-  role VARCHAR(50) NOT NULL COMMENT 'SuperAdmin, Admin, Manager, PIC, User',
+  role VARCHAR(50) NOT NULL COMMENT 'SuperAdmin, Admin, Partner, Manager, PIC, User',
   departmentId INT,
   isActive BOOLEAN DEFAULT TRUE,
   lastActivity DATETIME,
   companyId INT COMMENT 'Nullable for SuperAdmin',
+  deletedAt DATETIME NULL COMMENT 'Soft delete timestamp',
+  deletedBy INT NULL COMMENT 'User who deleted this user',
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
@@ -176,7 +181,8 @@ CREATE TABLE users (
   INDEX idx_companyId (companyId),
   INDEX idx_email (email),
   INDEX idx_role (role),
-  INDEX idx_departmentId (departmentId)
+  INDEX idx_departmentId (departmentId),
+  INDEX idx_deletedAt (deletedAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- ============================================
@@ -230,6 +236,7 @@ CREATE TABLE properties (
 -- Financial table
 CREATE TABLE financials (
   id INT PRIMARY KEY AUTO_INCREMENT,
+  fileId INT UNIQUE COMMENT 'One-to-one relationship with files table',
   totalQuotation DECIMAL(15, 2),
   legalFees DECIMAL(15, 2),
   subsidiaryFees DECIMAL(15, 2),
@@ -241,10 +248,15 @@ CREATE TABLE financials (
   statusPayment VARCHAR(100),
   remarks TEXT,
   companyId INT NOT NULL,
+  deletedAt DATETIME NULL COMMENT 'Soft delete timestamp',
+  deletedBy INT NULL COMMENT 'User who deleted this financial record',
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
-  INDEX idx_companyId (companyId)
+  FOREIGN KEY (deletedBy) REFERENCES users(id) ON DELETE SET NULL,
+  INDEX idx_companyId (companyId),
+  INDEX idx_fileId (fileId),
+  INDEX idx_deletedAt (deletedAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Stage Master table (stage definitions) - Created BEFORE files table
@@ -428,7 +440,6 @@ CREATE TABLE files (
   currentStageId INT,
   clientId INT NOT NULL,
   propertyId INT,
-  financialId INT UNIQUE,
   companyId INT NOT NULL,
   lawFirmId INT COMMENT 'Reference to law firm handling this file',
   branchId INT COMMENT 'Reference to branch handling this file',
@@ -438,7 +449,6 @@ CREATE TABLE files (
 
   FOREIGN KEY (clientId) REFERENCES clients(id) ON DELETE CASCADE,
   FOREIGN KEY (currentStageId) REFERENCES stage_masters(id),
-  FOREIGN KEY (financialId) REFERENCES financials(id),
   FOREIGN KEY (propertyId) REFERENCES properties(id),
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
   FOREIGN KEY (picId) REFERENCES users(id) ON DELETE SET NULL,
@@ -467,6 +477,10 @@ CREATE TABLE files (
   INDEX idx_projectName (projectName)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+-- Add foreign key constraint to financials table (now that files table exists)
+ALTER TABLE financials
+ADD FOREIGN KEY (fileId) REFERENCES files(id) ON DELETE CASCADE;
+
 -- File Stage table (stage progress tracking)
 CREATE TABLE file_stages (
   id INT PRIMARY KEY AUTO_INCREMENT,
@@ -479,15 +493,19 @@ CREATE TABLE file_stages (
   status VARCHAR(100) COMMENT 'Pending, Completed, In Progress, Overdue',
   requiresApproval BOOLEAN DEFAULT FALSE COMMENT 'If true, stage submission requires manager approval',
   companyId INT NOT NULL,
+  deletedAt DATETIME NULL COMMENT 'Soft delete timestamp',
+  deletedBy INT NULL COMMENT 'User who deleted this stage',
   createdAt DATETIME DEFAULT CURRENT_TIMESTAMP,
   updatedAt DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
   FOREIGN KEY (fileId) REFERENCES files(id) ON DELETE CASCADE,
   FOREIGN KEY (stageId) REFERENCES stage_masters(id) ON DELETE CASCADE,
   FOREIGN KEY (companyId) REFERENCES companies(id) ON DELETE CASCADE,
+  FOREIGN KEY (deletedBy) REFERENCES users(id) ON DELETE SET NULL,
   INDEX idx_fileId (fileId),
   INDEX idx_stageId (stageId),
   INDEX idx_companyId (companyId),
-  INDEX idx_submittedDate (submittedDate)
+  INDEX idx_submittedDate (submittedDate),
+  INDEX idx_deletedAt (deletedAt)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- Stage Submissions table (PIC submit stages for Manager approval)

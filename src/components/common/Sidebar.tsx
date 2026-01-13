@@ -58,9 +58,10 @@ interface SidebarStats {
 
 export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) {
   const pathname = usePathname();
-  const { data: session } = useSession();
+  const { data: session, status } = useSession();
   const [stats, setStats] = useState<SidebarStats>({ files: 0, clients: 0, stages: 0, history: 0 });
   const [searchQuery, setSearchQuery] = useState<string>('');
+  const isLoading = status === 'loading';
 
   // Dropdown state management
   const [expandedSections, setExpandedSections] = useState<{ [key: string]: boolean }>({
@@ -193,6 +194,22 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
 
   // Helper function to get menu items based on role
   const getMenuItemsByRole = (): SidebarItem[] => {
+    // Partner Role - Managing Partner / Boss View
+    // Partners need high-level strategic overview, not operational details
+    // NO file management, NO data entry, ONLY analytics and insights
+    // Main dashboard shows: KPI Cards + Department Performance + Team Accountability
+    // Detailed sections moved to separate pages for focused analysis
+    if (userRole === 'Partner') {
+      return [
+        { href: '/dashboard/partner', label: 'Partner Dashboard', icon: <Crown size={20} /> },
+        { href: '/dashboard/partner/financial', label: 'Financial Analysis', icon: <DollarSign size={20} /> },
+        { href: '/dashboard/partner/risk', label: 'Risk & Compliance', icon: <AlertCircle size={20} /> },
+        { href: '/dashboard/partner/marketing', label: 'Marketing & Growth', icon: <TrendingUp size={20} /> },
+        { href: '/dashboard/partner/reports', label: 'Board Reports', icon: <FileText size={20} /> },
+        { href: '/dashboard', label: 'Company Overview', icon: <LayoutDashboard size={20} /> },
+      ];
+    }
+
     // User Role = Front Desk ONLY (Data Entry)
     // Note: All "User" role users are Front Desk staff
     // Front Desk users will have a dropdown menu, so return empty array here
@@ -408,9 +425,23 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   Main Menu
                 </h2>
               )}
-              <nav className="space-y-1">
-                {/* Dashboard - Always visible */}
-                {matchesSearch('Dashboard') && (
+
+              {/* Loading skeleton while session loads */}
+              {isLoading ? (
+                <nav className="space-y-1">
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <div
+                      key={i}
+                      className="px-3 py-2.5 rounded-lg bg-gray-800/30 animate-pulse"
+                    >
+                      <div className="h-5 bg-gray-700 rounded w-3/4"></div>
+                    </div>
+                  ))}
+                </nav>
+              ) : (
+                <nav className="space-y-1">
+                  {/* Dashboard - Always visible (except for Partner role which has its own menu) */}
+                  {userRole !== 'Partner' && matchesSearch('Dashboard') && (
                   <Link
                     suppressHydrationWarning
                     href="/dashboard"
@@ -773,8 +804,37 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
-                {/* File Management Dropdown - Hide for Manager, User, and SuperAdmin roles */}
-                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'SuperAdmin' && sectionHasMatches(['All Files', 'My Files', 'New File', 'Stages', 'Update Stages', 'Stage List']) && (
+                {/* Partner Role - Render Partner-specific menu items */}
+                {userRole === 'Partner' && menuItems.map((item, index) => (
+                  <Link
+                    key={index}
+                    href={item.href}
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      isActive(item.href)
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={isActive(item.href) ? 'text-blue-500' : ''}>
+                      {item.icon}
+                    </span>
+                    {!isCollapsed && <span className="flex-1">{item.label}</span>}
+                    {item.badge && item.badge > 0 && !isCollapsed && (
+                      <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                        {item.badge}
+                      </span>
+                    )}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        {item.label}
+                      </div>
+                    )}
+                  </Link>
+                ))}
+
+                {/* File Management Dropdown - Hide for Manager, User, Partner, and SuperAdmin roles */}
+                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'Partner' && userRole !== 'SuperAdmin' && sectionHasMatches(['All Files', 'My Files', 'New File', 'Stages', 'Update Stages', 'Stage List']) && (
                   <>
                     <button
                       onClick={() => !isCollapsed && toggleSection('fileManagement')}
@@ -979,8 +1039,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
-                {/* Data Management Dropdown - Hide for Manager, User, and SuperAdmin roles */}
-                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'SuperAdmin' && sectionHasMatches(['Clients', 'Property', 'Financial']) && (
+                {/* Data Management Dropdown - Hide for Manager, User, Partner, and SuperAdmin roles */}
+                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'Partner' && userRole !== 'SuperAdmin' && sectionHasMatches(['Clients', 'Property', 'Financial']) && (
                   <>
                     <button
                       onClick={() => !isCollapsed && toggleSection('dataManagement')}
@@ -1117,6 +1177,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                 )}
 
               </nav>
+              )}
             </div>
 
             {/* Admin Panel Section - Collapsible Dropdown (Admin Only, NOT SuperAdmin) */}
@@ -1649,8 +1710,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               </div>
             )}
 
-            {/* Settings */}
-            {matchesSearch('Settings') && (
+            {/* Settings - Show for all roles */}
+            {!isLoading && matchesSearch('Settings') && (
               <div>
                 {!isCollapsed && isCollapsed && (
                   <div className="h-px bg-gray-800 my-3"></div>
