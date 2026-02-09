@@ -36,15 +36,6 @@ export default async function PartnerMarketingPage() {
         </Link>
       </div>
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Marketing & Growth Summary</h1>
-          <p className="text-muted-foreground">
-            Track lead sources, introducers, and conversion performance
-          </p>
-        </div>
-      </div>
-
       {/* Marketing Growth Summary Component */}
       <MarketingGrowthSummary />
     </div>

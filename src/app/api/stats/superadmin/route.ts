@@ -58,7 +58,7 @@ export async function GET(req: NextRequest) {
       queryOne<{ total: number }>(`
         SELECT COALESCE(SUM(financials.paidToDate), 0) as total
         FROM financials
-        INNER JOIN files ON financials.id = files.financialId
+        INNER JOIN files ON financials.fileId = files.id
         WHERE files.deletedAt IS NULL
       `),
 
@@ -84,7 +84,7 @@ export async function GET(req: NextRequest) {
           (SELECT COALESCE(SUM(financials.paidToDate), 0)
            FROM files
            INNER JOIN clients ON files.clientId = clients.id
-           LEFT JOIN financials ON files.financialId = financials.id
+           LEFT JOIN financials ON financials.fileId = files.id
            WHERE clients.companyId = companies.id
              AND files.deletedAt IS NULL
              AND clients.deletedAt IS NULL) as totalRevenue,

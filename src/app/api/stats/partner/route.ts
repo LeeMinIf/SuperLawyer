@@ -60,7 +60,7 @@ export async function GET(req: NextRequest) {
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
         LEFT JOIN file_stages ON files.id = file_stages.fileId
-        LEFT JOIN financials ON files.financialId = financials.id
+        LEFT JOIN financials ON financials.fileId = files.id
         WHERE clients.companyId = ?
           AND files.deletedAt IS NULL
           AND clients.deletedAt IS NULL
@@ -77,7 +77,7 @@ export async function GET(req: NextRequest) {
         SELECT COALESCE(SUM(financials.paidToDate), 0) as revenue
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        LEFT JOIN financials ON files.financialId = financials.id
+        LEFT JOIN financials ON financials.fileId = files.id
         WHERE clients.companyId = ?
           AND files.deletedAt IS NULL
           AND clients.deletedAt IS NULL
@@ -90,7 +90,7 @@ export async function GET(req: NextRequest) {
         SELECT COALESCE(SUM(financials.balanceUnpaid), 0) as outstanding
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        LEFT JOIN financials ON files.financialId = financials.id
+        LEFT JOIN financials ON financials.fileId = files.id
         WHERE clients.companyId = ?
           AND files.deletedAt IS NULL
           AND clients.deletedAt IS NULL
@@ -111,7 +111,7 @@ export async function GET(req: NextRequest) {
           COALESCE(SUM(CASE WHEN DATEDIFF(NOW(), financials.updatedAt) > 90 THEN financials.balanceUnpaid ELSE 0 END), 0) as outstanding_90_plus
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        LEFT JOIN financials ON files.financialId = financials.id
+        LEFT JOIN financials ON financials.fileId = files.id
         WHERE clients.companyId = ?
           AND files.deletedAt IS NULL
           AND clients.deletedAt IS NULL

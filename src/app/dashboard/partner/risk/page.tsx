@@ -36,15 +36,6 @@ export default async function PartnerRiskPage() {
         </Link>
       </div>
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Risk & Compliance Monitor</h1>
-          <p className="text-muted-foreground">
-            Track overdue files, high-value risks, and compliance alerts
-          </p>
-        </div>
-      </div>
-
       {/* Risk Compliance Monitor Component */}
       <RiskComplianceMonitor />
     </div>

@@ -29,7 +29,7 @@ export async function GET(req: NextRequest) {
         COUNT(DISTINCT f.agencyBank) as totalAgencies,
         COUNT(DISTINCT f.agentBanker) as totalAgents
       FROM files f
-      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN financials fin ON fin.fileId = f.id
       LEFT JOIN properties p ON f.propertyId = p.id
       WHERE f.companyId = ?
         AND YEAR(f.dof) = ?
@@ -75,7 +75,7 @@ export async function GET(req: NextRequest) {
         COUNT(CASE WHEN QUARTER(f.dof) = QUARTER(CURRENT_DATE) THEN 1 END) as quarterlyFiles
       FROM agencies a
       LEFT JOIN files f ON f.agencyId = a.id AND f.companyId = ? AND YEAR(f.dof) = ?
-      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN financials fin ON fin.fileId = f.id
       LEFT JOIN properties p ON f.propertyId = p.id
       WHERE a.companyId = ? AND a.isActive = 1
       GROUP BY a.id, a.agencyName, a.agencyCode
@@ -102,7 +102,7 @@ export async function GET(req: NextRequest) {
           ELSE fin.totalQuotation
         END), 0) as totalValue
       FROM files f
-      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN financials fin ON fin.fileId = f.id
       LEFT JOIN properties p ON f.propertyId = p.id
       WHERE f.companyId = ?
         AND YEAR(f.dof) = ?
@@ -134,7 +134,7 @@ export async function GET(req: NextRequest) {
           ELSE fin.totalQuotation
         END), 0) as value
       FROM files f
-      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN financials fin ON fin.fileId = f.id
       LEFT JOIN properties p ON f.propertyId = p.id
       WHERE f.companyId = ?
         AND YEAR(f.dof) = ?
@@ -169,7 +169,7 @@ export async function GET(req: NextRequest) {
         a.agencyName as type,
         COALESCE(SUM(fin.stampDuty), 0) as amount
       FROM files f
-      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN financials fin ON fin.fileId = f.id
       LEFT JOIN agencies a ON f.agencyId = a.id
       WHERE f.companyId = ?
         AND YEAR(f.dof) = ?
@@ -192,7 +192,7 @@ export async function GET(req: NextRequest) {
           ELSE fin.totalQuotation
         END), 0) as totalValue
       FROM files f
-      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN financials fin ON fin.fileId = f.id
       LEFT JOIN properties p ON f.propertyId = p.id
       WHERE f.companyId = ?
         AND YEAR(f.dof) = ?

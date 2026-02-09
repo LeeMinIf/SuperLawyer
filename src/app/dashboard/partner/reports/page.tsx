@@ -36,15 +36,6 @@ export default async function PartnerReportsPage() {
         </Link>
       </div>
 
-      <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold text-foreground">Board Reports</h1>
-          <p className="text-muted-foreground">
-            Executive summaries and downloadable performance reports
-          </p>
-        </div>
-      </div>
-
       {/* Board Reports Component */}
       <BoardReports />
     </div>

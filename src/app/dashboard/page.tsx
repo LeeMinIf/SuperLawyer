@@ -124,7 +124,7 @@ export default async function DashboardPage() {
       SELECT SUM(financials.paidToDate) as total
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
-      LEFT JOIN financials ON files.financialId = financials.id
+      LEFT JOIN financials ON financials.fileId = files.id
       WHERE ${fileWhereClause}
     `, fileParams),
 
@@ -133,7 +133,7 @@ export default async function DashboardPage() {
       SELECT SUM(financials.balanceUnpaid) as total
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
-      LEFT JOIN financials ON files.financialId = financials.id
+      LEFT JOIN financials ON financials.fileId = files.id
       WHERE ${fileWhereClause}
     `, fileParams),
 
