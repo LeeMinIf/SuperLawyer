@@ -94,7 +94,7 @@ export async function GET(req: NextRequest) {
         SELECT COALESCE(SUM(financials.paidToDate), 0) as total
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        LEFT JOIN financials ON files.financialId = financials.id
+        LEFT JOIN financials ON financials.fileId = files.id
         WHERE clients.companyId = ?
           AND files.deletedAt IS NULL
           AND clients.deletedAt IS NULL
@@ -106,7 +106,7 @@ export async function GET(req: NextRequest) {
         SELECT COALESCE(SUM(financials.balanceUnpaid), 0) as total
         FROM files
         INNER JOIN clients ON files.clientId = clients.id
-        LEFT JOIN financials ON files.financialId = financials.id
+        LEFT JOIN financials ON financials.fileId = files.id
         WHERE clients.companyId = ?
           AND files.deletedAt IS NULL
           AND clients.deletedAt IS NULL

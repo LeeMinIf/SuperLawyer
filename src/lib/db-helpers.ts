@@ -212,7 +212,7 @@ export function fileJoinsSQL(): string {
     INNER JOIN clients ON files.clientId = clients.id
     LEFT JOIN users ON files.picId = users.id
     LEFT JOIN properties ON files.propertyId = properties.id
-    LEFT JOIN financials ON files.financialId = financials.id
+    LEFT JOIN financials ON financials.fileId = files.id
     LEFT JOIN stage_masters ON files.currentStageId = stage_masters.id
     LEFT JOIN law_firms ON files.lawFirmId = law_firms.id
     LEFT JOIN branches ON files.branchId = branches.id

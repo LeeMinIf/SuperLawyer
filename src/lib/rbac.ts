@@ -2,12 +2,13 @@
  * Role-Based Access Control (RBAC) Utilities
  * Helper functions to check user permissions and module access
  *
- * ROLE HIERARCHY (5 Roles):
+ * ROLE HIERARCHY (6 Roles):
  * 1. SuperAdmin - RUBIX staff only, full system control across all companies
  * 2. Admin - Company-level admin, can manage users/roles and view all departments
- * 3. Manager - Department-level management, can manage their department
- * 4. PIC - Person In Charge, handles individual files (assigned files only)
- * 5. User - Data entry staff, can only input data in forms
+ * 3. Partner - Managing Partner/Boss, READ-ONLY firm-wide visibility (no departmentId)
+ * 4. Manager - Department-level management, can manage their department
+ * 5. PIC - Person In Charge, handles individual files (assigned files only)
+ * 6. User - Data entry staff, can only input data in forms
  *
  * DEPARTMENT STRUCTURE (5 Departments):
  * 1. HR - Human Resources
@@ -98,6 +99,27 @@ export function canManageAllUsers(session: Session | null): boolean {
  */
 export function isAdmin(session: Session | null): boolean {
   return session?.user?.role === "Admin"
+}
+
+/**
+ * Check if user is Partner (Managing Partner / Boss)
+ * Partner has READ-ONLY access to all company data
+ * Partner can:
+ * - View ALL departments (firm-wide visibility)
+ * - View ALL file types (no filtering)
+ * - View KPIs, financial metrics, and performance reports
+ * - Download board reports (PDF export)
+ * - Monitor risks and compliance issues
+ * Partner CANNOT:
+ * - Edit files, stages, or financial data
+ * - Manage users or roles
+ * - Set KPI thresholds
+ * - Assign PICs or tasks
+ *
+ * Note: Partner has no departmentId (NULL) - not assigned to any department
+ */
+export function isPartner(session: Session | null): boolean {
+  return session?.user?.role === "Partner"
 }
 
 /**
@@ -382,6 +404,9 @@ export function canViewAllFiles(session: Session | null): boolean {
 
   // Admin can view all files within their company
   if (isAdmin(session)) return true
+
+  // Partner (Managing Partner) can view all files within their company (READ-ONLY)
+  if (isPartner(session)) return true
 
   // These departments can view all files (cross-department visibility)
   const allAccessDepartments = ["Marketing", "Accounts", "Conveyancing", "HR"]

@@ -14,6 +14,7 @@ import { ThemeToggle } from "@/components/theme-toggle"
 const demoCredentials = [
   { role: 'SuperAdmin', email: 'superadmin@rubix.com', department: 'All Access', color: '#FF6B6B' },
   { role: 'Admin', email: 'admin@rubix.com', department: 'General', color: '#4ECDC4' },
+  { role: 'Partner', email: 'partner@rubix.com', department: 'Managing Partner', color: '#9B59B6' },
   { role: 'Manager', email: 'manager.hr@rubix.com', department: 'HR', color: '#FF6B6B' },
   { role: 'Manager', email: 'manager.marketing@rubix.com', department: 'Marketing', color: '#4ECDC4' },
   { role: 'Manager', email: 'manager.accounts@rubix.com', department: 'Accounts', color: '#FFA07A' },

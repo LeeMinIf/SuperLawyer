@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server"
 import { auth } from "@/lib/auth"
+// NextAuth v5 - using auth() instead
 import { query } from "@/lib/db"
 
 // GET /api/hr/kpi-reports - Get KPI reports with daily/weekly/monthly breakdowns

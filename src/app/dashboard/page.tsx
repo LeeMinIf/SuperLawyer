@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button"
 import { redirect } from "next/navigation"
 import { formatCurrency } from "@/lib/utils"
 import { AnimatedNumber, AnimatedCurrency, AnimatedPercentage } from "@/components/ui/animated-number"
+import MarketingDashboardContent from "./marketing-dashboard-content"
 
 export default async function DashboardPage() {
   const session = await auth()
@@ -26,8 +27,11 @@ export default async function DashboardPage() {
     redirect('/dashboard/superadmin')
   }
 
+  // Note: Partners can access this page as "Company Overview"
+  // Their default landing page is /dashboard/partner, but they can view this for detailed company stats
+
   // Ensure companyId is a valid number
-  if (!session?.user?.companyId) {
+  if (!session?.user?.companyId && session?.user?.role !== 'SuperAdmin') {
     return <div>Error: No company associated with user</div>
   }
 
@@ -35,6 +39,11 @@ export default async function DashboardPage() {
   const userRole = session.user.role
   const userDepartment = session.user.department
   const userName = session.user.name
+
+  // Show Marketing Dashboard for Marketing Managers
+  if (userRole === 'Manager' && userDepartment === 'Marketing') {
+    return <MarketingDashboardContent year={new Date().getFullYear()} />
+  }
 
   // Build WHERE clause for SQL based on role
   const buildFileWhereSQL = () => {
@@ -115,7 +124,7 @@ export default async function DashboardPage() {
       SELECT SUM(financials.paidToDate) as total
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
-      LEFT JOIN financials ON files.financialId = financials.id
+      LEFT JOIN financials ON financials.fileId = files.id
       WHERE ${fileWhereClause}
     `, fileParams),
 
@@ -124,7 +133,7 @@ export default async function DashboardPage() {
       SELECT SUM(financials.balanceUnpaid) as total
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
-      LEFT JOIN financials ON files.financialId = financials.id
+      LEFT JOIN financials ON financials.fileId = files.id
       WHERE ${fileWhereClause}
     `, fileParams),
 

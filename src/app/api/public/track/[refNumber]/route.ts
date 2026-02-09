@@ -54,7 +54,7 @@ export async function GET(
       FROM files f
       LEFT JOIN clients c ON f.clientId = c.id
       LEFT JOIN properties p ON f.propertyId = p.id
-      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN financials fin ON fin.fileId = f.id
       WHERE f.refNumber = ?
     `, [decodedRefNumber.trim()]);
 

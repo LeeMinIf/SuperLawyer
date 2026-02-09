@@ -79,7 +79,7 @@ export async function GET(
         fin.statusPayment AS financial_statusPayment
       FROM files f
       LEFT JOIN properties p ON f.propertyId = p.id
-      LEFT JOIN financials fin ON f.financialId = fin.id
+      LEFT JOIN financials fin ON fin.fileId = f.id
       WHERE f.clientId = ?
       ORDER BY f.createdAt DESC
     `, [clientId])

@@ -23,6 +23,20 @@ export async function middleware(request: NextRequest) {
 
     const role = token.role as string
 
+    // Redirect Partners to their dedicated dashboard (unless they're accessing a specific page)
+    // Partners who access /dashboard directly (e.g., after login) should go to /dashboard/partner
+    // But /dashboard can still be accessed if they click "Company Overview" from sidebar
+    if (role === 'Partner' && pathname === '/dashboard') {
+      // Check if this is coming from sidebar navigation (has referer)
+      const referer = request.headers.get('referer')
+      const isNavigatingFromDashboard = referer?.includes('/dashboard')
+
+      // Only redirect if NOT navigating from within dashboard (i.e., initial login)
+      if (!isNavigatingFromDashboard) {
+        return NextResponse.redirect(new URL('/dashboard/partner', request.url))
+      }
+    }
+
     // Route protection based on role
     // SuperAdmin can access all routes (including admin panel)
     if (pathname.startsWith('/dashboard/admin') && !['Admin', 'SuperAdmin'].includes(role)) {

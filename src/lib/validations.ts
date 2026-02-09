@@ -117,7 +117,7 @@ export const userSchema = z.object({
   email: z.string().email("Invalid email address"),
   password: z.string().min(8, "Password must be at least 8 characters"),
   name: z.string().min(1, "Name is required"),
-  role: z.enum(["SuperAdmin", "Admin", "Manager", "PIC", "User"]),
+  role: z.enum(["SuperAdmin", "Admin", "Partner", "Manager", "PIC", "User"]),
   department: z.enum(["Marketing", "Conveyancing", "Litigation", "Accounts", "HR"]),
   companyId: z.number().positive("Company ID is required"),
 })

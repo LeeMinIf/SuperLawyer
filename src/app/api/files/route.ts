@@ -118,7 +118,7 @@ export async function GET(req: NextRequest) {
       INNER JOIN clients ON files.clientId = clients.id
       LEFT JOIN users ON files.picId = users.id
       LEFT JOIN properties ON files.propertyId = properties.id
-      LEFT JOIN financials ON files.financialId = financials.id
+      LEFT JOIN financials ON financials.fileId = files.id
     `
 
     // Build WHERE clause
@@ -480,7 +480,7 @@ export async function POST(req: NextRequest) {
       FROM files
       INNER JOIN clients ON files.clientId = clients.id
       LEFT JOIN properties ON files.propertyId = properties.id
-      LEFT JOIN financials ON files.financialId = financials.id
+      LEFT JOIN financials ON financials.fileId = files.id
       WHERE files.id = ?
     `, [fileId])
 
