@@ -10,8 +10,9 @@ export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl
   const method = request.method
 
-  // Get session token
-  const token = await getToken({ req: request, secret: process.env.NEXTAUTH_SECRET })
+  // Get session token - use AUTH_SECRET or NEXTAUTH_SECRET
+  const secret = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET
+  const token = await getToken({ req: request, secret })
 
   // Protected dashboard routes - require authentication
   if (pathname.startsWith('/dashboard')) {
