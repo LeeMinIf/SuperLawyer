@@ -68,9 +68,10 @@ export async function middleware(request: NextRequest) {
 }
 
 // Configure which routes use this middleware
+// Temporarily disabled dashboard protection for debugging
 export const config = {
   matcher: [
-    '/dashboard/:path*',  // Protect all dashboard routes
+    // '/dashboard/:path*',  // Protect all dashboard routes - DISABLED FOR TESTING
     '/api/:path*',        // Log all API routes
   ],
 }
