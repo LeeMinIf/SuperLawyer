@@ -6,6 +6,11 @@ frontend:
         - npm ci --legacy-peer-deps
     build:
       commands:
+        # Create .env file from Amplify environment variables
+        - echo "DATABASE_URL=$DATABASE_URL" >> .env
+        - echo "NEXTAUTH_URL=$NEXTAUTH_URL" >> .env
+        - echo "NEXTAUTH_SECRET=$NEXTAUTH_SECRET" >> .env
+        - echo "NODE_ENV=production" >> .env
         - npm run build
   artifacts:
     baseDirectory: .next
