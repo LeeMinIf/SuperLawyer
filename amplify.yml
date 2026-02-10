@@ -15,6 +15,7 @@ frontend:
         - echo "NEXTAUTH_URL=$NEXTAUTH_URL" >> .env
         - echo "NEXTAUTH_SECRET=$NEXTAUTH_SECRET" >> .env
         - echo "NODE_ENV=production" >> .env
+        - echo "AUTH_TRUST_HOST=true" >> .env
         - npm run build
   artifacts:
     baseDirectory: .next
