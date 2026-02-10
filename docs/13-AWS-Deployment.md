@@ -197,8 +197,7 @@ git push origin main
      phases:
        preBuild:
          commands:
-           - npm ci
-           - npx prisma generate
+           - npm ci --legacy-peer-deps
        build:
          commands:
            - npm run build
@@ -211,6 +210,8 @@ git push origin main
          - node_modules/**/*
          - .next/cache/**/*
    ```
+
+   > **Note**: This project uses native MySQL with mysql2 driver (no Prisma ORM), so no `prisma generate` step is needed.
 
 5. **Add Environment Variables**
 
@@ -232,43 +233,47 @@ git push origin main
    - Click "Save and Deploy"
    - Wait for deployment (5-10 minutes)
 
-#### Step 3: Run Database Migrations
+#### Step 3: Run Database Setup (Schema + Seed)
 
-**Option A: Via AWS CloudShell**
+> **Note**: This project uses native MySQL with mysql2 driver (no Prisma ORM).
+> Database setup is done via SQL files in `database/adin_database/`.
+
+**Option A: Via MySQL Workbench (Recommended)**
 ```bash
-# Open CloudShell in AWS Console
-# Install Node.js if needed
-curl -fsSL https://deb.nodesource.com/setup_20.x | sudo -E bash -
-sudo apt-get install -y nodejs
+1. Open MySQL Workbench
+2. Connect to your AWS RDS instance:
+   - Host: super-lawyer-db.xxxxx.ap-southeast-1.rds.amazonaws.com
+   - Port: 3306
+   - Username: admin
+   - Password: [your password]
 
-# Clone your repo
-git clone https://github.com/your-org/super-lawyer.git
-cd super-lawyer
+3. Run the schema file:
+   - File → Open SQL Script
+   - Open: database/adin_database/schema-adin.sql
+   - Execute (⚡ button)
 
-# Install dependencies
-npm install
-
-# Set DATABASE_URL
-export DATABASE_URL="mysql://admin:PASSWORD@super-lawyer-db.xxxxx.ap-southeast-1.rds.amazonaws.com:3306/super_lawyer"
-
-# Run migration
-npx prisma migrate deploy
-
-# Seed database
-npx prisma db seed
+4. Run the seed file:
+   - File → Open SQL Script
+   - Open: database/adin_database/seed-adin-FIXED.sql
+   - Execute (⚡ button)
 ```
 
-**Option B: Via Local Machine with Tunnel**
+**Option B: Via Command Line (mysql client)**
 ```bash
-# On your local machine
-# Update .env with AWS RDS connection string
-DATABASE_URL="mysql://admin:PASSWORD@super-lawyer-db.xxxxx.ap-southeast-1.rds.amazonaws.com:3306/super_lawyer"
+# Connect to RDS and run schema
+mysql -h super-lawyer-db.xxxxx.ap-southeast-1.rds.amazonaws.com \
+      -u admin -p super_lawyer < database/adin_database/schema-adin.sql
 
-# Run migration
-npx prisma migrate deploy
+# Run seed data
+mysql -h super-lawyer-db.xxxxx.ap-southeast-1.rds.amazonaws.com \
+      -u admin -p super_lawyer < database/adin_database/seed-adin-FIXED.sql
+```
 
-# Seed database
-npx prisma db seed
+**Option C: Via DBeaver or HeidiSQL**
+```bash
+1. Create new connection to AWS RDS MySQL
+2. Open and execute schema-adin.sql
+3. Open and execute seed-adin-FIXED.sql
 ```
 
 ---
@@ -647,14 +652,12 @@ git push origin main
 
 ### Update Database Schema
 ```bash
-# Create migration locally
-npx prisma migrate dev --name update_schema
+# Modify schema-adin.sql with your changes
+# Then apply to production RDS:
+mysql -h your-rds-endpoint -u admin -p super_lawyer < database/adin_database/schema-adin.sql
 
-# Push to GitHub
-git push origin main
-
-# Apply in production via CloudShell
-npx prisma migrate deploy
+# For incremental changes, run ALTER statements directly
+# Or use a migration tool like Flyway or Liquibase
 ```
 
 ### Scale RDS
