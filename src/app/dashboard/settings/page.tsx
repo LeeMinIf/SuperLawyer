@@ -357,7 +357,7 @@ export default function SettingsPage() {
                       id="confirmPassword"
                       type={showPasswords.confirm ? 'text' : 'password'}
                       value={passwordData.confirmPassword}
-                      onChange={(e) => setPasswordData({ ...profileData, confirmPassword: e.target.value })}
+                      onChange={(e) => setPasswordData({ ...passwordData, confirmPassword: e.target.value })}
                       className="pl-10 pr-10"
                       placeholder="Confirm new password"
                     />

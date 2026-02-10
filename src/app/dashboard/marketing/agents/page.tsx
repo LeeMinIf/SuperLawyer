@@ -69,11 +69,11 @@ export default function AgentsPage() {
 
   const isAdmin = ["Admin", "SuperAdmin", "Manager"].includes(session?.user?.role as string)
 
-  // Group agents by agency
-  const agentsByAgency = agents.reduce((acc, agent) => {
-    const agency = agent.agencyName || "Independent"
-    if (!acc[agency]) acc[agency] = []
-    acc[agency].push(agent)
+  // Group agents by department
+  const agentsByDepartment = agents.reduce((acc, agent) => {
+    const department = agent.departmentName || "No Department"
+    if (!acc[department]) acc[department] = []
+    acc[department].push(agent)
     return acc
   }, {} as Record<string, Agent[]>)
 
@@ -191,15 +191,15 @@ export default function AgentsPage() {
         </Card>
       ) : (
         <div className="space-y-6">
-          {Object.entries(agentsByAgency).map(([agency, agencyAgents]) => (
-            <div key={agency}>
+          {Object.entries(agentsByDepartment).map(([department, departmentAgents]) => (
+            <div key={department}>
               <h2 className="text-xl font-semibold mb-4 flex items-center gap-2">
                 <Briefcase className="h-5 w-5" />
-                {agency}
-                <Badge variant="secondary">{agencyAgents.length}</Badge>
+                {department}
+                <Badge variant="secondary">{departmentAgents.length}</Badge>
               </h2>
               <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {agencyAgents.map((agent) => (
+                {departmentAgents.map((agent) => (
                   <Card key={agent.id} className="hover:shadow-lg transition-shadow">
                     <CardHeader>
                       <div className="flex justify-between items-start">
@@ -215,10 +215,10 @@ export default function AgentsPage() {
                       </div>
                     </CardHeader>
                     <CardContent className="space-y-3">
-                      {/* Agency Badge */}
-                      {agent.agencyName && (
-                        <Badge variant="outline">
-                          {agent.agencyName}
+                      {/* Department Badge */}
+                      {agent.departmentName && (
+                        <Badge variant="outline" style={{ backgroundColor: agent.departmentColor || undefined }}>
+                          {agent.departmentName}
                         </Badge>
                       )}
 

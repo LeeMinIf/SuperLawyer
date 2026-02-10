@@ -219,7 +219,7 @@ export function FinancialControlPanel() {
                     borderRadius: '8px',
                     color: '#F3F4F6'
                   }}
-                  formatter={(value: number) => `RM ${value.toLocaleString('en-MY')}`}
+                  formatter={(value) => `RM ${(value ?? 0).toLocaleString('en-MY')}`}
                 />
                 <Legend />
                 <Line
@@ -265,7 +265,7 @@ export function FinancialControlPanel() {
                     borderRadius: '8px',
                     color: '#F3F4F6'
                   }}
-                  formatter={(value: number) => `RM ${value.toLocaleString('en-MY')}`}
+                  formatter={(value) => `RM ${(value ?? 0).toLocaleString('en-MY')}`}
                 />
                 <Bar dataKey="revenue" name="Revenue" radius={[8, 8, 0, 0]}>
                   {financialData.revenueByDepartment.map((entry, index) => (
@@ -294,7 +294,7 @@ export function FinancialControlPanel() {
                   cx="50%"
                   cy="50%"
                   labelLine={false}
-                  label={({ status, count }) => `${status}: ${count}`}
+                  label={({ name, value }) => `${name}: ${value}`}
                   outerRadius={100}
                   fill="#8884d8"
                   dataKey="count"
@@ -342,7 +342,7 @@ export function FinancialControlPanel() {
                     borderRadius: '8px',
                     color: '#F3F4F6'
                   }}
-                  formatter={(value: number) => `RM ${value.toLocaleString('en-MY')}`}
+                  formatter={(value) => `RM ${(value ?? 0).toLocaleString('en-MY')}`}
                 />
                 <Bar dataKey="outstanding" name="Outstanding Amount" radius={[0, 8, 8, 0]}>
                   {financialData.cashFlowAgeing.map((entry, index) => (

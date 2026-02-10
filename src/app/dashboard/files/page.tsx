@@ -6,7 +6,7 @@
  * Uses reusable FileTable component
  */
 
-import { useState, useEffect } from "react"
+import { useState, useEffect, Suspense } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter, useSearchParams } from "next/navigation"
 import Link from "next/link"
@@ -48,7 +48,7 @@ interface File {
   }
 }
 
-export default function FilesPage() {
+function FilesPageContent() {
   const { data: session, status } = useSession()
   const router = useRouter()
   const searchParams = useSearchParams()
@@ -449,5 +449,13 @@ export default function FilesPage() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  )
+}
+
+export default function FilesPage() {
+  return (
+    <Suspense fallback={<div className="p-6">Loading...</div>}>
+      <FilesPageContent />
+    </Suspense>
   )
 }
