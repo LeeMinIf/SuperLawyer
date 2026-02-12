@@ -1,125 +1,155 @@
-# Super Lawyer System
+<p align="center">
+  <img src="https://img.shields.io/badge/Next.js-14+-black?style=for-the-badge&logo=next.js" alt="Next.js" />
+  <img src="https://img.shields.io/badge/TypeScript-5.0+-blue?style=for-the-badge&logo=typescript" alt="TypeScript" />
+  <img src="https://img.shields.io/badge/MySQL-8.0+-orange?style=for-the-badge&logo=mysql&logoColor=white" alt="MySQL" />
+  <img src="https://img.shields.io/badge/TailwindCSS-3.4+-38B2AC?style=for-the-badge&logo=tailwind-css&logoColor=white" alt="TailwindCSS" />
+  <img src="https://img.shields.io/badge/AWS-Amplify-FF9900?style=for-the-badge&logo=aws-amplify&logoColor=white" alt="AWS Amplify" />
+</p>
 
-A unified, multi-tenant SaaS web application for law firms, built with Next.js 14 and native MySQL. This system integrates multiple departments (Marketing, Conveyancing, Litigation, Accounts, HR) into one comprehensive case management platform.
+<h1 align="center">⚖️ Super Lawyer System</h1>
 
-## Overview
+<p align="center">
+  <strong>Multi-Tenant SaaS Law Firm Management Platform</strong>
+</p>
 
-The Super Lawyer System consolidates multiple legacy systems into a single, powerful platform:
-- File Tracker
-- Performance Agency
-- Quotation System
-- Data Entry
-- Account Compliance
-- HR Management
+<p align="center">
+  A unified, enterprise-grade web application for law firms built with Next.js 14 and native MySQL.<br/>
+  Integrates Marketing, Conveyancing, Litigation, Accounts, and HR into one powerful platform.
+</p>
 
-### Key Features
+<p align="center">
+  <a href="#-features">Features</a> •
+  <a href="#-tech-stack">Tech Stack</a> •
+  <a href="#-quick-start">Quick Start</a> •
+  <a href="#-modules">Modules</a> •
+  <a href="#-documentation">Docs</a>
+</p>
 
-- **Multi-Tenant Architecture** - One codebase serves multiple law firm clients
-- **Modular Licensing** - Subscribe to only the modules you need
-- **Role-Based Access Control (RBAC)** - Department-specific permissions and dashboards
-- **Mobile-First Design** - Fully responsive UI built with TailwindCSS
-- **Excel Import System** - Automated data migration from legacy systems
-- **Stage Tracking** - Monitor case progress across departments (142 stages)
-- **Financial Management** - Quotations, payments, and billing
-- **Partner Dashboard** - Executive-level analytics and board reports
+---
 
-## Technology Stack
+## 🌟 Features
+
+<table>
+<tr>
+<td width="50%">
+
+### 🏢 Multi-Tenant Architecture
+- One codebase serves multiple law firms
+- Complete data isolation per company
+- Scalable to unlimited clients
+
+### 🔐 Role-Based Access Control
+- 6 user roles (SuperAdmin → User)
+- Department-specific dashboards
+- Granular permission system
+
+### 📊 Executive Analytics
+- Partner Dashboard with KPIs
+- Real-time revenue tracking
+- Performance metrics & charts
+
+</td>
+<td width="50%">
+
+### 📁 Case Management
+- 142 stage definitions
+- File tracking across departments
+- Automated workflow notifications
+
+### 💰 Financial Management
+- Quotation generation
+- Payment tracking
+- Collection monitoring
+
+### 📱 Mobile-First Design
+- Fully responsive UI
+- Touch-friendly interface
+- Works on any device
+
+</td>
+</tr>
+</table>
+
+---
+
+## 🛠 Tech Stack
 
 ### Frontend
-- **Next.js 14+** with App Router
-- **React 18** with TypeScript
-- **TailwindCSS** + **shadcn/ui** components
-- **React Hook Form** + **Zod** for validation
-- **TanStack Table** for data grids
-- **Recharts** for data visualization
+| Technology | Purpose |
+|------------|---------|
+| ![Next.js](https://img.shields.io/badge/Next.js_14-black?logo=next.js) | React Framework with App Router |
+| ![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white) | Type Safety |
+| ![TailwindCSS](https://img.shields.io/badge/TailwindCSS-38B2AC?logo=tailwind-css&logoColor=white) | Styling |
+| ![shadcn/ui](https://img.shields.io/badge/shadcn/ui-000000?logo=shadcnui&logoColor=white) | UI Components |
+| ![Recharts](https://img.shields.io/badge/Recharts-FF6384?logo=chart.js&logoColor=white) | Data Visualization |
 
 ### Backend
-- **Next.js API Routes** (serverless)
-- **Native MySQL with mysql2** driver (no ORM overhead)
-- **NextAuth.js v5** for authentication
-- **bcryptjs** for password security
-
-### Database
-- **MySQL 8.0+** (AWS RDS or local)
-- 40+ tables with multi-tenant isolation
-- Native SQL queries with query builder utilities
+| Technology | Purpose |
+|------------|---------|
+| ![Next.js API](https://img.shields.io/badge/API_Routes-black?logo=next.js) | Serverless Backend |
+| ![MySQL](https://img.shields.io/badge/MySQL_8.0-4479A1?logo=mysql&logoColor=white) | Database |
+| ![NextAuth](https://img.shields.io/badge/NextAuth.js-black?logo=next.js) | Authentication |
 
 ### Infrastructure (AWS)
-- **AWS Amplify** - Hosting
-- **AWS RDS MySQL** - Database
-- **CloudFront** - CDN
-- **S3** - File storage (optional)
-- **CloudWatch** - Monitoring
+| Service | Purpose |
+|---------|---------|
+| ![Amplify](https://img.shields.io/badge/AWS_Amplify-FF9900?logo=aws-amplify&logoColor=white) | Hosting & CI/CD |
+| ![RDS](https://img.shields.io/badge/AWS_RDS-527FFF?logo=amazon-rds&logoColor=white) | Managed MySQL |
+| ![WAF](https://img.shields.io/badge/AWS_WAF-FF4F8B?logo=amazon-aws&logoColor=white) | Web Application Firewall |
+| ![S3](https://img.shields.io/badge/AWS_S3-569A31?logo=amazon-s3&logoColor=white) | Document Storage |
 
-## Project Structure
+---
 
-```
-super-lawyer-system/
-├── src/
-│   ├── app/                    # Next.js 14 App Router
-│   │   ├── api/               # API routes
-│   │   ├── (auth)/            # Auth pages
-│   │   ├── dashboard/         # Dashboard pages
-│   │   │   ├── partner/       # Partner dashboard
-│   │   │   ├── marketing/     # Marketing dashboard
-│   │   │   ├── files/         # File management
-│   │   │   └── clients/       # Client management
-│   │   └── layout.tsx         # Root layout
-│   ├── components/            # Reusable components
-│   │   ├── ui/               # shadcn/ui components
-│   │   ├── dashboard/        # Dashboard widgets
-│   │   ├── forms/            # Form components
-│   │   └── tables/           # Table components
-│   ├── lib/                   # Utilities
-│   │   ├── db.ts             # MySQL connection pool
-│   │   ├── query-builder.ts  # SQL query builder
-│   │   ├── db-helpers.ts     # Database helpers
-│   │   ├── auth.ts           # NextAuth config
-│   │   └── utils.ts          # Helper functions
-│   └── types/                 # TypeScript types
-├── database/
-│   ├── adin_database/
-│   │   ├── schema-adin.sql   # MySQL database schema
-│   │   └── seed-adin-FIXED.sql # Seed data (FIXED version)
-├── docs/                      # Full documentation (16+ files)
-├── public/                    # Static assets
-└── README.md
-```
-
-## Getting Started
+## 🚀 Quick Start
 
 ### Prerequisites
 
-- Node.js 18+ and npm
-- MySQL 8.0+ database
-- Git
+```bash
+# Required
+Node.js 18+
+MySQL 8.0+
+Git
+```
 
 ### Installation
 
-1. Clone the repository:
 ```bash
+# 1. Clone the repository
 git clone https://github.com/your-org/super-lawyer-system.git
 cd super-lawyer-system
-```
 
-2. Install dependencies:
-```bash
+# 2. Install dependencies
 npm install
-```
 
-3. Set up environment variables:
-```bash
+# 3. Setup environment
 cp .env.example .env
 ```
 
-Edit `.env` with your configuration:
+### Environment Variables
+
 ```env
+# Database
 DATABASE_URL="mysql://user:password@localhost:3306/super_lawyer"
+DB_HOST=localhost
+DB_USER=root
+DB_PASSWORD=your-password
+DB_NAME=super_lawyer
+
+# Authentication
 NEXTAUTH_SECRET="your-secret-key"
 NEXTAUTH_URL="http://localhost:3000"
+AUTH_SECRET="your-secret-key"
+AUTH_TRUST_HOST=true
+
+# S3 Storage (Optional)
+S3_BUCKET=your-bucket-name
+S3_REGION=ap-southeast-5
+S3_ACCESS_KEY_ID=your-access-key
+S3_SECRET_ACCESS_KEY=your-secret-key
 ```
 
-4. Initialize the database:
+### Database Setup
+
 ```bash
 # Create database
 mysql -u root -p -e "CREATE DATABASE super_lawyer CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;"
@@ -131,176 +161,222 @@ mysql -u root -p super_lawyer < database/adin_database/schema-adin.sql
 mysql -u root -p super_lawyer < database/adin_database/seed-adin-FIXED.sql
 ```
 
-5. Run the development server:
+### Run Development Server
+
 ```bash
 npm run dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) to view the application.
+Open [http://localhost:3000](http://localhost:3000) 🎉
 
-### Default Login Credentials
+---
 
-| Email | Role | Company |
-|-------|------|---------|
-| superadmin@rubix.com | SuperAdmin | All companies |
-| admin@rubix.com | Admin | Rubix |
-| partner@rubix.com | Partner | Rubix |
-| manager.convey@rubix.com | Manager | Rubix (Conveyancing) |
-| pic.convey@rubix.com | PIC | Rubix (Conveyancing) |
+## 🔑 Demo Credentials
 
-**Password for all users:** `SuperLawyer@2025!`
+| Role | Email | Department |
+|------|-------|------------|
+| 👑 SuperAdmin | `superadmin@rubix.com` | All Access |
+| 🔴 Admin | `admin@rubix.com` | General |
+| 🟣 Partner | `partner@rubix.com` | Managing Partner |
+| 🟢 Manager | `manager.convey@rubix.com` | Conveyancing |
+| 🔵 PIC | `pic.convey@rubix.com` | Conveyancing |
+| ⚪ User | `user.frontdesk@rubix.com` | Front Desk |
 
-## Available Scripts
+> **Password for all users:** `SuperLawyer@2025!`
 
-- `npm run dev` - Start development server
-- `npm run build` - Build for production
-- `npm run start` - Start production server
-- `npm run lint` - Run ESLint
+---
 
-## Database Schema
+## 📦 Modules
 
-The system uses 40+ tables organized by module:
+<table>
+<tr>
+<td align="center" width="33%">
+<h3>📣 Marketing</h3>
+<p>Lead tracking, client acquisition, agency/agent management, performance challenges</p>
+</td>
+<td align="center" width="33%">
+<h3>🏠 Conveyancing</h3>
+<p>Property transactions: SPA, LOAN, POT, POC, Developer files</p>
+</td>
+<td align="center" width="33%">
+<h3>⚖️ Litigation</h3>
+<p>Court cases: Civil, Syariah, Small Estate, Order for Sale</p>
+</td>
+</tr>
+<tr>
+<td align="center">
+<h3>💰 Accounts</h3>
+<p>Quotations, payments, billing, collection tracking</p>
+</td>
+<td align="center">
+<h3>👥 HR</h3>
+<p>Staff management, leave, training, payroll, KPI</p>
+</td>
+<td align="center">
+<h3>⏱️ CO TAT</h3>
+<p>Compliance monitoring, TAT tracking, stage monitoring</p>
+</td>
+</tr>
+</table>
 
-### Core Tables
-- **companies** - Multi-tenant company data
-- **subscriptions** - Feature flags and module licensing
-- **users** - Staff with RBAC
-- **departments** - Department management
-- **law_firms** - Law firm details
-- **branches** - Branch offices
+> Each module can be enabled/disabled per company via subscription flags
 
-### Business Tables
-- **clients** - Law firm clients
-- **properties** - Property details
-- **financials** - Quotations and payments (linked via `financials.fileId`)
-- **files** - Central case/file tracking
-- **stage_masters** - Stage definitions (142 stages)
-- **file_stages** - File progress tracking
+---
 
-### Marketing Tables
-- **agencies** - External law firms/introducers
-- **agents** - Internal staff introducers
-- **challenges** - Marketing challenges
-- **challenge_participants** - Challenge enrollments
-- **challenge_results** - Performance tracking
+## 👥 User Roles & Permissions
 
-### HR Module Tables
-- **employees** - Employee records
-- **leave_types** - Leave type definitions
-- **leave_balances** - Employee leave balances
-- **leave_applications** - Leave requests
-- **training_programs** - Training management
-- **salary_components** - Payroll data
-- **kpi_metrics** - KPI definitions
-- **performance_reviews** - Employee reviews
+```
+┌─────────────────────────────────────────────────────────────┐
+│  👑 SuperAdmin     │  All companies, all features          │
+├─────────────────────────────────────────────────────────────┤
+│  🟣 Partner        │  Company-wide view, executive reports │
+├─────────────────────────────────────────────────────────────┤
+│  🔴 Admin          │  Full company access                  │
+├─────────────────────────────────────────────────────────────┤
+│  🟢 Manager        │  Department-specific access           │
+├─────────────────────────────────────────────────────────────┤
+│  🔵 PIC            │  Assigned files only                  │
+├─────────────────────────────────────────────────────────────┤
+│  ⚪ User           │  Read-only access                     │
+└─────────────────────────────────────────────────────────────┘
+```
 
-See [docs/03-Database-Schema.md](docs/03-Database-Schema.md) for full schema details.
-
-## Modules
-
-The system offers 6 modules:
-
-| Module | Description | Key Features |
-|--------|-------------|--------------|
-| **Marketing** | Lead tracking, client acquisition | Agency/Agent management, Challenges, Performance tracking |
-| **Conveyancing** | Property transactions | SPA, LOAN, POT, POC, Developer files |
-| **Litigation** | Court cases | Civil, Syariah, Small Estate, Order for Sale |
-| **Accounts** | Financial management | Quotations, Payments, Collection tracking |
-| **HR** | Staff management | Leave, Training, Payroll, KPI |
-| **CO TAT** | Compliance monitoring | TAT tracking, Stage monitoring |
-
-Each module can be enabled/disabled per company via the `subscriptions` table.
-
-## User Roles
-
-| Role | Description | Access Level |
-|------|-------------|--------------|
-| **SuperAdmin** | System administrator | All companies, all features |
-| **Partner** | Managing Partner | Company-wide view, executive dashboards |
-| **Admin** | Company administrator | Full company access |
-| **Manager** | Department manager | Department-specific access |
-| **PIC** | Person In Charge | Assigned files only |
-| **User** | Basic user | Read-only access |
-
-## Documentation
-
-Comprehensive documentation is available in the [docs/](docs/) folder:
-
-- [00-README.md](docs/00-README.md) - Documentation index
-- [01-Tech-Stack.md](docs/01-Tech-Stack.md) - Technology stack details
-- [02-Build-Flow.md](docs/02-Build-Flow.md) - 8-phase build guide
-- [03-Database-Schema.md](docs/03-Database-Schema.md) - Full MySQL schema
-- [04-API-Routes.md](docs/04-API-Routes.md) - API endpoints with RBAC
-- [05-Frontend-Structure.md](docs/05-Frontend-Structure.md) - UI components
-- [06-Authentication.md](docs/06-Authentication.md) - NextAuth.js setup
-- [07-Excel-Import.md](docs/07-Excel-Import.md) - Excel import system
-- [08-Seed-Data.md](docs/08-Seed-Data.md) - Database seeding
-- [14-Folder-Structure-By-Role.md](docs/14-Folder-Structure-By-Role.md) - RBAC folder structure
-- [11-Multi-Tenancy-SaaS.md](docs/11-Multi-Tenancy-SaaS.md) - SaaS architecture
-- [12-GitHub-Workflow.md](docs/12-GitHub-Workflow.md) - Git workflow
-- [13-AWS-Deployment.md](docs/13-AWS-Deployment.md) - AWS infrastructure
-
-## Deployment
-
-### AWS Amplify (Recommended)
-
-1. Push code to GitHub
-2. Connect repository to AWS Amplify
-3. Configure environment variables
-4. Deploy automatically
-
-See [docs/13-AWS-Deployment.md](docs/13-AWS-Deployment.md) for detailed AWS setup instructions.
-
-## Role-Based Access Control
-
-Each department has specific permissions:
+### Permission Matrix
 
 | Department | View Clients | Edit Financial | Update Stages | Assign Files |
-|-----------|--------------|----------------|---------------|--------------|
-| Marketing | ✓ | ✗ | ✗ | ✓ |
-| Accounts | ✓ | ✓ | ✗ | ✗ |
-| Conveyancing | ✓ | ✗ | ✓ | ✗ |
-| Litigation | ✓ | ✗ | ✓ (Lit only) | ✗ |
-| HR | ✓ | ✗ | ✗ | ✓ |
+|:-----------|:------------:|:--------------:|:-------------:|:------------:|
+| Marketing | ✅ | ❌ | ❌ | ✅ |
+| Accounts | ✅ | ✅ | ❌ | ❌ |
+| Conveyancing | ✅ | ❌ | ✅ | ❌ |
+| Litigation | ✅ | ❌ | ✅ | ❌ |
+| HR | ✅ | ❌ | ❌ | ✅ |
 
-## Contributing
+---
 
-1. Create a feature branch: `git checkout -b feature/your-feature`
-2. Commit changes: `git commit -m "Add your feature"`
-3. Push to branch: `git push origin feature/your-feature`
-4. Open a Pull Request
+## 📁 Project Structure
 
-See [docs/12-GitHub-Workflow.md](docs/12-GitHub-Workflow.md) for team workflow guidelines.
+```
+super-lawyer-system/
+├── 📂 src/
+│   ├── 📂 app/                    # Next.js 14 App Router
+│   │   ├── 📂 api/               # API routes
+│   │   ├── 📂 dashboard/         # Dashboard pages
+│   │   │   ├── 📂 partner/       # Partner dashboard
+│   │   │   ├── 📂 marketing/     # Marketing module
+│   │   │   ├── 📂 files/         # File management
+│   │   │   └── 📂 clients/       # Client management
+│   │   └── 📄 layout.tsx         # Root layout
+│   ├── 📂 components/            # Reusable components
+│   │   ├── 📂 ui/               # shadcn/ui components
+│   │   ├── 📂 dashboard/        # Dashboard widgets
+│   │   └── 📂 tables/           # Table components
+│   ├── 📂 lib/                   # Utilities
+│   │   ├── 📄 db.ts             # MySQL connection
+│   │   ├── 📄 query-builder.ts  # SQL builder
+│   │   └── 📄 auth.ts           # Auth config
+│   └── 📂 types/                 # TypeScript types
+├── 📂 database/                  # SQL schemas & seeds
+├── 📂 docs/                      # Documentation (16+ files)
+└── 📄 README.md
+```
 
-## License
+---
 
-Proprietary - All rights reserved
+## 📚 Documentation
 
-## Support
+| Document | Description |
+|----------|-------------|
+| [📖 Tech Stack](docs/01-Tech-Stack.md) | Technology stack details |
+| [🔧 Build Flow](docs/02-Build-Flow.md) | 8-phase build guide |
+| [🗄️ Database Schema](docs/03-Database-Schema.md) | Full MySQL schema |
+| [🔌 API Routes](docs/04-API-Routes.md) | API endpoints with RBAC |
+| [🎨 Frontend Structure](docs/05-Frontend-Structure.md) | UI components |
+| [🔐 Authentication](docs/06-Authentication.md) | NextAuth.js setup |
+| [📊 Excel Import](docs/07-Excel-Import.md) | Data migration |
+| [🏢 Multi-Tenancy](docs/11-Multi-Tenancy-SaaS.md) | SaaS architecture |
+| [☁️ AWS Infrastructure](docs/15-AWS-Infrastructure-Guide.md) | AWS setup guide |
 
-For issues and questions, contact the development team or refer to the comprehensive documentation in the [docs/](docs/) folder.
+---
 
-## System Requirements
+## ☁️ AWS Infrastructure
 
-- Node.js 18 or higher
-- MySQL 8.0 or higher
-- Modern web browser (Chrome, Firefox, Safari, Edge)
-- 2GB RAM minimum
-- 10GB disk space
+### Current Setup (Phase 2 - Production Ready)
 
-## Security
+| Service | Spec | Region |
+|---------|------|--------|
+| **RDS MySQL** | db.t3.large + Multi-AZ | Malaysia (ap-southeast-5) |
+| **Amplify** | Next.js SSR Hosting | Singapore (ap-southeast-1) |
+| **WAF** | Essential rules | Singapore (ap-southeast-1) |
+| **S3** | Document storage | Malaysia (ap-southeast-5) |
 
-- All passwords are hashed with bcryptjs
-- NextAuth.js handles authentication
-- RBAC enforced at API and UI levels
-- Company data isolation via multi-tenancy
-- SQL injection prevention via parameterized queries
+> See [AWS Infrastructure Guide](docs/15-AWS-Infrastructure-Guide.md) for detailed setup
 
-## Performance
+---
 
-- Server-side rendering (SSR) with Next.js
-- Static generation (SSG) where applicable
-- Optimized native SQL queries (no ORM overhead)
-- CDN delivery via CloudFront
-- Lazy loading for heavy components
-- Connection pooling with mysql2
+## 🔒 Security
+
+- ✅ **Password Hashing** - bcryptjs with salt rounds
+- ✅ **Authentication** - NextAuth.js with JWT
+- ✅ **RBAC** - Enforced at API and UI levels
+- ✅ **SQL Injection** - Parameterized queries
+- ✅ **XSS Protection** - React auto-escaping
+- ✅ **WAF** - AWS WAF with managed rules
+- ✅ **Multi-Tenancy** - Complete data isolation
+
+---
+
+## 📈 Performance
+
+- ⚡ **SSR/SSG** - Server-side rendering with Next.js
+- ⚡ **Native SQL** - No ORM overhead (~10MB saved)
+- ⚡ **Connection Pool** - mysql2 pooling
+- ⚡ **CDN** - CloudFront edge delivery
+- ⚡ **Lazy Loading** - Heavy components loaded on demand
+
+---
+
+## 🤝 Contributing
+
+```bash
+# 1. Create feature branch
+git checkout -b feature/your-feature
+
+# 2. Make changes and commit
+git commit -m "Add your feature"
+
+# 3. Push to branch
+git push origin feature/your-feature
+
+# 4. Open Pull Request
+```
+
+See [GitHub Workflow](docs/12-GitHub-Workflow.md) for team guidelines.
+
+---
+
+## 📋 Scripts
+
+```bash
+npm run dev      # Start development server
+npm run build    # Build for production
+npm run start    # Start production server
+npm run lint     # Run ESLint
+```
+
+---
+
+## 📄 License
+
+**Proprietary** - All rights reserved © 2026
+
+---
+
+<p align="center">
+  <strong>Built with ❤️ by Rubix Solutions</strong>
+</p>
+
+<p align="center">
+  <a href="docs/00-README.md">📖 Full Documentation</a> •
+  <a href="docs/15-AWS-Infrastructure-Guide.md">☁️ AWS Guide</a> •
+  <a href="docs/04-API-Routes.md">🔌 API Reference</a>
+</p>
