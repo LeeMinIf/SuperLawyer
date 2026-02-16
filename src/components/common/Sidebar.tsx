@@ -221,6 +221,17 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     // PICs can view and update files they're assigned to
     // Property link removed as requested - PICs don't need direct property access
     if (userRole === 'PIC' || userRole === 'PIC Convey') {
+      // PIC HR - Uses HR Dashboard Section dropdown (return empty, menu comes from HR section below)
+      if (userDepartment === 'HR') {
+        return [];
+      }
+
+      // PIC Marketing - Uses Marketing Dashboard Section dropdown (return empty, menu comes from Marketing section below)
+      if (userDepartment === 'Marketing') {
+        return [];
+      }
+
+      // PIC Conveyancing/Litigation - Handle files
       return [
         { href: '/dashboard', label: 'My Dashboard', icon: <LayoutDashboard size={20} /> },
         { href: '/dashboard/my-files', label: 'My Files', icon: <FolderOpen size={20} />, badge: stats.files },
@@ -276,12 +287,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
           ];
 
         case 'HR':
-          return [
-            ...baseMenu,
-            { href: '/dashboard/hr/staff', label: 'Staff', icon: <Users2 size={20} /> },
-            { href: '/dashboard/hr/performance', label: 'Performance', icon: <BarChart3 size={20} /> },
-            { href: '/dashboard/hr/reports', label: 'Reports', icon: <FileText size={20} /> },
-          ];
+          // HR Manager - Uses HR Dashboard Section dropdown (return empty, menu comes from HR section below)
+          return [];
 
         default:
           // Generic manager menu if department doesn't match
@@ -442,8 +449,11 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                 </nav>
               ) : (
                 <nav className="space-y-1">
-                  {/* Dashboard - Always visible (except for Partner role which has its own menu) */}
-                  {userRole !== 'Partner' && matchesSearch('Dashboard') && (
+                  {/* Dashboard - Always visible (except for Partner, PIC HR, PIC Marketing which have their own dashboards) */}
+                  {userRole !== 'Partner' &&
+                   !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing')) &&
+                   !((userRole === 'Manager') && (userDepartment === 'HR')) &&
+                   matchesSearch('Dashboard') && (
                   <Link
                     suppressHydrationWarning
                     href="/dashboard"
@@ -467,7 +477,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                 )}
 
                 {/* Manager Role - Show organized dropdowns by category */}
-                {userRole === 'Manager' && (
+                {/* HR and Marketing managers don't need File/Data Management - they have their own dashboards */}
+                {userRole === 'Manager' && userDepartment !== 'HR' && userDepartment !== 'Marketing' && (
                   <>
                     {/* File Management Dropdown for Manager */}
                     <button
@@ -944,8 +955,87 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </Link>
                 ))}
 
-                {/* File Management Dropdown - Hide for Manager, User, Partner, and SuperAdmin roles */}
-                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'Partner' && userRole !== 'SuperAdmin' && sectionHasMatches(['All Files', 'My Files', 'New File', 'Stages', 'Update Stages', 'Stage List']) && (
+                {/* PIC HR Role - Render HR-specific menu items */}
+                {userRole === 'PIC' && userDepartment === 'HR' && menuItems.map((item, index) => (
+                  <Link
+                    key={index}
+                    href={item.href}
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      isActive(item.href) || pathname.startsWith(item.href)
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={isActive(item.href) || pathname.startsWith(item.href) ? 'text-orange-500' : ''}>
+                      {item.icon}
+                    </span>
+                    {!isCollapsed && <span className="flex-1">{item.label}</span>}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        {item.label}
+                      </div>
+                    )}
+                  </Link>
+                ))}
+
+                {/* PIC Marketing Role - Render Marketing-specific menu items */}
+                {userRole === 'PIC' && userDepartment === 'Marketing' && menuItems.map((item, index) => (
+                  <Link
+                    key={index}
+                    href={item.href}
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      isActive(item.href) || pathname.startsWith(item.href)
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={isActive(item.href) || pathname.startsWith(item.href) ? 'text-green-500' : ''}>
+                      {item.icon}
+                    </span>
+                    {!isCollapsed && <span className="flex-1">{item.label}</span>}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        {item.label}
+                      </div>
+                    )}
+                  </Link>
+                ))}
+
+                {/* Manager HR Role - Render HR-specific menu items */}
+                {userRole === 'Manager' && userDepartment === 'HR' && menuItems.map((item, index) => (
+                  <Link
+                    key={index}
+                    href={item.href}
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      isActive(item.href)
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={isActive(item.href) ? 'text-blue-500' : ''}>
+                      {item.icon}
+                    </span>
+                    {!isCollapsed && <span className="flex-1">{item.label}</span>}
+                    {item.badge && item.badge > 0 && !isCollapsed && (
+                      <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                        {item.badge}
+                      </span>
+                    )}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        {item.label}
+                      </div>
+                    )}
+                  </Link>
+                ))}
+
+                {/* File Management Dropdown - Hide for Manager, User, Partner, SuperAdmin, and PIC HR/Marketing */}
+                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'Partner' && userRole !== 'SuperAdmin' &&
+                 !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing')) &&
+                 sectionHasMatches(['All Files', 'My Files', 'New File', 'Stages', 'Update Stages', 'Stage List']) && (
                   <>
                     <button
                       onClick={() => !isCollapsed && toggleSection('fileManagement')}
@@ -1150,8 +1240,10 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
-                {/* Data Management Dropdown - Hide for Manager, User, Partner, and SuperAdmin roles */}
-                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'Partner' && userRole !== 'SuperAdmin' && sectionHasMatches(['Clients', 'Property', 'Financial']) && (
+                {/* Data Management Dropdown - Hide for Manager, User, Partner, SuperAdmin, and PIC HR/Marketing */}
+                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'Partner' && userRole !== 'SuperAdmin' &&
+                 !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing')) &&
+                 sectionHasMatches(['Clients', 'Property', 'Financial']) && (
                   <>
                     <button
                       onClick={() => !isCollapsed && toggleSection('dataManagement')}
@@ -1232,8 +1324,10 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
-                {/* Activity Logs Link - For PIC role */}
-                {(userRole === 'PIC' || userRole === 'PIC Convey') && matchesSearch('Activity Logs') && (
+                {/* Activity Logs Link - For PIC role (except HR and Marketing who get it from menuItems) */}
+                {(userRole === 'PIC' || userRole === 'PIC Convey') &&
+                 userDepartment !== 'HR' && userDepartment !== 'Marketing' &&
+                 matchesSearch('Activity Logs') && (
                   <Link
                     href="/dashboard/activity-logs"
                     onClick={handleLinkClick}
@@ -1255,8 +1349,10 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </Link>
                 )}
 
-                {/* History Bin Link - For PIC role */}
-                {(userRole === 'PIC' || userRole === 'PIC Convey') && matchesSearch('History') && (
+                {/* History Bin Link - For PIC role (except HR and Marketing) */}
+                {(userRole === 'PIC' || userRole === 'PIC Convey') &&
+                 userDepartment !== 'HR' && userDepartment !== 'Marketing' &&
+                 matchesSearch('History') && (
                   <Link
                     href="/dashboard/trash"
                     onClick={handleLinkClick}
@@ -1521,7 +1617,7 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               </div>
             )}
 
-            {/* HR Dashboard Section */}
+            {/* HR Dashboard Section - For Admin, SuperAdmin, and HR department (Manager & PIC) */}
             {(userRole === 'Admin' || userRole === 'SuperAdmin' || userDepartment === 'HR') && (
               <div className="mb-6">
                 {!isCollapsed && (

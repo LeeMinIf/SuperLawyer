@@ -45,6 +45,16 @@ export default async function DashboardPage() {
     return <MarketingDashboardContent year={new Date().getFullYear()} />
   }
 
+  // Redirect HR users to HR Dashboard (HR staff don't handle files)
+  if (userDepartment === 'HR' && (userRole === 'PIC' || userRole === 'Manager')) {
+    redirect('/dashboard/hr/overview')
+  }
+
+  // Redirect PIC Marketing to Marketing Dashboard (Marketing staff have their own dashboard)
+  if (userRole === 'PIC' && userDepartment === 'Marketing') {
+    redirect('/dashboard/marketing/performance')
+  }
+
   // Build WHERE clause for SQL based on role
   const buildFileWhereSQL = () => {
     const conditions = [
