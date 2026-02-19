@@ -55,6 +55,11 @@ export default async function DashboardPage() {
     redirect('/dashboard/marketing/performance')
   }
 
+  // Redirect Accounts users to Accounts Dashboard (Accounts staff have their own dashboard)
+  if (userDepartment === 'Accounts' && (userRole === 'PIC' || userRole === 'Manager')) {
+    redirect('/dashboard/accounts/overview')
+  }
+
   // Build WHERE clause for SQL based on role
   const buildFileWhereSQL = () => {
     const conditions = [

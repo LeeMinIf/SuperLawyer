@@ -19,7 +19,8 @@ import {
   DollarSign,
   FileText,
   Calendar,
-  Building
+  Building,
+  CreditCard
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
@@ -294,6 +295,19 @@ export default function FileDetailsPage() {
         </div>
         {session.user.role !== 'SuperAdmin' && (
           <div className="flex gap-2">
+            {/* Request Payment button for PIC roles */}
+            {(session.user.role === 'PIC' || session.user.role === 'PIC Convey') && (
+              <Button
+                variant="outline"
+                className="cursor-pointer bg-emerald-50 hover:bg-emerald-100 border-emerald-300 text-emerald-700 hover:text-emerald-800"
+                asChild
+              >
+                <Link href={`/dashboard/payment-requests/new?fileId=${fileId}`}>
+                  <CreditCard className="mr-2 h-4 w-4" />
+                  Request Payment
+                </Link>
+              </Button>
+            )}
             <Button variant="outline" asChild className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black">
               <Link href={`/dashboard/files/${fileId}/edit`}>
                 <Edit className="mr-2 h-4 w-4" />

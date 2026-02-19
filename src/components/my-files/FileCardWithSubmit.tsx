@@ -90,11 +90,11 @@ export function FileCardWithSubmit({ file }: FileCardWithSubmitProps) {
                       <div className="flex items-center gap-2 mt-1">
                         <Badge
                           variant="outline"
-                          className={`text-xs ${
-                            latestStage.status === 'Completed' ? 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-300' :
-                            latestStage.status === 'In Progress' ? 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-300' :
-                            latestStage.status === 'Overdue' ? 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-300' :
-                            'bg-gray-50 text-gray-700 border-gray-200 dark:bg-gray-900/20 dark:text-gray-300'
+                          className={`text-xs font-semibold ${
+                            latestStage.status === 'Completed' ? 'bg-green-500 text-white border-green-600 dark:bg-green-600 dark:text-white dark:border-green-500' :
+                            latestStage.status === 'In Progress' ? 'bg-blue-500 text-white border-blue-600 dark:bg-blue-600 dark:text-white dark:border-blue-500' :
+                            latestStage.status === 'Overdue' ? 'bg-red-500 text-white border-red-600 dark:bg-red-600 dark:text-white dark:border-red-500' :
+                            'bg-gray-500 text-white border-gray-600 dark:bg-gray-600 dark:text-white dark:border-gray-500'
                           }`}
                         >
                           {latestStage.status || 'Pending'}

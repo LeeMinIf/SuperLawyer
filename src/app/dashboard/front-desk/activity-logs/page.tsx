@@ -108,20 +108,20 @@ export default function ActivityLogsPage() {
     switch (action.toLowerCase()) {
       case 'create':
       case 'import':
-        return 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-300'
+        return 'bg-emerald-500 text-white dark:bg-emerald-500 dark:text-white'
       case 'update':
       case 'edit':
-        return 'bg-blue-100 text-blue-800 dark:bg-blue-900 dark:text-blue-300'
+        return 'bg-blue-500 text-white dark:bg-blue-500 dark:text-white'
       case 'delete':
-        return 'bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-300'
+        return 'bg-red-500 text-white dark:bg-red-500 dark:text-white'
       case 'restore':
-        return 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-300'
+        return 'bg-amber-500 text-white dark:bg-amber-500 dark:text-white'
       case 'view':
-        return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300'
+        return 'bg-slate-500 text-white dark:bg-slate-500 dark:text-white'
       case 'export':
-        return 'bg-purple-100 text-purple-800 dark:bg-purple-900 dark:text-purple-300'
+        return 'bg-purple-500 text-white dark:bg-purple-500 dark:text-white'
       default:
-        return 'bg-gray-100 text-gray-800 dark:bg-gray-900 dark:text-gray-300'
+        return 'bg-slate-500 text-white dark:bg-slate-500 dark:text-white'
     }
   }
 
@@ -325,21 +325,14 @@ export default function ActivityLogsPage() {
                             {/* Action Icon (smaller) */}
                             <div className="flex-shrink-0 mt-0.5">
                               <div className={`flex h-10 w-10 items-center justify-center rounded-full ${
-                                log.action === 'create' || log.action === 'import' ? 'bg-green-100 dark:bg-green-950' :
-                                log.action === 'update' || log.action === 'edit' ? 'bg-blue-100 dark:bg-blue-950' :
-                                log.action === 'delete' ? 'bg-red-100 dark:bg-red-950' :
-                                log.action === 'restore' ? 'bg-yellow-100 dark:bg-yellow-950' :
-                                log.action === 'view' ? 'bg-gray-100 dark:bg-gray-900' :
-                                'bg-purple-100 dark:bg-purple-950'
+                                log.action === 'create' || log.action === 'import' ? 'bg-emerald-500' :
+                                log.action === 'update' || log.action === 'edit' ? 'bg-blue-500' :
+                                log.action === 'delete' ? 'bg-red-500' :
+                                log.action === 'restore' ? 'bg-amber-500' :
+                                log.action === 'view' ? 'bg-slate-500' :
+                                'bg-purple-500'
                               }`}>
-                                <span className={`${
-                                  log.action === 'create' || log.action === 'import' ? 'text-green-600 dark:text-green-400' :
-                                  log.action === 'update' || log.action === 'edit' ? 'text-blue-600 dark:text-blue-400' :
-                                  log.action === 'delete' ? 'text-red-600 dark:text-red-400' :
-                                  log.action === 'restore' ? 'text-yellow-600 dark:text-yellow-400' :
-                                  log.action === 'view' ? 'text-gray-600 dark:text-gray-400' :
-                                  'text-purple-600 dark:text-purple-400'
-                                }`}>
+                                <span className="text-white">
                                   {getActionIcon(log.action)}
                                 </span>
                               </div>

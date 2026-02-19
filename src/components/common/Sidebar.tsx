@@ -33,6 +33,12 @@ import {
   Trash2,
   Activity,
   FileSpreadsheet,
+  Receipt,
+  CreditCard,
+  Wallet,
+  BookOpen,
+  Scale,
+  Gavel,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
@@ -73,6 +79,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     frontDesk: false,
     hrDashboard: false,
     marketingDashboard: false,
+    accountsDashboard: false,
+    courtDeadlines: false,
   });
 
   // Auto-expand Front Desk for User role on initial load
@@ -134,6 +142,14 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
     // Auto-expand Marketing Dashboard
     if (pathname.startsWith('/dashboard/marketing')) {
       setExpandedSections(prev => ({ ...prev, marketingDashboard: true }));
+    }
+    // Auto-expand Accounts Dashboard
+    if (pathname.startsWith('/dashboard/accounts')) {
+      setExpandedSections(prev => ({ ...prev, accountsDashboard: true }));
+    }
+    // Auto-expand Court & Deadlines
+    if (pathname.startsWith('/dashboard/litigation/court')) {
+      setExpandedSections(prev => ({ ...prev, courtDeadlines: true }));
     }
   }, [pathname]);
 
@@ -231,6 +247,11 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
         return [];
       }
 
+      // PIC Accounts - Uses Accounts Dashboard Section dropdown (return empty, menu comes from Accounts section below)
+      if (userDepartment === 'Accounts') {
+        return [];
+      }
+
       // PIC Conveyancing/Litigation - Handle files
       return [
         { href: '/dashboard', label: 'My Dashboard', icon: <LayoutDashboard size={20} /> },
@@ -257,13 +278,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
           return baseMenu;
 
         case 'Accounts':
-          return [
-            ...baseMenu,
-            { href: '/dashboard/financial', label: 'Financial', icon: <DollarSign size={20} /> },
-            { href: '/dashboard/accounts/quotations', label: 'Quotations', icon: <FileText size={20} /> },
-            { href: '/dashboard/accounts/payments', label: 'Payments', icon: <DollarSign size={20} /> },
-            { href: '/dashboard/accounts/reports', label: 'Reports', icon: <BarChart3 size={20} /> },
-          ];
+          // Accounts Manager - Uses Accounts Dashboard Section dropdown (return empty, menu comes from Accounts section below)
+          return [];
 
         case 'Conveyancing':
           return [
@@ -449,10 +465,11 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                 </nav>
               ) : (
                 <nav className="space-y-1">
-                  {/* Dashboard - Always visible (except for Partner, PIC HR, PIC Marketing which have their own dashboards) */}
+                  {/* Dashboard - Always visible (except for Partner, PIC HR, PIC Marketing, Accounts which have their own dashboards) */}
                   {userRole !== 'Partner' &&
-                   !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing')) &&
-                   !((userRole === 'Manager') && (userDepartment === 'HR')) &&
+                   !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing' || userDepartment === 'Accounts')) &&
+                   !((userRole === 'Manager') && (userDepartment === 'HR' || userDepartment === 'Accounts')) &&
+                   userDepartment !== 'Accounts' &&
                    matchesSearch('Dashboard') && (
                   <Link
                     suppressHydrationWarning
@@ -477,8 +494,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                 )}
 
                 {/* Manager Role - Show organized dropdowns by category */}
-                {/* HR and Marketing managers don't need File/Data Management - they have their own dashboards */}
-                {userRole === 'Manager' && userDepartment !== 'HR' && userDepartment !== 'Marketing' && (
+                {/* HR, Marketing, and Accounts managers don't need File/Data Management - they have their own dashboards */}
+                {userRole === 'Manager' && userDepartment !== 'HR' && userDepartment !== 'Marketing' && userDepartment !== 'Accounts' && (
                   <>
                     {/* File Management Dropdown for Manager */}
                     <button
@@ -791,6 +808,76 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                       </>
                     )}
 
+                    {/* Court & Deadlines Dropdown for Litigation users */}
+                    {userDepartment === 'Litigation' && matchesSearch('Court') && (
+                      <>
+                        <button
+                          onClick={() => !isCollapsed && toggleSection('courtDeadlines')}
+                          className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                            (pathname.startsWith('/dashboard/litigation/court'))
+                              ? 'bg-gray-800 text-white font-medium'
+                              : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                          } ${isCollapsed ? 'justify-center' : ''}`}
+                        >
+                          <span className={(pathname.startsWith('/dashboard/litigation/court')) ? 'text-red-500' : ''}>
+                            <Scale size={20} />
+                          </span>
+                          {!isCollapsed && (
+                            <>
+                              <span className="flex-1 text-left">Court & Deadlines</span>
+                              {expandedSections.courtDeadlines ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                            </>
+                          )}
+                          {isCollapsed && (
+                            <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                              Court & Deadlines
+                            </div>
+                          )}
+                        </button>
+
+                        {!isCollapsed && expandedSections.courtDeadlines && (
+                          <div className="ml-6 space-y-1 border-l border-gray-700/30 pl-3">
+                            <Link
+                              href="/dashboard/litigation/court-calendar"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/litigation/court-calendar'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <Calendar size={16} />
+                              <span>Court Calendar</span>
+                            </Link>
+                            <Link
+                              href="/dashboard/litigation/court-dates"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/litigation/court-dates'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <Gavel size={16} />
+                              <span>All Court Dates</span>
+                            </Link>
+                            <Link
+                              href="/dashboard/litigation/court-dates/new"
+                              onClick={handleLinkClick}
+                              className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                                pathname === '/dashboard/litigation/court-dates/new'
+                                  ? 'bg-gray-800/50 text-white'
+                                  : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                              }`}
+                            >
+                              <Calendar size={16} />
+                              <span>Add Court Date</span>
+                            </Link>
+                          </div>
+                        )}
+                      </>
+                    )}
+
                     {/* Activity Logs - For Manager Conveyancing AND PIC Convey */}
                     {userDepartment === 'Conveyancing' && (userRole === 'Manager' || userRole === 'PIC Convey') && matchesSearch('Activity Logs') && (
                       <Link
@@ -809,6 +896,29 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                         {isCollapsed && (
                           <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
                             Activity Logs
+                          </div>
+                        )}
+                      </Link>
+                    )}
+
+                    {/* Payment Requests - For Manager Litigation & Conveyancing */}
+                    {userRole === 'Manager' && (userDepartment === 'Litigation' || userDepartment === 'Conveyancing') && matchesSearch('Payment Request') && (
+                      <Link
+                        href="/dashboard/payment-requests"
+                        onClick={handleLinkClick}
+                        className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                          pathname.startsWith('/dashboard/payment-requests')
+                            ? 'bg-gray-800 text-white font-medium'
+                            : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                        } ${isCollapsed ? 'justify-center' : ''}`}
+                      >
+                        <span className={pathname.startsWith('/dashboard/payment-requests') ? 'text-green-500' : ''}>
+                          <Receipt size={20} />
+                        </span>
+                        {!isCollapsed && <span className="flex-1">Payment Requests</span>}
+                        {isCollapsed && (
+                          <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                            Payment Requests
                           </div>
                         )}
                       </Link>
@@ -1032,9 +1142,10 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </Link>
                 ))}
 
-                {/* File Management Dropdown - Hide for Manager, User, Partner, SuperAdmin, and PIC HR/Marketing */}
+                {/* File Management Dropdown - Hide for Manager, User, Partner, SuperAdmin, and PIC HR/Marketing/Accounts */}
                 {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'Partner' && userRole !== 'SuperAdmin' &&
-                 !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing')) &&
+                 !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing' || userDepartment === 'Accounts')) &&
+                 userDepartment !== 'Accounts' &&
                  sectionHasMatches(['All Files', 'My Files', 'New File', 'Stages', 'Update Stages', 'Stage List']) && (
                   <>
                     <button
@@ -1183,38 +1294,6 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                       )}
                     </Link>
 
-                    {/* History Link - For User role */}
-                    {matchesSearch('History') && (
-                      <Link
-                        href="/dashboard/history"
-                        onClick={handleLinkClick}
-                        className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                          pathname.startsWith('/dashboard/history')
-                            ? 'bg-gray-800 text-white font-medium'
-                            : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
-                        } ${isCollapsed ? 'justify-center' : ''}`}
-                      >
-                        <span className={pathname.startsWith('/dashboard/history') ? 'text-blue-500' : ''}>
-                          <Trash2 size={20} />
-                        </span>
-                        {!isCollapsed && (
-                          <>
-                            <span className="flex-1">History</span>
-                            {stats.history > 0 && (
-                              <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
-                                {stats.history}
-                              </span>
-                            )}
-                          </>
-                        )}
-                        {isCollapsed && (
-                          <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                            History {stats.history > 0 ? `(${stats.history})` : ''}
-                          </div>
-                        )}
-                      </Link>
-                    )}
-
                     {/* Activity Logs - For User role (Front Desk) */}
                     {matchesSearch('Activity Logs') && (
                       <Link
@@ -1237,12 +1316,45 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                         )}
                       </Link>
                     )}
+
+                    {/* History Bin - For User role (Front Desk) */}
+                    {matchesSearch('History Bin') && (
+                      <Link
+                        href="/dashboard/trash"
+                        onClick={handleLinkClick}
+                        className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                          pathname.startsWith('/dashboard/trash')
+                            ? 'bg-gray-800 text-white font-medium'
+                            : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                        } ${isCollapsed ? 'justify-center' : ''}`}
+                      >
+                        <span className={pathname.startsWith('/dashboard/trash') ? 'text-red-500' : ''}>
+                          <Trash2 size={20} />
+                        </span>
+                        {!isCollapsed && (
+                          <>
+                            <span className="flex-1">History Bin</span>
+                            {stats.history > 0 && (
+                              <span className="px-2 py-0.5 text-xs bg-gray-700 text-gray-300 rounded-full">
+                                {stats.history}
+                              </span>
+                            )}
+                          </>
+                        )}
+                        {isCollapsed && (
+                          <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                            History Bin {stats.history > 0 ? `(${stats.history})` : ''}
+                          </div>
+                        )}
+                      </Link>
+                    )}
                   </>
                 )}
 
-                {/* Data Management Dropdown - Hide for Manager, User, Partner, SuperAdmin, and PIC HR/Marketing */}
+                {/* Data Management Dropdown - Hide for Manager, User, Partner, SuperAdmin, and PIC HR/Marketing/Accounts */}
                 {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'Partner' && userRole !== 'SuperAdmin' &&
-                 !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing')) &&
+                 !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing' || userDepartment === 'Accounts')) &&
+                 userDepartment !== 'Accounts' &&
                  sectionHasMatches(['Clients', 'Property', 'Financial']) && (
                   <>
                     <button
@@ -1324,9 +1436,104 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
-                {/* Activity Logs Link - For PIC role (except HR and Marketing who get it from menuItems) */}
+                {/* Court & Deadlines Dropdown for PIC Litigation */}
+                {(userRole === 'PIC') && userDepartment === 'Litigation' && matchesSearch('Court') && (
+                  <>
+                    <button
+                      onClick={() => !isCollapsed && toggleSection('courtDeadlines')}
+                      className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                        (pathname.startsWith('/dashboard/litigation/court'))
+                          ? 'bg-gray-800 text-white font-medium'
+                          : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                      } ${isCollapsed ? 'justify-center' : ''}`}
+                    >
+                      <span className={(pathname.startsWith('/dashboard/litigation/court')) ? 'text-red-500' : ''}>
+                        <Scale size={20} />
+                      </span>
+                      {!isCollapsed && (
+                        <>
+                          <span className="flex-1 text-left">Court & Deadlines</span>
+                          {expandedSections.courtDeadlines ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                        </>
+                      )}
+                      {isCollapsed && (
+                        <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                          Court & Deadlines
+                        </div>
+                      )}
+                    </button>
+
+                    {!isCollapsed && expandedSections.courtDeadlines && (
+                      <div className="ml-6 space-y-1 border-l border-gray-700/30 pl-3">
+                        <Link
+                          href="/dashboard/litigation/court-calendar"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/litigation/court-calendar'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Calendar size={16} />
+                          <span>Court Calendar</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/litigation/court-dates"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/litigation/court-dates'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Gavel size={16} />
+                          <span>All Court Dates</span>
+                        </Link>
+                        <Link
+                          href="/dashboard/litigation/court-dates/new"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/litigation/court-dates/new'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <Calendar size={16} />
+                          <span>Add Court Date</span>
+                        </Link>
+                      </div>
+                    )}
+                  </>
+                )}
+
+                {/* Payment Requests Link - For PIC role */}
+                {userRole === 'PIC' &&
+                 (userDepartment === 'Litigation' || userDepartment === 'Conveyancing') &&
+                 matchesSearch('Payment Request') && (
+                  <Link
+                    href="/dashboard/payment-requests"
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      pathname.startsWith('/dashboard/payment-requests')
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/payment-requests') ? 'text-green-500' : ''}>
+                      <Receipt size={20} />
+                    </span>
+                    {!isCollapsed && <span className="flex-1">Payment Requests</span>}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        Payment Requests
+                      </div>
+                    )}
+                  </Link>
+                )}
+
+                {/* Activity Logs Link - For PIC role (except HR, Marketing, Accounts who have their own sections) */}
                 {(userRole === 'PIC' || userRole === 'PIC Convey') &&
-                 userDepartment !== 'HR' && userDepartment !== 'Marketing' &&
+                 userDepartment !== 'HR' && userDepartment !== 'Marketing' && userDepartment !== 'Accounts' &&
                  matchesSearch('Activity Logs') && (
                   <Link
                     href="/dashboard/activity-logs"
@@ -1349,9 +1556,9 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </Link>
                 )}
 
-                {/* History Bin Link - For PIC role (except HR and Marketing) */}
+                {/* History Bin Link - For PIC role (except HR, Marketing, Accounts who have their own sections) */}
                 {(userRole === 'PIC' || userRole === 'PIC Convey') &&
-                 userDepartment !== 'HR' && userDepartment !== 'Marketing' &&
+                 userDepartment !== 'HR' && userDepartment !== 'Marketing' && userDepartment !== 'Accounts' &&
                  matchesSearch('History') && (
                   <Link
                     href="/dashboard/trash"
@@ -1825,6 +2032,182 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               </div>
             )}
 
+            {/* Accounts Dashboard Section - For Admin, SuperAdmin, and Accounts department (Manager & PIC) */}
+            {(userRole === 'Admin' || userRole === 'SuperAdmin' || userDepartment === 'Accounts') && (
+              <div className="mb-6">
+                {!isCollapsed && (
+                  <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-500 mb-3 px-3">
+                    💰 Accounts Dashboard
+                  </h2>
+                )}
+                {isCollapsed && (
+                  <div className="h-px bg-emerald-800 my-3"></div>
+                )}
+                <nav className="space-y-1">
+                  <button
+                    onClick={() => !isCollapsed && toggleSection('accountsDashboard')}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
+                      pathname.startsWith('/dashboard/accounts')
+                        ? 'bg-emerald-900/50 text-white font-medium'
+                        : 'text-gray-400 hover:bg-emerald-900/20 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname.startsWith('/dashboard/accounts') ? 'text-emerald-400' : ''}>
+                      <Calculator size={20} />
+                    </span>
+                    {!isCollapsed && (
+                      <>
+                        <span className="flex-1 text-left">Accounts</span>
+                        {expandedSections.accountsDashboard ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
+                      </>
+                    )}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-emerald-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        Accounts
+                      </div>
+                    )}
+                  </button>
+
+                  {!isCollapsed && expandedSections.accountsDashboard && (
+                    <div className="ml-6 space-y-1 border-l border-emerald-800/30 pl-3">
+                      <Link
+                        href="/dashboard/accounts/overview"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/accounts/overview'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <BarChart3 size={16} />
+                        <span>Overview</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/files"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/files'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <FolderOpen size={16} />
+                        <span>All Files</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/payment-requests"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname.startsWith('/dashboard/payment-requests')
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Receipt size={16} />
+                        <span>Payment Requests</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/accounts/quotations"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/accounts/quotations'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <FileText size={16} />
+                        <span>Quotation</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/accounts/invoices"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/accounts/invoices'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Receipt size={16} />
+                        <span>Invoice</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/accounts/receipts"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/accounts/receipts'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <FileCheck size={16} />
+                        <span>Receipt</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/accounts/trust-account"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/accounts/trust-account'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Wallet size={16} />
+                        <span>Trust Account</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/accounts/office-account"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/accounts/office-account'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Building2 size={16} />
+                        <span>Office Account</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/accounts/client-ledger"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/accounts/client-ledger'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <BookOpen size={16} />
+                        <span>Client Ledger</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/accounts/cashflow"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/accounts/cashflow'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <TrendingUp size={16} />
+                        <span>Cashflow Report</span>
+                      </Link>
+                      <Link
+                        href="/dashboard/accounts/manage-bill-listing"
+                        onClick={handleLinkClick}
+                        className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                          pathname === '/dashboard/accounts/manage-bill-listing'
+                            ? 'bg-emerald-900/30 text-white'
+                            : 'text-gray-400 hover:bg-emerald-900/10 hover:text-white'
+                        }`}
+                      >
+                        <Settings size={16} />
+                        <span>Manage Bill Listing</span>
+                      </Link>
+                    </div>
+                  )}
+                </nav>
+              </div>
+            )}
+
             {/* Departments - Collapsible Dropdown */}
             {departmentItems.length > 0 && (
               <div className="mb-6">
@@ -1894,23 +2277,23 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
               <div className="mb-3">
                 <Link
                   suppressHydrationWarning
-                  href="/dashboard/history"
+                  href="/dashboard/trash"
                   onClick={handleLinkClick}
                   className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                    pathname === '/dashboard/history'
+                    pathname === '/dashboard/trash'
                       ? 'bg-gray-800 text-white font-medium'
                       : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                   } ${isCollapsed ? 'justify-center' : ''}`}
                 >
-                  <span className={pathname === '/dashboard/history' ? 'text-red-500' : ''}>
+                  <span className={pathname === '/dashboard/trash' ? 'text-red-500' : ''}>
                     <Trash2 size={20} />
                   </span>
-                  {!isCollapsed && <span className="flex-1">History</span>}
+                  {!isCollapsed && <span className="flex-1">History Bin</span>}
 
                   {/* Tooltip for collapsed mode */}
                   {isCollapsed && (
                     <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                      History
+                      History Bin
                     </div>
                   )}
                 </Link>

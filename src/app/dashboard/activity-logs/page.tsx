@@ -176,18 +176,18 @@ export default function ActivityLogsPage() {
 
   // Get color based on action type
   function getActionColor(action: string | null | undefined) {
-    if (!action) return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+    if (!action) return 'bg-slate-500 text-white'
 
     const actionLower = action.toLowerCase()
-    if (actionLower.includes('create') || actionLower.includes('add')) return 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'
-    if (actionLower.includes('update') || actionLower.includes('edit')) return 'bg-blue-100 text-blue-700 dark:bg-blue-950 dark:text-blue-300'
-    if (actionLower.includes('delete') || actionLower.includes('remove')) return 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-    if (actionLower.includes('restore')) return 'bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300'
-    if (actionLower.includes('complete')) return 'bg-purple-100 text-purple-700 dark:bg-purple-950 dark:text-purple-300'
-    if (actionLower.includes('submit')) return 'bg-yellow-100 text-yellow-700 dark:bg-yellow-950 dark:text-yellow-300'
-    if (actionLower.includes('approve')) return 'bg-green-100 text-green-700 dark:bg-green-950 dark:text-green-300'
-    if (actionLower.includes('reject')) return 'bg-red-100 text-red-700 dark:bg-red-950 dark:text-red-300'
-    return 'bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-300'
+    if (actionLower.includes('create') || actionLower.includes('add')) return 'bg-emerald-500 text-white'
+    if (actionLower.includes('update') || actionLower.includes('edit')) return 'bg-blue-500 text-white'
+    if (actionLower.includes('delete') || actionLower.includes('remove')) return 'bg-red-500 text-white'
+    if (actionLower.includes('restore')) return 'bg-cyan-500 text-white'
+    if (actionLower.includes('complete')) return 'bg-purple-500 text-white'
+    if (actionLower.includes('submit')) return 'bg-amber-500 text-white'
+    if (actionLower.includes('approve')) return 'bg-emerald-500 text-white'
+    if (actionLower.includes('reject')) return 'bg-red-500 text-white'
+    return 'bg-slate-500 text-white'
   }
 
   // Get action icon

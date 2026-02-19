@@ -223,6 +223,353 @@ Open [http://localhost:3000](http://localhost:3000) 🎉
 
 ---
 
+## 🔄 System Workflow
+
+<details>
+<summary><b>📋 Click to expand: Complete Workflow from Front Desk to End</b></summary>
+
+### 🎯 Overview
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                        SUPER LAWYER SYSTEM WORKFLOW                         │
+│                                                                             │
+│   Front Desk → Manager → PIC → Manager (Approve) → Accounts → Complete     │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+### Phase 1️⃣: File Creation (Front Desk)
+
+```mermaid
+flowchart LR
+    A[👤 Front Desk] -->|Creates| B[📁 New File]
+    B --> C{File Type?}
+    C -->|Property| D[🏠 SPA/LOAN/POT/POC]
+    C -->|Legal| E[⚖️ Litigation]
+    C -->|Project| F[🏗️ Developer]
+```
+
+| Action | Who | What Happens |
+|--------|-----|--------------|
+| Create File | Front Desk (User) | New file with client, property, financial data |
+| Auto-Generate | System | Reference number (e.g., `SPA-2024-001`) |
+| Initial Status | System | File Status = `Active` |
+
+**File Types:**
+- 🏠 **SPA** - Sale & Purchase Agreement
+- 💰 **LOAN** - Loan documentation
+- 📋 **POT** - Perfection of Transfer
+- 📋 **POC** - Perfection of Charge
+- ⚖️ **Litigation** - Court cases
+- 🏗️ **Developer** - Developer projects
+
+---
+
+### Phase 2️⃣: PIC Assignment (Manager/Admin)
+
+```
+┌──────────────┐         ┌──────────────┐         ┌──────────────┐
+│   Manager    │────────▶│  Assign PIC  │────────▶│ Notification │
+│   /Admin     │         │   to File    │         │  sent to PIC │
+└──────────────┘         └──────────────┘         └──────────────┘
+                                                         │
+                                                         ▼
+                                                  ┌──────────────┐
+                                                  │  PIC sees in │
+                                                  │  "My Files"  │
+                                                  └──────────────┘
+```
+
+**Department → File Type Mapping:**
+
+| Department | Handles |
+|------------|---------|
+| 🏠 Conveyancing | SPA, LOAN, POT, POC, Developer |
+| ⚖️ Litigation | Litigation files only |
+| 📣 Marketing | Client acquisition, leads |
+| 💰 Accounts | Payment processing (no files) |
+| 👥 HR | Staff management (independent) |
+
+---
+
+### Phase 3️⃣: Stage Workflow (PIC ↔ Manager)
+
+```
+┌─────────────────────────────────────────────────────────────────────────┐
+│                          STAGE PROGRESSION                              │
+├─────────────────────────────────────────────────────────────────────────┤
+│                                                                         │
+│   ┌─────┐    ┌─────┐    ┌─────┐    ┌─────┐    ┌──────────┐            │
+│   │ SE  │───▶│ OFS │───▶│ LOD │───▶│ POT │───▶│ COMPLETE │            │
+│   └─────┘    └─────┘    └─────┘    └─────┘    └──────────┘            │
+│                                                                         │
+│   SE  = Solicitor Engagement                                           │
+│   OFS = Offer & Finance Stage                                          │
+│   LOD = Loan Origination Document                                      │
+│   POT = Perfection of Transfer                                         │
+└─────────────────────────────────────────────────────────────────────────┘
+```
+
+**Stage Submission & Approval Flow:**
+
+```
+         ┌────────────────────────────────────────────────────────┐
+         │                                                        │
+         ▼                                                        │
+┌─────────────────┐     ┌─────────────────┐     ┌───────────────┐│
+│  PIC Works on   │────▶│  PIC Submits    │────▶│    Manager    ││
+│     Stage       │     │  for Approval   │     │    Reviews    ││
+└─────────────────┘     └─────────────────┘     └───────┬───────┘│
+                                                        │        │
+                              ┌──────────────────┬──────┴────────┤
+                              │                  │               │
+                              ▼                  ▼               │
+                        ┌──────────┐      ┌──────────┐          │
+                        │ APPROVE  │      │  REJECT  │──────────┘
+                        └────┬─────┘      └──────────┘
+                             │                 Re-submit
+                             ▼
+                     ┌──────────────┐
+                     │ PIC Completes│
+                     │    Stage     │
+                     └──────────────┘
+                             │
+                             ▼
+                     ┌──────────────┐
+                     │  Next Stage  │
+                     └──────────────┘
+```
+
+| Step | Actor | Action |
+|------|-------|--------|
+| 1 | PIC | Starts working on stage |
+| 2 | PIC | Uploads documents & submits |
+| 3 | Manager | Reviews submission |
+| 4a | Manager | ✅ Approves → PIC can complete |
+| 4b | Manager | ❌ Rejects → PIC must re-submit |
+| 5 | PIC | Marks stage complete |
+| 6 | System | Unlocks next stage |
+
+---
+
+### Phase 4️⃣: Payment Request Flow
+
+```
+┌──────────────────────────────────────────────────────────────────────────┐
+│                         PAYMENT REQUEST FLOW                             │
+├──────────────────────────────────────────────────────────────────────────┤
+│                                                                          │
+│  ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌─────────┐    ┌────────┐│
+│  │   PIC   │───▶│ Manager │───▶│Accounts │───▶│Financial│───▶│  PAID  ││
+│  │ Creates │    │Approves │    │Processes│    │ Updated │    │        ││
+│  └─────────┘    └─────────┘    └─────────┘    └─────────┘    └────────┘│
+│                                                                          │
+│  Status:  Pending → Approved → Processing → Paid                        │
+└──────────────────────────────────────────────────────────────────────────┘
+```
+
+**Payment Request Details:**
+
+| Field | Description |
+|-------|-------------|
+| Request Number | Auto-generated (e.g., `PR-2024-001`) |
+| Legal Fees | Professional fees |
+| Disbursement | Out-of-pocket expenses |
+| SST | Service tax (6%) |
+| Stamp Duty | Government duty |
+| Other Charges | Miscellaneous |
+
+**Approval Chain:**
+
+```
+Step 1: PIC Creates Request
+        │
+        ├── Amount breakdown
+        ├── Description
+        └── Status: PENDING
+                │
+                ▼
+Step 2: Manager Reviews
+        │
+        ├── ✅ APPROVE ──────────────────┐
+        │   └── Status: APPROVED         │
+        │   └── Notify Accounts          │
+        │                                │
+        └── ❌ REJECT                    │
+            └── Status: REJECTED         │
+            └── Reason provided          │
+                                         │
+                                         ▼
+Step 3: Accounts Processes ◄─────────────┘
+        │
+        ├── Record payment date
+        ├── Payment method (Cash/Bank/Cheque)
+        ├── Reference number
+        │
+        └── Updates Financial Record:
+            ├── paidToDate += amount
+            ├── balanceUnpaid -= amount
+            └── Status: PAID
+```
+
+---
+
+### Phase 5️⃣: Litigation - Court Dates
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                     COURT DATE MANAGEMENT                       │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  ┌───────────────┐                                             │
+│  │ Create Court  │                                             │
+│  │    Date       │                                             │
+│  └───────┬───────┘                                             │
+│          │                                                      │
+│          ▼                                                      │
+│  ┌───────────────┐    ┌───────────────┐    ┌───────────────┐  │
+│  │   Reminder    │───▶│    Attend     │───▶│   Record      │  │
+│  │  (7 days)     │    │    Court      │    │   Outcome     │  │
+│  └───────────────┘    └───────────────┘    └───────────────┘  │
+│                                                                 │
+│  Date Types: Mention | Trial | Hearing | Filing Deadline       │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Court Date Fields:**
+- Case Number
+- Court Name & Type
+- Date Type (Mention/Trial/Hearing)
+- Scheduled Date & Time
+- Judge Name
+- Opposing Counsel
+- Outcome (after hearing)
+
+---
+
+### 🎯 Complete Flow Diagram
+
+```
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                                                                             │
+│  ┌──────────────┐                                                          │
+│  │  FRONT DESK  │                                                          │
+│  │ Create File  │                                                          │
+│  └──────┬───────┘                                                          │
+│         │                                                                   │
+│         ▼                                                                   │
+│  ┌──────────────┐                                                          │
+│  │   MANAGER    │                                                          │
+│  │  Assign PIC  │                                                          │
+│  └──────┬───────┘                                                          │
+│         │                                                                   │
+│         ▼                                                                   │
+│  ┌──────────────┐         ┌──────────────┐         ┌──────────────┐       │
+│  │     PIC      │────────▶│   MANAGER    │────────▶│     PIC      │       │
+│  │ Work Stages  │ Submit  │   Approves   │ Approve │  Completes   │       │
+│  └──────────────┘         └──────────────┘         └──────┬───────┘       │
+│                                                           │                │
+│         ┌─────────────────────────────────────────────────┘                │
+│         │                                                                   │
+│         ▼                                                                   │
+│  ┌──────────────┐         ┌──────────────┐         ┌──────────────┐       │
+│  │     PIC      │────────▶│   MANAGER    │────────▶│   ACCOUNTS   │       │
+│  │  Request $   │ Submit  │   Approves   │ Approve │  Processes   │       │
+│  └──────────────┘         └──────────────┘         └──────┬───────┘       │
+│                                                           │                │
+│                                                           ▼                │
+│                                                    ┌──────────────┐       │
+│                                                    │  FINANCIAL   │       │
+│                                                    │   Updated    │       │
+│                                                    └──────────────┘       │
+│                                                                             │
+└─────────────────────────────────────────────────────────────────────────────┘
+```
+
+</details>
+
+<details>
+<summary><b>🔐 Click to expand: Department Access Control</b></summary>
+
+### Access Matrix by Role
+
+| Feature | Front Desk | PIC | Manager | Accounts | Admin |
+|:--------|:----------:|:---:|:-------:|:--------:|:-----:|
+| Create Files | ✅ | ❌ | ❌ | ❌ | ✅ |
+| View Files | ✅ | 📁 Assigned | 📁 Dept | ✅ All | ✅ All |
+| Work on Stages | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Submit Stages | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Approve Stages | ❌ | ❌ | ✅ | ❌ | ✅ |
+| Create Payment Req | ❌ | ✅ | ❌ | ❌ | ❌ |
+| Approve Payment Req | ❌ | ❌ | ✅ | ❌ | ✅ |
+| Process Payments | ❌ | ❌ | ❌ | ✅ | ✅ |
+| Assign PIC | ❌ | ❌ | ✅ | ❌ | ✅ |
+
+### Department Isolation
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│                    FILE TYPE ACCESS                         │
+├─────────────────────────────────────────────────────────────┤
+│                                                             │
+│  Conveyancing Users:                                        │
+│  └── SPA, LOAN, POT, POC, Developer                        │
+│                                                             │
+│  Litigation Users:                                          │
+│  └── Litigation files ONLY                                 │
+│                                                             │
+│  Accounts Users:                                            │
+│  └── All files (read-only, payment processing)             │
+│                                                             │
+│  Marketing Users:                                           │
+│  └── All files (lead tracking, client acquisition)         │
+│                                                             │
+└─────────────────────────────────────────────────────────────┘
+```
+
+</details>
+
+<details>
+<summary><b>📊 Click to expand: Database Relationships</b></summary>
+
+### Core Tables
+
+```
+┌──────────────────────────────────────────────────────────────────┐
+│                      DATABASE RELATIONSHIPS                      │
+├──────────────────────────────────────────────────────────────────┤
+│                                                                  │
+│   files ──┬── clients (1:1)        │   Key Foreign Keys:       │
+│           ├── properties (1:1)      │   • files.clientId        │
+│           ├── financials (1:1)      │   • files.propertyId      │
+│           ├── file_stages (1:many)  │   • files.financialId     │
+│           ├── payment_requests (1:M)│   • files.picId           │
+│           └── court_dates (1:many)  │   • file_stages.stageId   │
+│                                     │                            │
+│   stage_submissions ── file_stages ── stage_masters             │
+│                                                                  │
+└──────────────────────────────────────────────────────────────────┘
+```
+
+### Key Tables
+
+| Table | Purpose |
+|-------|---------|
+| `files` | Central file/case tracking |
+| `clients` | Client information |
+| `properties` | Property details |
+| `financials` | Quotations, payments, fees |
+| `file_stages` | File progress tracking |
+| `stage_masters` | Stage definitions (142 stages) |
+| `stage_submissions` | Submission & approval records |
+| `payment_requests` | Payment request workflow |
+| `court_dates` | Court scheduling (Litigation) |
+| `activity_logs` | Audit trail |
+
+</details>
+
+---
+
 ## 👥 User Roles & Permissions
 
 ```
@@ -368,6 +715,90 @@ npm run lint     # Run ESLint
 ## 📄 License
 
 **Proprietary** - All rights reserved © 2026
+
+---
+
+## 📌 Quick Reference
+
+<details>
+<summary><b>🚀 Common API Endpoints</b></summary>
+
+| Endpoint | Method | Description |
+|----------|--------|-------------|
+| `/api/files` | GET | List all files (filtered by role) |
+| `/api/files` | POST | Create new file |
+| `/api/files/[id]` | GET/PUT | Get/Update file |
+| `/api/files/[id]/stages` | GET | Get file stages |
+| `/api/stages/submit` | POST | Submit stage for approval |
+| `/api/stages/[id]/approve` | POST | Approve/Reject stage |
+| `/api/payment-requests` | GET/POST | List/Create payment requests |
+| `/api/payment-requests/[id]/approve` | POST | Approve payment |
+| `/api/payment-requests/[id]/reject` | POST | Reject payment |
+| `/api/payment-requests/[id]/process-payment` | POST | Process payment (Accounts) |
+| `/api/court-dates` | GET/POST | List/Create court dates |
+
+</details>
+
+<details>
+<summary><b>📁 Key File Locations</b></summary>
+
+| Type | Location |
+|------|----------|
+| **API Routes** | `src/app/api/` |
+| **Dashboard Pages** | `src/app/dashboard/` |
+| **UI Components** | `src/components/ui/` |
+| **Database Helpers** | `src/lib/db.ts` |
+| **Auth Config** | `src/lib/auth.ts` |
+| **Activity Logger** | `src/lib/activity-logger.ts` |
+| **SQL Schema** | `database/adin_database/schema-adin.sql` |
+| **Seed Data** | `database/adin_database/seed-adin-FIXED.sql` |
+
+</details>
+
+<details>
+<summary><b>🔑 Status Values</b></summary>
+
+**File Status:**
+- `Active` - File is being worked on
+- `Pending` - Waiting for action
+- `Completed` - File finished
+- `Cancelled` - File cancelled
+
+**Stage Status:**
+- `Pending` - Not started
+- `In Progress` - Currently working
+- `Requires Approval` - Submitted, awaiting manager
+- `Completed` - Stage done
+
+**Payment Request Status:**
+- `Pending` - Created, awaiting approval
+- `Approved` - Manager approved
+- `Rejected` - Manager rejected
+- `Paid` - Accounts processed
+
+**Court Date Status:**
+- `Upcoming` - Scheduled
+- `Completed` - Attended
+- `Postponed` - Rescheduled
+- `Cancelled` - Cancelled
+
+</details>
+
+<details>
+<summary><b>🎨 UI Components Used</b></summary>
+
+| Component | Package | Usage |
+|-----------|---------|-------|
+| Button, Card, Input | `shadcn/ui` | Core UI |
+| Dialog, AlertDialog | `shadcn/ui` | Modals |
+| Select, RadioGroup | `shadcn/ui` | Forms |
+| Table | `shadcn/ui` | Data display |
+| Tabs | `shadcn/ui` | Navigation |
+| Toast | `sonner` | Notifications |
+| Charts | `recharts` | Analytics |
+| Icons | `lucide-react` | Icons |
+
+</details>
 
 ---
 
