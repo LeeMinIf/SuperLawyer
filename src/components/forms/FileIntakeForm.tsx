@@ -82,10 +82,30 @@ const formatPhone = (value: string): string => {
   return digits
 }
 
+// Loan type options for LOAN file type (used in ref number)
+const LOAN_TYPES = [
+  "LPSSA",
+  "RHBANK",
+  "CIMB",
+  "MAYBANK",
+  "PUBLIC",
+  "AMBANK",
+  "HONG LEONG",
+  "OCBC",
+  "UOB",
+  "AFFIN",
+  "BSN",
+  "AGRO",
+  "MBSB",
+  "Others",
+]
+
 // Form validation schema
 const fileIntakeSchema = z.object({
   // File Information
   fileType: z.enum(["SPA", "LOAN", "POT&POC", "Developer", "Litigation", "DOC/DRR", "AUCTION"]),
+  loanType: z.string().optional(), // For LOAN file type - bank/loan type for ref number
+  customLoanType: z.string().optional(), // Custom loan type if "Others" selected
   lawFirmId: z.string().min(1, "Law firm is required"),
   branchId: z.string().min(1, "Branch is required"),
   refNumber: z.string().optional(), // Optional - can be auto-generated
@@ -98,7 +118,7 @@ const fileIntakeSchema = z.object({
   clients: z.array(
     z.object({
       name: z.string().min(1, "Client name is required"),
-      nric: z.string().optional(),
+      nric: z.string().min(1, "NRIC is required"),
       gender: z.string().optional(),
       phone: z.string().optional(),
       email: z.string().optional(),
@@ -242,12 +262,16 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
   const [branches, setBranches] = useState<{ id: number; name: string; code: string; lawFirmId: number }[]>([])
   const [users, setUsers] = useState<{ id: number; name: string; department: string }[]>([])
   const [refConfig, setRefConfig] = useState<{ autoGenerate: boolean; formatTemplate: string } | null>(null)
+  const [refNumberPreview, setRefNumberPreview] = useState<string>("")
+  const [managerInitials, setManagerInitials] = useState<string>("")
   const [loadingData, setLoadingData] = useState(true)
   const [isMounted, setIsMounted] = useState(false)
 
   // Default values - always return clean defaults (localStorage loaded separately in useEffect)
   const getDefaultValues = () => ({
     fileType: "" as any, // Empty string so user must select, will persist like other fields
+    loanType: "",
+    customLoanType: "",
     lawFirmId: "",
     branchId: "",
     clients: [{ name: "", nric: "", gender: "", phone: "", email: "", address: "" }],
@@ -337,7 +361,10 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
   })
 
   const fileType = form.watch("fileType")
+  const loanType = form.watch("loanType")
+  const customLoanType = form.watch("customLoanType")
   const lawFirmId = form.watch("lawFirmId")
+  const branchId = form.watch("branchId")
   const typeOfMatter = form.watch("typeOfMatter")
   const projectName = form.watch("projectName")
 
@@ -427,6 +454,44 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
       form.setValue('branchId', '')
     }
   }, [lawFirmId, form])
+
+  // Fetch ref number preview when branchId, fileType, and refConfig are available
+  useEffect(() => {
+    const fetchRefNumberPreview = async () => {
+      if (!branchId || !fileType || !refConfig?.autoGenerate) {
+        setRefNumberPreview("")
+        return
+      }
+
+      // For LOAN type, need loan type selected (unless custom)
+      if (fileType === "LOAN" && !loanType) {
+        setRefNumberPreview("")
+        return
+      }
+
+      try {
+        // Determine the type code for ref number
+        // For LOAN: use selected loan type (e.g., LPSSA, RHBANK)
+        // For others: use fileType directly (e.g., SPA)
+        let typeCode: string = fileType
+        if (fileType === "LOAN") {
+          typeCode = loanType === "Others" ? (customLoanType || "LOAN") : (loanType || "LOAN")
+        }
+
+        const res = await fetch(`/api/files/generate-ref-number?branchId=${branchId}&fileType=${typeCode}`)
+        const data = await res.json()
+        if (data.success && data.data?.refNumber) {
+          // Remove manager initials placeholder from preview (ends with /??? or /IAM etc)
+          const preview = data.data.refNumber.replace(/\/[A-Z?]+$/, '/')
+          setRefNumberPreview(preview)
+        }
+      } catch (error) {
+        console.error('Error fetching ref number preview:', error)
+      }
+    }
+
+    fetchRefNumberPreview()
+  }, [branchId, fileType, loanType, customLoanType, refConfig?.autoGenerate])
 
   // Filter branches by selected law firm
   const filteredBranches = branches.filter(b => b.lawFirmId === parseInt(lawFirmId || '0'))
@@ -577,6 +642,14 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
         nric: client.nric ? unformatNric(client.nric) : undefined,
       }))
 
+      // Determine the type code for ref number
+      // For LOAN: use selected loan type (e.g., LPSSA, RHBANK)
+      // For others: use fileType directly (e.g., SPA)
+      let refNumberTypeCode: string = data.fileType
+      if (data.fileType === "LOAN") {
+        refNumberTypeCode = data.loanType === "Others" ? (data.customLoanType || "LOAN") : (data.loanType || "LOAN")
+      }
+
       // Convert lawFirmId and branchId to numbers
       const submitData = {
         ...data,
@@ -585,6 +658,10 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
         branchId: parseInt(data.branchId),
         // Only send refNumber if not auto-generated
         refNumber: refConfig?.autoGenerate ? undefined : data.refNumber,
+        // Include manager initials for auto-generated ref numbers
+        managerInitials: refConfig?.autoGenerate ? managerInitials : undefined,
+        // Include ref number type (loan type for LOAN, fileType for others)
+        refNumberType: refConfig?.autoGenerate ? refNumberTypeCode : undefined,
       }
 
       const response = await fetch("/api/files/intake", {
@@ -628,9 +705,51 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
     }
   }
 
+  // Handle validation errors - show toast alert
+  const onFormError = (errors: any) => {
+    console.log("Form validation errors:", errors)
+
+    // Collect all error messages
+    const errorMessages: string[] = []
+
+    // Check file details errors
+    if (errors.fileType) errorMessages.push("File Type is required")
+    if (errors.lawFirmId) errorMessages.push("Company / Law Firm is required")
+    if (errors.branchId) errorMessages.push("Branch is required")
+    if (errors.loanType) errorMessages.push("Loan Type / Bank is required")
+
+    // Check client errors
+    if (errors.clients) {
+      if (Array.isArray(errors.clients)) {
+        errors.clients.forEach((clientError: any, index: number) => {
+          if (clientError?.nric) {
+            errorMessages.push(`Client ${index + 1}: NRIC is required`)
+          }
+          if (clientError?.name) {
+            errorMessages.push(`Client ${index + 1}: Name is required`)
+          }
+        })
+      } else if (errors.clients.message) {
+        errorMessages.push(errors.clients.message)
+      }
+    }
+
+    // Show toast with errors
+    if (errorMessages.length > 0) {
+      toast.error("Please fill in required fields", {
+        description: errorMessages.slice(0, 3).join(", ") + (errorMessages.length > 3 ? ` (+${errorMessages.length - 3} more)` : ""),
+        duration: 5000,
+      })
+    } else {
+      toast.error("Please check the form for errors", {
+        duration: 5000,
+      })
+    }
+  }
+
   return (
     <Form {...form}>
-      <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+      <form onSubmit={form.handleSubmit(onSubmit, onFormError)} className="space-y-6">
         {error && (
           <div className="bg-red-50 border border-red-200 text-red-800 px-4 py-3 rounded-lg">
             {error}
@@ -672,6 +791,8 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                 size="sm"
                 onClick={() => {
                   form.setValue('fileType', '' as any)
+                  form.setValue('loanType', '')
+                  form.setValue('customLoanType', '')
                   form.setValue('lawFirmId', '')
                   form.setValue('branchId', '')
                   form.setValue('refNumber', '')
@@ -718,6 +839,59 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                   </FormItem>
                 )}
               />
+
+              {/* Loan Type - Only for LOAN file type */}
+              {fileType === "LOAN" && (
+                <FormField
+                  control={form.control}
+                  name="loanType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Loan Type / Bank *</FormLabel>
+                      <Select onValueChange={field.onChange} value={field.value}>
+                        <FormControl>
+                          <SelectTrigger className="cursor-pointer">
+                            <SelectValue placeholder="Select loan type" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          {LOAN_TYPES.map((type) => (
+                            <SelectItem key={type} value={type}>{type}</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <FormDescription>
+                        This will be used in the reference number (e.g., AHS/LPSSA/1/2-26/)
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
+
+              {/* Custom Loan Type - When "Others" selected */}
+              {fileType === "LOAN" && loanType === "Others" && (
+                <FormField
+                  control={form.control}
+                  name="customLoanType"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Custom Loan Type *</FormLabel>
+                      <FormControl>
+                        <Input
+                          placeholder="Enter loan type code (e.g., HSBC)"
+                          {...field}
+                          onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                        />
+                      </FormControl>
+                      <FormDescription>
+                        Enter the bank/loan type code for the reference number
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
               {/* Law Firm */}
               <FormField
@@ -783,34 +957,64 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                 )}
               />
 
-              {/* Reference Number */}
+              {/* Reference Number - Auto-generated with Manager Initials */}
               <FormField
                 control={form.control}
                 name="refNumber"
                 render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>
-                      Reference Number {refConfig?.autoGenerate ? '' : '*'}
-                    </FormLabel>
-                    <FormControl>
-                      {refConfig?.autoGenerate ? (
-                        <Input
-                          placeholder="Auto-generated"
-                          disabled
-                          value=""
-                          className="bg-muted"
-                        />
-                      ) : (
-                        <Input
-                          placeholder="Enter reference number manually"
-                          {...field}
-                        />
-                      )}
-                    </FormControl>
-                    {refConfig?.autoGenerate && (
-                      <p className="text-xs text-muted-foreground">
-                        Will be auto-generated based on: {refConfig.formatTemplate}
-                      </p>
+                  <FormItem className="md:col-span-2">
+                    <FormLabel>Reference Number</FormLabel>
+                    {refConfig?.autoGenerate ? (
+                      // Auto-generate mode: show preview + manager initials input
+                      <div className="space-y-3">
+                        <div className="p-4 bg-white dark:bg-white border-2 border-gray-900 dark:border-gray-900 rounded-lg">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <span className="text-sm font-medium text-gray-700">Ref No:</span>
+                            <code className="px-3 py-1.5 bg-gray-100 border border-gray-400 rounded font-mono text-base text-gray-900">
+                              {refNumberPreview || (branchId && fileType ? "Loading..." : "Select branch & file type")}
+                            </code>
+                            <span className="text-lg font-bold text-gray-500">+</span>
+                            <div className="relative">
+                              <Input
+                                placeholder="IAM"
+                                value={managerInitials}
+                                onChange={(e) => setManagerInitials(e.target.value.toUpperCase())}
+                                className="w-20 h-9 text-center font-mono text-base font-semibold uppercase bg-white border-2 border-blue-500 focus:border-blue-600 focus:ring-blue-500 text-gray-900 placeholder:text-gray-400"
+                                maxLength={5}
+                              />
+                              <span className="absolute -top-2 left-1/2 -translate-x-1/2 px-1 text-[10px] font-medium text-blue-600 bg-white">
+                                Initials
+                              </span>
+                            </div>
+                          </div>
+                          {refNumberPreview && (
+                            <div className="mt-3 pt-3 border-t border-gray-300">
+                              <span className="text-sm font-medium text-gray-700">Final: </span>
+                              <code className="px-3 py-1.5 bg-green-100 border border-green-500 rounded font-mono text-base font-semibold text-green-800">
+                                {refNumberPreview}{managerInitials || '___'}
+                              </code>
+                            </div>
+                          )}
+                        </div>
+                        <p className="text-xs text-gray-500">
+                          Enter manager initials: <span className="font-medium">IAM</span>, <span className="font-medium">VIE</span>, <span className="font-medium">QIST</span>, etc.
+                        </p>
+                      </div>
+                    ) : (
+                      // Manual mode: show input field with manager initials guidance
+                      <div className="space-y-2">
+                        <FormControl>
+                          <Input
+                            placeholder="e.g., AHS/SPA/1/2-26/IAM"
+                            {...field}
+                            onChange={(e) => field.onChange(e.target.value.toUpperCase())}
+                            className="font-mono text-lg"
+                          />
+                        </FormControl>
+                        <p className="text-sm text-gray-700 dark:text-gray-300">
+                          Format: <strong>PREFIX/TYPE/NUM/MONTH-YEAR/MANAGER</strong> (e.g., AHS/SPA/1/2-26/IAM)
+                        </p>
+                      </div>
                     )}
                     <FormMessage />
                   </FormItem>
@@ -860,22 +1064,7 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                 )}
               />
 
-              {/* Quotation Number */}
-              <FormField
-                control={form.control}
-                name="quotationNumber"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Quotation Number</FormLabel>
-                    <FormControl>
-                      <Input placeholder="Enter quotation number" {...field} />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Type of Matter - For Litigation (beside Quotation Number) */}
+              {/* Type of Matter - For Litigation */}
               {fileType === "Litigation" && (
                 <FormField
                   control={form.control}
@@ -1172,7 +1361,7 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                     name={`clients.${index}.email`}
                     render={({ field }) => (
                       <FormItem>
-                        <FormLabel>Email *</FormLabel>
+                        <FormLabel>Email</FormLabel>
                         <FormControl>
                           <Input type="email" placeholder="client@example.com" {...field} />
                         </FormControl>
@@ -1447,260 +1636,6 @@ export function FileIntakeForm({ onSuccess, showClearAll = true }: FileIntakeFor
                     <FormControl>
                       <Input placeholder="Title details" {...field} />
                     </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Financial Details Card */}
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <div>
-                <CardTitle>Financial Details</CardTitle>
-                <CardDescription>Fees, payments, and financial information</CardDescription>
-              </div>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={() => {
-                  form.setValue('totalQuotation', '')
-                  form.setValue('legalFees', '')
-                  form.setValue('disbursement', '')
-                  form.setValue('sst', '')
-                  form.setValue('stampDuty', '')
-                  form.setValue('balanceUnpaid', '')
-                  form.setValue('paidToDate', '')
-                  form.setValue('statusPayment', '')
-                }}
-                className="cursor-pointer hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-black"
-              >
-                Clear Section
-              </Button>
-            </div>
-          </CardHeader>
-          <CardContent className="space-y-4">
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Total Quotation */}
-              <FormField
-                control={form.control}
-                name="totalQuotation"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Total Quotation (RM)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={field.value || ""}
-                        onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                            e.preventDefault()
-                          }
-                        }}
-                        onChange={(e) => handleAmountChange(e, field)}
-                        onBlur={(e) => handleAmountBlur(e, field)}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Legal Fees */}
-              <FormField
-                control={form.control}
-                name="legalFees"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Legal Fees (RM)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={field.value || ""}
-                        onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                            e.preventDefault()
-                          }
-                        }}
-                        onChange={(e) => handleAmountChange(e, field)}
-                        onBlur={(e) => handleAmountBlur(e, field)}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Disbursement */}
-              <FormField
-                control={form.control}
-                name="disbursement"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Disbursement (RM)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={field.value || ""}
-                        onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                            e.preventDefault()
-                          }
-                        }}
-                        onChange={(e) => handleAmountChange(e, field)}
-                        onBlur={(e) => handleAmountBlur(e, field)}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* SST */}
-              <FormField
-                control={form.control}
-                name="sst"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>SST (RM)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={field.value || ""}
-                        onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                            e.preventDefault()
-                          }
-                        }}
-                        onChange={(e) => handleAmountChange(e, field)}
-                        onBlur={(e) => handleAmountBlur(e, field)}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Stamp Duty */}
-              <FormField
-                control={form.control}
-                name="stampDuty"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Stamp Duty (RM)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={field.value || ""}
-                        onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                            e.preventDefault()
-                          }
-                        }}
-                        onChange={(e) => handleAmountChange(e, field)}
-                        onBlur={(e) => handleAmountBlur(e, field)}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Balance Unpaid */}
-              <FormField
-                control={form.control}
-                name="balanceUnpaid"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Balance Unpaid (RM)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={field.value || ""}
-                        onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                            e.preventDefault()
-                          }
-                        }}
-                        onChange={(e) => handleAmountChange(e, field)}
-                        onBlur={(e) => handleAmountBlur(e, field)}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Paid to Date */}
-              <FormField
-                control={form.control}
-                name="paidToDate"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Paid to Date (RM)</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        placeholder="0.00"
-                        value={field.value || ""}
-                        onKeyDown={(e) => {
-                          if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                            e.preventDefault()
-                          }
-                        }}
-                        onChange={(e) => handleAmountChange(e, field)}
-                        onBlur={(e) => handleAmountBlur(e, field)}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Status Payment */}
-              <FormField
-                control={form.control}
-                name="statusPayment"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Payment Status</FormLabel>
-                    <Select onValueChange={field.onChange} value={field.value}>
-                      <FormControl>
-                        <SelectTrigger className="cursor-pointer">
-                          <SelectValue placeholder="Select status" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="Paid">Paid</SelectItem>
-                        <SelectItem value="Partial">Partial</SelectItem>
-                        <SelectItem value="Unpaid">Unpaid</SelectItem>
-                        <SelectItem value="Overdue">Overdue</SelectItem>
-                      </SelectContent>
-                    </Select>
                     <FormMessage />
                   </FormItem>
                 )}

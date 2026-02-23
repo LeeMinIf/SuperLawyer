@@ -6,13 +6,15 @@
  * {PREFIX} - Company prefix (law firm shortName)
  * {TYPE} - File type (SPA, LOAN, etc.)
  * {NUM:03} - Sequential number with padding (001, 002, etc.)
+ * {NUM} - Sequential number without padding
  * {MONTH} - Current month (01-12)
  * {YEAR:2} - Year (last 2 digits: 24, 25)
  * {YEAR:4} - Year (4 digits: 2024, 2025)
+ * {MANAGER} - Manager initials (IAM, VIE, QIST, etc.)
  * {AUTO} - Literal "AUTO"
  *
- * Example template: {PREFIX}/{TYPE}/{NUM:03}/{MONTH}-{YEAR:2}/{AUTO}
- * Result: AHS/SPA/001/12-24/AUTO
+ * Example template: {PREFIX}/{TYPE}/{NUM}/{MONTH}-{YEAR:2}/{MANAGER}
+ * Result: AHS/SPA/1/1-26/IAM
  */
 
 import { query, execute } from './db';
@@ -32,21 +34,30 @@ interface RefNumberConfig {
  * @param companyId - Company ID
  * @param fileType - File type (SPA, LOAN, etc.)
  * @param lawFirmShortName - Law firm short name (e.g., "AHS", "SANCO")
+ * @param managerInitials - Manager initials (e.g., "IAM", "VIE", "QIST")
  * @returns Generated reference number or null if manual entry required
  */
 export async function generateRefNumber(
   companyId: number,
   fileType: string,
-  lawFirmShortName: string
+  lawFirmShortName: string,
+  managerInitials?: string
 ): Promise<string | null> {
   try {
+    // Determine the base file type for config lookup
+    // For bank-specific LOAN types (RHBANK, LPSSA, etc.), use 'LOAN' config
+    const LOAN_BANK_TYPES = ['LPSSA', 'RHBANK', 'CIMB', 'MAYBANK', 'PUBLIC', 'AMBANK', 'HONG LEONG', 'OCBC', 'UOB', 'AFFIN', 'BSN', 'AGRO', 'MBSB'];
+    const isLoanBankType = LOAN_BANK_TYPES.includes(fileType.toUpperCase());
+    const configFileType = isLoanBankType ? 'LOAN' : fileType;
+    // fileType is kept as-is for display in the ref number (e.g., RHBANK)
+
     // Get config for this file type
     const configs = await query(`
       SELECT id, fileType, format AS formatTemplate, autoGenerate, nextNumber, resetPeriod, lastResetDate
       FROM ref_number_config
       WHERE companyId = ? AND fileType = ?
       LIMIT 1
-    `, [companyId, fileType]) as RefNumberConfig[];
+    `, [companyId, configFileType]) as RefNumberConfig[];
 
     if (configs.length === 0) {
       throw new Error(`No reference number config found for file type: ${fileType}`);
@@ -72,7 +83,8 @@ export async function generateRefNumber(
       config.formatTemplate,
       lawFirmShortName,
       fileType,
-      nextNumber
+      nextNumber,
+      managerInitials
     );
 
     // Increment nextNumber for next file
@@ -129,13 +141,15 @@ async function checkAndResetCounter(config: RefNumberConfig): Promise<boolean> {
  * @param prefix - Law firm short name
  * @param fileType - File type
  * @param sequenceNumber - Sequential number
+ * @param managerInitials - Manager initials
  * @returns Built reference number
  */
 function buildRefNumber(
   template: string,
   prefix: string,
   fileType: string,
-  sequenceNumber: number
+  sequenceNumber: number,
+  managerInitials?: string
 ): string {
   const now = new Date();
 
@@ -167,8 +181,17 @@ function buildRefNumber(
   // Replace {YEAR} with 4-digit year (default)
   result = result.replace(/{YEAR}/g, now.getFullYear().toString());
 
+  // Replace {MANAGER}
+  result = result.replace(/{MANAGER}/g, managerInitials || 'MGR');
+
   // Replace {AUTO}
   result = result.replace(/{AUTO}/g, 'AUTO');
+
+  // If template ends with / and managerInitials provided, append them
+  // This supports the format: AHS/SPA/1/1-26/ + IAM = AHS/SPA/1/1-26/IAM
+  if (result.endsWith('/') && managerInitials && !template.includes('{MANAGER}')) {
+    result = result + managerInitials;
+  }
 
   return result;
 }
@@ -194,6 +217,7 @@ export function validateFormatTemplate(template: string): boolean {
     '{YEAR}',
     '{YEAR:2}',
     '{YEAR:4}',
+    '{MANAGER}',
     '{AUTO}'
   ];
 
@@ -232,10 +256,11 @@ Available placeholders:
 {MONTH} - Current month (01-12)
 {YEAR:2} - Year (last 2 digits: 24, 25, etc.)
 {YEAR:4} - Year (4 digits: 2024, 2025, etc.)
+{MANAGER} - Manager initials (IAM, VIE, QIST, etc.)
 {AUTO} - Literal "AUTO"
 
-Example template: {PREFIX}/{TYPE}/{NUM:03}/{MONTH}-{YEAR:2}/{AUTO}
-Result: AHS/SPA/001/12-24/AUTO
+Example template: {PREFIX}/{TYPE}/{NUM}/{MONTH}-{YEAR:2}/{MANAGER}
+Result: AHS/SPA/1/1-26/IAM
 
 Example template: {PREFIX}-{TYPE}-{YEAR:4}-{NUM:04}
 Result: SANCO-LOAN-2024-0001

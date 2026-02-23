@@ -39,6 +39,7 @@ import {
   BookOpen,
   Scale,
   Gavel,
+  ClipboardList,
 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 
@@ -1031,6 +1032,18 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                             </span>
                           )}
                         </Link>
+                        <Link
+                          href="/dashboard/front-desk/draft-files"
+                          onClick={handleLinkClick}
+                          className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
+                            pathname === '/dashboard/front-desk/draft-files'
+                              ? 'bg-gray-800/50 text-white'
+                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
+                          }`}
+                        >
+                          <ClipboardList size={16} />
+                          <span>Draft Files</span>
+                        </Link>
                       </div>
                     )}
                   </>
@@ -1271,30 +1284,9 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
-                {/* Clients Link - For User role (read-only) */}
+                {/* Activity Logs & History Bin - For User role (Front Desk) */}
                 {userRole === 'User' && (
                   <>
-                    <Link
-                      href="/dashboard/clients"
-                      onClick={handleLinkClick}
-                      className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
-                        pathname.startsWith('/dashboard/clients')
-                          ? 'bg-gray-800 text-white font-medium'
-                          : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
-                      } ${isCollapsed ? 'justify-center' : ''}`}
-                    >
-                      <span className={pathname.startsWith('/dashboard/clients') ? 'text-blue-500' : ''}>
-                        <Users size={20} />
-                      </span>
-                      {!isCollapsed && <span className="flex-1">Clients</span>}
-                      {isCollapsed && (
-                        <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
-                          Clients (View Only)
-                        </div>
-                      )}
-                    </Link>
-
-                    {/* Activity Logs - For User role (Front Desk) */}
                     {matchesSearch('Activity Logs') && (
                       <Link
                         href="/dashboard/front-desk/activity-logs"
@@ -1351,21 +1343,21 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                   </>
                 )}
 
-                {/* Data Management Dropdown - Hide for Manager, User, Partner, SuperAdmin, and PIC HR/Marketing/Accounts */}
-                {userRole !== 'User' && userRole !== 'Manager' && userRole !== 'Partner' && userRole !== 'SuperAdmin' &&
-                 !(userRole === 'PIC' && (userDepartment === 'HR' || userDepartment === 'Marketing' || userDepartment === 'Accounts')) &&
-                 userDepartment !== 'Accounts' &&
-                 sectionHasMatches(['Clients', 'Property', 'Financial']) && (
+                {/* Data Management Dropdown - Show for Admin, PIC Conveyancing, PIC Litigation, and User (Front Desk) */}
+                {/* Front Desk (User role) & PIC Conveyancing can see Property */}
+                {(userRole === 'Admin' || userRole === 'User' ||
+                  (userRole === 'PIC' && (userDepartment === 'Conveyancing' || userDepartment === 'Litigation'))) &&
+                 sectionHasMatches(['Clients', 'Property']) && (
                   <>
                     <button
                       onClick={() => !isCollapsed && toggleSection('dataManagement')}
                       className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all w-full ${
-                        (pathname.startsWith('/dashboard/clients') || pathname.startsWith('/dashboard/property') || pathname.startsWith('/dashboard/financial'))
+                        (pathname.startsWith('/dashboard/clients') || pathname.startsWith('/dashboard/property'))
                           ? 'bg-gray-800 text-white font-medium'
                           : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
                       } ${isCollapsed ? 'justify-center' : ''}`}
                     >
-                      <span className={(pathname.startsWith('/dashboard/clients') || pathname.startsWith('/dashboard/property') || pathname.startsWith('/dashboard/financial')) ? 'text-blue-500' : ''}>
+                      <span className={(pathname.startsWith('/dashboard/clients') || pathname.startsWith('/dashboard/property')) ? 'text-blue-500' : ''}>
                         <Users size={20} />
                       </span>
                       {!isCollapsed && (
@@ -1402,8 +1394,8 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                             )}
                           </Link>
                         )}
-                        {/* Property link removed for PIC role - they don't need direct property access */}
-                        {userRole !== 'PIC' && userRole !== 'PIC Convey' && matchesSearch('Property') && (
+                        {/* Property link - Show for Front Desk (User), PIC Conveyancing, Admin */}
+                        {(userRole === 'User' || userRole === 'Admin' || (userRole === 'PIC' && userDepartment === 'Conveyancing')) && matchesSearch('Property') && (
                           <Link
                             href="/dashboard/property"
                             onClick={handleLinkClick}
@@ -1417,23 +1409,33 @@ export default function Sidebar({ isOpen, onClose, isCollapsed }: SidebarProps) 
                             <span>Property</span>
                           </Link>
                         )}
-                        {matchesSearch('Financial') && (
-                          <Link
-                            href="/dashboard/financial"
-                            onClick={handleLinkClick}
-                            className={`flex items-center space-x-3 px-3 py-2 rounded-lg text-sm transition-all ${
-                            pathname === '/dashboard/financial'
-                              ? 'bg-gray-800/50 text-white'
-                              : 'text-gray-400 hover:bg-gray-800/30 hover:text-white'
-                          }`}
-                          >
-                            <DollarSign size={16} />
-                            <span>Financial</span>
-                          </Link>
-                        )}
                       </div>
                     )}
                   </>
+                )}
+
+                {/* Quotation - For PIC Conveyancing and PIC Litigation */}
+                {(userRole === 'PIC' && (userDepartment === 'Conveyancing' || userDepartment === 'Litigation')) &&
+                 matchesSearch('Quotation') && (
+                  <Link
+                    href="/dashboard/accounts/quotations"
+                    onClick={handleLinkClick}
+                    className={`group relative flex items-center space-x-3 px-3 py-2.5 rounded-lg transition-all ${
+                      pathname === '/dashboard/accounts/quotations'
+                        ? 'bg-gray-800 text-white font-medium'
+                        : 'text-gray-400 hover:bg-gray-800/50 hover:text-white'
+                    } ${isCollapsed ? 'justify-center' : ''}`}
+                  >
+                    <span className={pathname === '/dashboard/accounts/quotations' ? 'text-emerald-500' : ''}>
+                      <FileText size={20} />
+                    </span>
+                    {!isCollapsed && <span className="flex-1">Quotation</span>}
+                    {isCollapsed && (
+                      <div className="absolute left-full ml-2 px-3 py-2 bg-gray-900 text-white text-sm rounded-lg shadow-lg opacity-0 group-hover:opacity-100 pointer-events-none transition-opacity whitespace-nowrap z-50">
+                        Quotation
+                      </div>
+                    )}
+                  </Link>
                 )}
 
                 {/* Court & Deadlines Dropdown for PIC Litigation */}

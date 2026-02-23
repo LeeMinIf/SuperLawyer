@@ -100,6 +100,16 @@ export async function POST(req: NextRequest) {
 
       // Additional
       remarks,
+
+      // Manager initials for ref number (Front Desk enters this)
+      managerInitials,
+
+      // Ref number type (for LOAN: bank name like LPSSA, RHBANK; for others: same as fileType)
+      refNumberType,
+
+      // Loan type fields
+      loanType,
+      customLoanType,
     } = body
 
     // Get current user's company ID and department
@@ -174,11 +184,17 @@ export async function POST(req: NextRequest) {
       // Manual ref number provided
       refNumber = manualRefNumber
     } else {
-      // Auto-generate ref number
+      // Determine type code for ref number
+      // For LOAN: use refNumberType (bank name like LPSSA, RHBANK)
+      // For others: use fileType directly (SPA, POT&POC, etc.)
+      const typeCodeForRef = refNumberType || fileType
+
+      // Auto-generate ref number with manager initials
       const generatedRef = await generateRefNumber(
         user.companyId,
-        fileType,
-        lawFirm.shortName
+        typeCodeForRef,
+        lawFirm.shortName,
+        managerInitials
       )
 
       if (!generatedRef) {

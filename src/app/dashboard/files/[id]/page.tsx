@@ -6,7 +6,7 @@
  * Uses reusable components and API utilities
  */
 
-import { useState, useEffect } from "react"
+import React, { useState, useEffect } from "react"
 import { useSession } from "next-auth/react"
 import { useRouter, useParams } from "next/navigation"
 import Link from "next/link"
@@ -20,11 +20,17 @@ import {
   FileText,
   Calendar,
   Building,
-  CreditCard
+  CreditCard,
+  Search,
+  ChevronRight,
+  X,
+  Download,
+  Loader2
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -125,6 +131,36 @@ interface FileData {
       category: string
     }
   }>
+  quotations?: Array<{
+    id: number
+    quotationNumber: string
+    purpose?: string
+    legalFees: number
+    disbursement: number
+    reimbursement: number
+    sst: number
+    totalQuotation: number
+    status: string
+    validUntil?: string
+    remarks?: string
+    createdAt: string
+  }>
+  quotationItems?: Array<{
+    id: number
+    quotationId?: number
+    itemCode: string
+    name: string
+    description?: string
+    billItemType: string
+    quantity: number
+    unitPrice: number
+    amount: number
+    taxRate: number
+    taxAmount: number
+    totalAmount: number
+    measurement?: string
+    sortOrder: number
+  }>
 }
 
 export default function FileDetailsPage() {
@@ -137,6 +173,10 @@ export default function FileDetailsPage() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [showDeleteDialog, setShowDeleteDialog] = useState(false)
+  const [financialView, setFinancialView] = useState<'list' | 'detail'>('list')
+  const [quotationSearch, setQuotationSearch] = useState('')
+  const [selectedQuotationId, setSelectedQuotationId] = useState<number | null>(null)
+  const [downloadingPdf, setDownloadingPdf] = useState(false)
 
   // Determine back URL based on user role
   const userRole = session?.user?.role
@@ -218,6 +258,44 @@ export default function FileDetailsPage() {
         description: "Failed to delete the file",
         duration: 3000,
       })
+    }
+  }
+
+  // Download quotation PDF
+  async function handleDownloadPdf(quotationId: number, quotationNumber: string) {
+    try {
+      setDownloadingPdf(true)
+
+      const response = await fetch(`/api/quotations/${quotationId}/pdf`)
+
+      if (!response.ok) {
+        const errorData = await response.json()
+        throw new Error(errorData.error || 'Failed to generate PDF')
+      }
+
+      // Get the blob from response
+      const blob = await response.blob()
+
+      // Create download link
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      link.download = `Quotation-${quotationNumber}.pdf`
+      document.body.appendChild(link)
+      link.click()
+
+      // Cleanup
+      document.body.removeChild(link)
+      window.URL.revokeObjectURL(url)
+
+      toast.success('PDF downloaded successfully!')
+    } catch (error) {
+      console.error('Error downloading PDF:', error)
+      toast.error('Failed to download PDF', {
+        description: error instanceof Error ? error.message : 'An error occurred',
+      })
+    } finally {
+      setDownloadingPdf(false)
     }
   }
 
@@ -701,89 +779,391 @@ export default function FileDetailsPage() {
         </CardContent>
       </Card>
 
-      {/* Financial Information */}
-      {file.financial && (
+      {/* Financial Information - Multiple Quotations Support */}
+      {(file.financial || (file.quotations && file.quotations.length > 0) || (file.quotationItems && file.quotationItems.length > 0)) && (
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between">
             <CardTitle className="flex items-center">
               <DollarSign className="mr-2 h-5 w-5" />
               Financial Information
+              {file.quotations && file.quotations.length > 0 && (
+                <Badge variant="secondary" className="ml-2">{file.quotations.length} Quotation{file.quotations.length > 1 ? 's' : ''}</Badge>
+              )}
             </CardTitle>
-          </CardHeader>
-          <CardContent>
-            {/* LOAN File Type - Limited financial fields (8 fields only) */}
-            {file.fileType === "LOAN" ? (
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Total Quotation (RM)</label>
-                  <p className="mt-1 text-lg font-semibold">{formatCurrency(file.financial.totalQuotation)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Legal Fees (RM)</label>
-                  <p className="mt-1 text-sm">{formatCurrency(file.financial.legalFees)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Disbursement (RM)</label>
-                  <p className="mt-1 text-sm">{formatCurrency(file.financial.disbursement)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">SST (RM)</label>
-                  <p className="mt-1 text-sm">{formatCurrency(file.financial.sst)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Stamp Duty (RM)</label>
-                  <p className="mt-1 text-sm">{formatCurrency(file.financial.stampDuty)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Balance Unpaid (RM)</label>
-                  <p className="mt-1 text-sm font-semibold text-red-600">{formatCurrency(file.financial.balanceUnpaid)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Paid to Date (RM)</label>
-                  <p className="mt-1 text-sm font-semibold text-green-600">{formatCurrency(file.financial.paidToDate)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Payment Status</label>
-                  <p className="mt-1 text-sm">{file.financial.statusPayment || "N/A"}</p>
-                </div>
-              </div>
-            ) : (
-              /* All Other File Types - Full financial fields */
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Total Quotation (RM)</label>
-                  <p className="mt-1 text-lg font-semibold">{formatCurrency(file.financial.totalQuotation)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Legal Fees (RM)</label>
-                  <p className="mt-1 text-sm">{formatCurrency(file.financial.legalFees)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Disbursement (RM)</label>
-                  <p className="mt-1 text-sm">{formatCurrency(file.financial.disbursement)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">SST (RM)</label>
-                  <p className="mt-1 text-sm">{formatCurrency(file.financial.sst)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Stamp Duty (RM)</label>
-                  <p className="mt-1 text-sm">{formatCurrency(file.financial.stampDuty)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Balance Unpaid (RM)</label>
-                  <p className="mt-1 text-sm font-semibold text-red-600">{formatCurrency(file.financial.balanceUnpaid)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Paid to Date (RM)</label>
-                  <p className="mt-1 text-sm font-semibold text-green-600">{formatCurrency(file.financial.paidToDate)}</p>
-                </div>
-                <div>
-                  <label className="text-sm font-medium text-muted-foreground">Payment Status</label>
-                  <p className="mt-1 text-sm">{file.financial.statusPayment || "N/A"}</p>
-                </div>
-              </div>
+            {/* Back button when viewing detail */}
+            {financialView === 'detail' && selectedQuotationId && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setFinancialView('list')
+                  setSelectedQuotationId(null)
+                }}
+                className="cursor-pointer"
+              >
+                <ArrowLeft className="h-4 w-4 mr-1" />
+                Back to List
+              </Button>
             )}
+          </CardHeader>
+          <CardContent className="space-y-4">
+            {/* Multiple Quotations Display */}
+            {file.quotations && file.quotations.length > 0 ? (
+              financialView === 'list' ? (
+                /* LIST VIEW - Quotation List with Search */
+                <div className="space-y-4">
+                  {/* Search Bar */}
+                  <div className="relative">
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                    <Input
+                      placeholder="Search quotation number or purpose..."
+                      value={quotationSearch}
+                      onChange={(e) => setQuotationSearch(e.target.value)}
+                      className="pl-10 pr-10"
+                    />
+                    {quotationSearch && (
+                      <button
+                        onClick={() => setQuotationSearch('')}
+                        className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        <X className="h-4 w-4" />
+                      </button>
+                    )}
+                  </div>
+
+                  {/* Quotation List */}
+                  <div className="space-y-2">
+                    {file.quotations
+                      .filter(q =>
+                        q.quotationNumber.toLowerCase().includes(quotationSearch.toLowerCase()) ||
+                        (q.purpose && q.purpose.toLowerCase().includes(quotationSearch.toLowerCase()))
+                      )
+                      .map((quotation) => (
+                        <div
+                          key={quotation.id}
+                          onClick={() => {
+                            setSelectedQuotationId(quotation.id)
+                            setFinancialView('detail')
+                          }}
+                          className="flex items-center justify-between p-4 bg-muted/30 hover:bg-muted/50 rounded-lg cursor-pointer transition-colors border"
+                        >
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-semibold">{quotation.quotationNumber}</h4>
+                              {quotation.purpose && (
+                                <Badge variant="outline" className="text-xs">{quotation.purpose}</Badge>
+                              )}
+                              <Badge
+                                variant={quotation.status === 'Accepted' ? 'default' :
+                                        quotation.status === 'Rejected' ? 'destructive' :
+                                        quotation.status === 'Expired' ? 'secondary' : 'outline'}
+                                className="text-xs"
+                              >
+                                {quotation.status}
+                              </Badge>
+                            </div>
+                            <p className="text-sm text-muted-foreground mt-1">
+                              Created: {formatDate(quotation.createdAt)}
+                              {quotation.validUntil && ` • Valid until: ${formatDate(quotation.validUntil)}`}
+                            </p>
+                          </div>
+                          <div className="flex items-center gap-3">
+                            <p className="text-lg font-bold">{formatCurrency(quotation.totalQuotation)}</p>
+                            <ChevronRight className="h-5 w-5 text-muted-foreground" />
+                          </div>
+                        </div>
+                      ))}
+                    {file.quotations.filter(q =>
+                      q.quotationNumber.toLowerCase().includes(quotationSearch.toLowerCase()) ||
+                      (q.purpose && q.purpose.toLowerCase().includes(quotationSearch.toLowerCase()))
+                    ).length === 0 && (
+                      <p className="text-center text-muted-foreground py-4">No quotations found</p>
+                    )}
+                  </div>
+
+                  {/* Overall Payment Summary */}
+                  {file.financial && (
+                    <div className="pt-4 border-t">
+                      <h4 className="font-semibold mb-3">Overall Payment Summary</h4>
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                        <div className="text-center p-4 bg-blue-100 dark:bg-blue-900/40 border-2 border-blue-400 dark:border-blue-600 rounded-lg">
+                          <label className="text-sm font-medium text-blue-700 dark:text-blue-300">Total Quotation</label>
+                          <p className="mt-1 text-xl font-bold text-black dark:text-white">{formatCurrency(file.financial.totalQuotation)}</p>
+                        </div>
+                        <div className="text-center p-4 bg-green-100 dark:bg-green-900/40 border-2 border-green-400 dark:border-green-600 rounded-lg">
+                          <label className="text-sm font-medium text-green-700 dark:text-green-300">Paid to Date</label>
+                          <p className="mt-1 text-xl font-bold text-black dark:text-white">{formatCurrency(file.financial.paidToDate)}</p>
+                        </div>
+                        <div className="text-center p-4 bg-red-100 dark:bg-red-900/40 border-2 border-red-400 dark:border-red-600 rounded-lg">
+                          <label className="text-sm font-medium text-red-700 dark:text-red-300">Balance Unpaid</label>
+                          <p className="mt-1 text-xl font-bold text-black dark:text-white">{formatCurrency(file.financial.balanceUnpaid)}</p>
+                        </div>
+                        <div className="text-center p-4 bg-purple-100 dark:bg-purple-900/40 border-2 border-purple-400 dark:border-purple-600 rounded-lg">
+                          <label className="text-sm font-medium text-purple-700 dark:text-purple-300">Payment Status</label>
+                          <p className="mt-1 text-xl font-bold text-black dark:text-white">{file.financial.statusPayment || "N/A"}</p>
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* DETAIL VIEW - Selected Quotation Items */
+                (() => {
+                  const selectedQuotation = file.quotations.find(q => q.id === selectedQuotationId)
+                  if (!selectedQuotation) return null
+
+                  const quotationItems = file.quotationItems?.filter(item => item.quotationId === selectedQuotation.id) || []
+
+                  // Group items by billItemType
+                  const grouped = quotationItems.reduce((acc, item) => {
+                    const type = item.billItemType || 'Other'
+                    if (!acc[type]) acc[type] = []
+                    acc[type].push(item)
+                    return acc
+                  }, {} as Record<string, typeof quotationItems>)
+
+                  const subtotals = Object.entries(grouped).map(([type, items]) => ({
+                    type,
+                    items,
+                    subtotalAmount: items.reduce((sum, i) => sum + (i.amount || 0), 0),
+                    subtotalTax: items.reduce((sum, i) => sum + (i.taxAmount || 0), 0),
+                    subtotalTotal: items.reduce((sum, i) => sum + (i.totalAmount || 0), 0),
+                  }))
+
+                  return (
+                    <div className="space-y-4">
+                      {/* Quotation Header */}
+                      <div className="flex items-center justify-between p-4 bg-muted/50 rounded-lg">
+                        <div>
+                          <h4 className="font-semibold text-lg">
+                            {selectedQuotation.quotationNumber}
+                            {selectedQuotation.purpose && (
+                              <Badge variant="outline" className="ml-2">{selectedQuotation.purpose}</Badge>
+                            )}
+                          </h4>
+                          <p className="text-sm text-muted-foreground">
+                            Created: {formatDate(selectedQuotation.createdAt)}
+                            {selectedQuotation.validUntil && ` • Valid until: ${formatDate(selectedQuotation.validUntil)}`}
+                          </p>
+                        </div>
+                        <div className="flex items-center gap-3">
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleDownloadPdf(selectedQuotation.id, selectedQuotation.quotationNumber)}
+                            disabled={downloadingPdf}
+                            className="cursor-pointer"
+                          >
+                            {downloadingPdf ? (
+                              <Loader2 className="h-4 w-4 mr-1 animate-spin" />
+                            ) : (
+                              <Download className="h-4 w-4 mr-1" />
+                            )}
+                            Download PDF
+                          </Button>
+                          <div className="text-right">
+                            <Badge
+                              variant={selectedQuotation.status === 'Accepted' ? 'default' :
+                                      selectedQuotation.status === 'Rejected' ? 'destructive' :
+                                      selectedQuotation.status === 'Expired' ? 'secondary' : 'outline'}
+                            >
+                              {selectedQuotation.status}
+                            </Badge>
+                            <p className="text-xl font-bold mt-1">{formatCurrency(selectedQuotation.totalQuotation)}</p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* Quotation Items Table */}
+                      {quotationItems.length > 0 ? (
+                        <div className="overflow-x-auto">
+                          <table className="w-full text-sm">
+                            <thead>
+                              <tr className="border-b bg-muted/50">
+                                <th className="text-left py-2 px-3 font-semibold">Description</th>
+                                <th className="text-center py-2 px-2 font-semibold w-20">Tax (%)</th>
+                                <th className="text-right py-2 px-3 font-semibold w-28">Charges</th>
+                                <th className="text-right py-2 px-3 font-semibold w-24">Tax</th>
+                                <th className="text-right py-2 px-3 font-semibold w-28">Amount</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {subtotals.map(({ type, items, subtotalAmount, subtotalTax, subtotalTotal }) => (
+                                <React.Fragment key={`${selectedQuotation.id}-${type}`}>
+                                  {/* Category Header */}
+                                  <tr className="bg-muted/30">
+                                    <td colSpan={5} className="py-2 px-3 font-semibold text-primary">
+                                      {type === 'Professional Fee' ? 'Professional Fees:' :
+                                       type === 'Reimbursement' ? 'Reimbursements:' :
+                                       type === 'Disbursement' ? 'Disbursements:' :
+                                       `${type}:`}
+                                    </td>
+                                  </tr>
+                                  {/* Items */}
+                                  {items.map((item, idx) => (
+                                    <tr key={item.id} className="border-b border-muted/30 hover:bg-muted/20">
+                                      <td className="py-2 px-3">
+                                        <div>
+                                          <span className="text-muted-foreground mr-2">{idx + 1}.</span>
+                                          {item.name}
+                                          {item.itemCode && (
+                                            <span className="text-xs text-muted-foreground ml-2">({item.itemCode})</span>
+                                          )}
+                                        </div>
+                                      </td>
+                                      <td className="py-2 px-2 text-center text-muted-foreground">
+                                        {item.taxRate > 0 ? `${item.taxRate}%` : '0%'}
+                                      </td>
+                                      <td className="py-2 px-3 text-right">{formatCurrency(item.amount)}</td>
+                                      <td className="py-2 px-3 text-right text-muted-foreground">{formatCurrency(item.taxAmount)}</td>
+                                      <td className="py-2 px-3 text-right font-medium">{formatCurrency(item.totalAmount)}</td>
+                                    </tr>
+                                  ))}
+                                  {/* Subtotal */}
+                                  <tr className="border-b">
+                                    <td colSpan={2} className="py-2 px-3 text-right font-medium">Subtotal:</td>
+                                    <td className="py-2 px-3 text-right font-medium">{formatCurrency(subtotalAmount)}</td>
+                                    <td className="py-2 px-3 text-right font-medium">{formatCurrency(subtotalTax)}</td>
+                                    <td className="py-2 px-3 text-right font-bold">{formatCurrency(subtotalTotal)}</td>
+                                  </tr>
+                                </React.Fragment>
+                              ))}
+                              {/* Grand Total */}
+                              <tr className="bg-primary/10 font-bold">
+                                <td colSpan={2} className="py-3 px-3 text-right">Total:</td>
+                                <td className="py-3 px-3 text-right">{formatCurrency(subtotals.reduce((sum, s) => sum + s.subtotalAmount, 0))}</td>
+                                <td className="py-3 px-3 text-right">{formatCurrency(subtotals.reduce((sum, s) => sum + s.subtotalTax, 0))}</td>
+                                <td className="py-3 px-3 text-right text-lg">{formatCurrency(selectedQuotation.totalQuotation)}</td>
+                              </tr>
+                            </tbody>
+                          </table>
+                        </div>
+                      ) : (
+                        <p className="text-sm text-muted-foreground italic text-center py-4">No items in this quotation</p>
+                      )}
+                    </div>
+                  )
+                })()
+              )
+            ) : file.quotationItems && file.quotationItems.length > 0 ? (
+              /* Legacy: Items without quotations table */
+              (() => {
+                const grouped = file.quotationItems.reduce((acc, item) => {
+                  const type = item.billItemType || 'Other'
+                  if (!acc[type]) acc[type] = []
+                  acc[type].push(item)
+                  return acc
+                }, {} as Record<string, typeof file.quotationItems>)
+
+                const subtotals = Object.entries(grouped).map(([type, items]) => ({
+                  type,
+                  items,
+                  subtotalAmount: items.reduce((sum, i) => sum + (i.amount || 0), 0),
+                  subtotalTax: items.reduce((sum, i) => sum + (i.taxAmount || 0), 0),
+                  subtotalTotal: items.reduce((sum, i) => sum + (i.totalAmount || 0), 0),
+                }))
+
+                const grandTotal = subtotals.reduce((sum, s) => sum + s.subtotalTotal, 0)
+
+                return (
+                  <div className="space-y-4">
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="border-b bg-muted/50">
+                            <th className="text-left py-2 px-3 font-semibold">Description</th>
+                            <th className="text-center py-2 px-2 font-semibold w-20">Tax (%)</th>
+                            <th className="text-right py-2 px-3 font-semibold w-28">Charges</th>
+                            <th className="text-right py-2 px-3 font-semibold w-24">Tax</th>
+                            <th className="text-right py-2 px-3 font-semibold w-28">Amount</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {subtotals.map(({ type, items, subtotalAmount, subtotalTax, subtotalTotal }) => (
+                            <React.Fragment key={type}>
+                              <tr className="bg-muted/30">
+                                <td colSpan={5} className="py-2 px-3 font-semibold text-primary">
+                                  {type === 'Professional Fee' ? 'Professional Fees:' :
+                                   type === 'Reimbursement' ? 'Reimbursements:' :
+                                   type === 'Disbursement' ? 'Disbursements:' :
+                                   `${type}:`}
+                                </td>
+                              </tr>
+                              {items.map((item, idx) => (
+                                <tr key={item.id} className="border-b border-muted/30 hover:bg-muted/20">
+                                  <td className="py-2 px-3">
+                                    <span className="text-muted-foreground mr-2">{idx + 1}.</span>
+                                    {item.name}
+                                    {item.itemCode && <span className="text-xs text-muted-foreground ml-2">({item.itemCode})</span>}
+                                  </td>
+                                  <td className="py-2 px-2 text-center text-muted-foreground">{item.taxRate > 0 ? `${item.taxRate}%` : '0%'}</td>
+                                  <td className="py-2 px-3 text-right">{formatCurrency(item.amount)}</td>
+                                  <td className="py-2 px-3 text-right text-muted-foreground">{formatCurrency(item.taxAmount)}</td>
+                                  <td className="py-2 px-3 text-right font-medium">{formatCurrency(item.totalAmount)}</td>
+                                </tr>
+                              ))}
+                              <tr className="border-b">
+                                <td colSpan={2} className="py-2 px-3 text-right font-medium">Subtotal:</td>
+                                <td className="py-2 px-3 text-right font-medium">{formatCurrency(subtotalAmount)}</td>
+                                <td className="py-2 px-3 text-right font-medium">{formatCurrency(subtotalTax)}</td>
+                                <td className="py-2 px-3 text-right font-bold">{formatCurrency(subtotalTotal)}</td>
+                              </tr>
+                            </React.Fragment>
+                          ))}
+                          <tr className="bg-primary/10 font-bold">
+                            <td colSpan={2} className="py-3 px-3 text-right">Total:</td>
+                            <td className="py-3 px-3 text-right">{formatCurrency(subtotals.reduce((sum, s) => sum + s.subtotalAmount, 0))}</td>
+                            <td className="py-3 px-3 text-right">{formatCurrency(subtotals.reduce((sum, s) => sum + s.subtotalTax, 0))}</td>
+                            <td className="py-3 px-3 text-right text-lg">{formatCurrency(grandTotal)}</td>
+                          </tr>
+                        </tbody>
+                      </table>
+                    </div>
+
+                    {file.financial && (
+                      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 pt-4 border-t">
+                        <div className="text-center p-4 bg-blue-100 dark:bg-blue-900/40 border-2 border-blue-400 dark:border-blue-600 rounded-lg">
+                          <label className="text-sm font-medium text-blue-700 dark:text-blue-300">Total Quotation</label>
+                          <p className="mt-1 text-xl font-bold text-black dark:text-white">{formatCurrency(file.financial.totalQuotation)}</p>
+                        </div>
+                        <div className="text-center p-4 bg-green-100 dark:bg-green-900/40 border-2 border-green-400 dark:border-green-600 rounded-lg">
+                          <label className="text-sm font-medium text-green-700 dark:text-green-300">Paid to Date</label>
+                          <p className="mt-1 text-xl font-bold text-black dark:text-white">{formatCurrency(file.financial.paidToDate)}</p>
+                        </div>
+                        <div className="text-center p-4 bg-red-100 dark:bg-red-900/40 border-2 border-red-400 dark:border-red-600 rounded-lg">
+                          <label className="text-sm font-medium text-red-700 dark:text-red-300">Balance Unpaid</label>
+                          <p className="mt-1 text-xl font-bold text-black dark:text-white">{formatCurrency(file.financial.balanceUnpaid)}</p>
+                        </div>
+                        <div className="text-center p-4 bg-purple-100 dark:bg-purple-900/40 border-2 border-purple-400 dark:border-purple-600 rounded-lg">
+                          <label className="text-sm font-medium text-purple-700 dark:text-purple-300">Payment Status</label>
+                          <p className="mt-1 text-xl font-bold text-black dark:text-white">{file.financial.statusPayment || "N/A"}</p>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )
+              })()
+            ) : file.financial ? (
+              /* Fallback - Simple financial summary if no quotation items */
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div className="text-center p-4 bg-blue-100 dark:bg-blue-900/40 border-2 border-blue-400 dark:border-blue-600 rounded-lg">
+                  <label className="text-sm font-medium text-blue-700 dark:text-blue-300">Total Quotation</label>
+                  <p className="mt-1 text-xl font-bold text-black dark:text-white">{formatCurrency(file.financial.totalQuotation)}</p>
+                </div>
+                <div className="text-center p-4 bg-green-100 dark:bg-green-900/40 border-2 border-green-400 dark:border-green-600 rounded-lg">
+                  <label className="text-sm font-medium text-green-700 dark:text-green-300">Paid to Date</label>
+                  <p className="mt-1 text-xl font-bold text-black dark:text-white">{formatCurrency(file.financial.paidToDate)}</p>
+                </div>
+                <div className="text-center p-4 bg-red-100 dark:bg-red-900/40 border-2 border-red-400 dark:border-red-600 rounded-lg">
+                  <label className="text-sm font-medium text-red-700 dark:text-red-300">Balance Unpaid</label>
+                  <p className="mt-1 text-xl font-bold text-black dark:text-white">{formatCurrency(file.financial.balanceUnpaid)}</p>
+                </div>
+                <div className="text-center p-4 bg-purple-100 dark:bg-purple-900/40 border-2 border-purple-400 dark:border-purple-600 rounded-lg">
+                  <label className="text-sm font-medium text-purple-700 dark:text-purple-300">Payment Status</label>
+                  <p className="mt-1 text-xl font-bold text-black dark:text-white">{file.financial.statusPayment || "N/A"}</p>
+                </div>
+              </div>
+            ) : null}
           </CardContent>
         </Card>
       )}

@@ -1,6 +1,6 @@
 'use client'
 
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -30,7 +30,9 @@ import {
   Plus,
   RefreshCw,
   Printer,
-  Download
+  Download,
+  ChevronLeft,
+  ChevronRight,
 } from "lucide-react"
 import Link from "next/link"
 import { formatCurrency } from "@/lib/utils"
@@ -51,110 +53,73 @@ interface Quotation {
   stampDuty: number
   totalAmount: number
   status: 'Draft' | 'Sent' | 'Accepted' | 'Expired' | 'Revised'
+  picName?: string
+}
+
+interface Stats {
+  draftCount: number
+  sentCount: number
+  acceptedCount: number
+  totalValue: number
+}
+
+interface Pagination {
+  page: number
+  limit: number
+  total: number
+  totalPages: number
 }
 
 export default function QuotationsPage() {
   const [quotations, setQuotations] = useState<Quotation[]>([])
+  const [stats, setStats] = useState<Stats>({ draftCount: 0, sentCount: 0, acceptedCount: 0, totalValue: 0 })
+  const [pagination, setPagination] = useState<Pagination>({ page: 1, limit: 20, total: 0, totalPages: 0 })
+  const [fileTypes, setFileTypes] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
   const [statusFilter, setStatusFilter] = useState<string>('all')
+  const [fileTypeFilter, setFileTypeFilter] = useState<string>('all')
 
-  useEffect(() => {
-    fetchQuotations()
-  }, [])
-
-  async function fetchQuotations() {
+  const fetchQuotations = useCallback(async (page = 1) => {
     setLoading(true)
     try {
-      // Mock data - will be replaced with actual API
-      const mockData: Quotation[] = [
-        {
-          id: 1,
-          fileId: 101,
-          refNumber: 'SPA-2024-001',
-          clientName: 'Ahmad bin Abdullah',
-          clientEmail: 'ahmad@email.com',
-          fileType: 'SPA',
-          quotationNumber: 'QUO-2024-0001',
-          createdAt: '2024-01-10T10:00:00',
-          validUntil: '2024-02-10T10:00:00',
-          legalFees: 3500,
-          disbursement: 500,
-          sst: 240,
-          stampDuty: 1500,
-          totalAmount: 5740,
-          status: 'Sent'
-        },
-        {
-          id: 2,
-          fileId: 102,
-          refNumber: 'LOAN-2024-015',
-          clientName: 'Tan Wei Ming',
-          clientEmail: 'tanwm@email.com',
-          fileType: 'Loan',
-          quotationNumber: 'QUO-2024-0002',
-          createdAt: '2024-01-12T14:30:00',
-          validUntil: '2024-02-12T14:30:00',
-          legalFees: 2800,
-          disbursement: 350,
-          sst: 189,
-          stampDuty: 0,
-          totalAmount: 3339,
-          status: 'Accepted'
-        },
-        {
-          id: 3,
-          fileId: 103,
-          refNumber: 'SPA-2024-003',
-          clientName: 'Muthu Samy',
-          clientEmail: 'muthu@email.com',
-          fileType: 'SPA',
-          quotationNumber: 'QUO-2024-0003',
-          createdAt: '2024-01-08T09:00:00',
-          validUntil: '2024-01-08T09:00:00',
-          legalFees: 5000,
-          disbursement: 800,
-          sst: 348,
-          stampDuty: 2500,
-          totalAmount: 8648,
-          status: 'Expired'
-        },
-        {
-          id: 4,
-          fileId: 105,
-          refNumber: 'POT-2024-001',
-          clientName: 'Lee Mei Ling',
-          clientEmail: 'leemei@email.com',
-          fileType: 'POT',
-          quotationNumber: '',
-          createdAt: '',
-          validUntil: '',
-          legalFees: 0,
-          disbursement: 0,
-          sst: 0,
-          stampDuty: 0,
-          totalAmount: 0,
-          status: 'Draft'
-        },
-      ]
-      setQuotations(mockData)
+      const params = new URLSearchParams({
+        page: page.toString(),
+        limit: '20',
+        search: searchQuery,
+        status: statusFilter,
+        fileType: fileTypeFilter
+      })
+
+      const response = await fetch(`/api/quotations?${params}`)
+      const result = await response.json()
+
+      if (result.success) {
+        setQuotations(result.data.quotations)
+        setStats(result.data.stats)
+        setPagination(result.data.pagination)
+        setFileTypes(result.data.filters.fileTypes)
+      } else {
+        console.error('Error fetching quotations:', result.error)
+      }
     } catch (error) {
       console.error('Error fetching quotations:', error)
     } finally {
       setLoading(false)
     }
-  }
+  }, [searchQuery, statusFilter, fileTypeFilter])
 
-  const filteredQuotations = quotations.filter(quotation => {
-    const matchesSearch =
-      quotation.refNumber.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      quotation.clientName.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      quotation.quotationNumber.toLowerCase().includes(searchQuery.toLowerCase())
+  useEffect(() => {
+    fetchQuotations()
+  }, [fetchQuotations])
 
-    const matchesStatus = statusFilter === 'all' || quotation.status === statusFilter
-
-    return matchesSearch && matchesStatus
-  })
+  // Debounced search
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      fetchQuotations(1)
+    }, 300)
+    return () => clearTimeout(timer)
+  }, [searchQuery])
 
   const getStatusBadge = (status: string) => {
     switch (status) {
@@ -173,11 +138,6 @@ export default function QuotationsPage() {
     }
   }
 
-  const draftCount = quotations.filter(q => q.status === 'Draft').length
-  const sentCount = quotations.filter(q => q.status === 'Sent').length
-  const acceptedCount = quotations.filter(q => q.status === 'Accepted').length
-  const totalValue = quotations.reduce((sum, q) => sum + q.totalAmount, 0)
-
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -186,14 +146,16 @@ export default function QuotationsPage() {
           <p className="text-muted-foreground">Manage proforma invoices and quotations</p>
         </div>
         <div className="flex gap-2">
-          <Button onClick={fetchQuotations} variant="outline" size="sm">
+          <Button onClick={() => fetchQuotations()} variant="outline" size="sm">
             <RefreshCw className="w-4 h-4 mr-2" />
             Refresh
           </Button>
-          <Button size="sm">
-            <Plus className="w-4 h-4 mr-2" />
-            New Quotation
-          </Button>
+          <Link href="/dashboard/accounts/quotations/create">
+            <Button size="sm">
+              <Plus className="w-4 h-4 mr-2" />
+              New Quotation
+            </Button>
+          </Link>
         </div>
       </div>
 
@@ -205,7 +167,7 @@ export default function QuotationsPage() {
             <FileText className="h-4 w-4 text-muted-foreground" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold">{formatCurrency(totalValue)}</div>
+            <div className="text-2xl font-bold">{formatCurrency(stats.totalValue)}</div>
           </CardContent>
         </Card>
 
@@ -215,7 +177,7 @@ export default function QuotationsPage() {
             <Edit className="h-4 w-4 text-gray-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-gray-600">{draftCount}</div>
+            <div className="text-2xl font-bold text-gray-600">{stats.draftCount}</div>
             <p className="text-xs text-muted-foreground">Need completion</p>
           </CardContent>
         </Card>
@@ -226,7 +188,7 @@ export default function QuotationsPage() {
             <Send className="h-4 w-4 text-blue-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-blue-600">{sentCount}</div>
+            <div className="text-2xl font-bold text-blue-600">{stats.sentCount}</div>
             <p className="text-xs text-muted-foreground">Awaiting response</p>
           </CardContent>
         </Card>
@@ -237,7 +199,7 @@ export default function QuotationsPage() {
             <FileText className="h-4 w-4 text-green-500" />
           </CardHeader>
           <CardContent>
-            <div className="text-2xl font-bold text-green-600">{acceptedCount}</div>
+            <div className="text-2xl font-bold text-green-600">{stats.acceptedCount}</div>
             <p className="text-xs text-muted-foreground">Ready for invoice</p>
           </CardContent>
         </Card>
@@ -261,7 +223,7 @@ export default function QuotationsPage() {
                 />
               </div>
             </div>
-            <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <Select value={statusFilter} onValueChange={(val) => { setStatusFilter(val); fetchQuotations(1); }}>
               <SelectTrigger className="w-full md:w-[180px]">
                 <Filter className="w-4 h-4 mr-2" />
                 <SelectValue placeholder="Status" />
@@ -275,6 +237,17 @@ export default function QuotationsPage() {
                 <SelectItem value="Revised">Revised</SelectItem>
               </SelectContent>
             </Select>
+            <Select value={fileTypeFilter} onValueChange={(val) => { setFileTypeFilter(val); fetchQuotations(1); }}>
+              <SelectTrigger className="w-full md:w-[150px]">
+                <SelectValue placeholder="File Type" />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value="all">All Types</SelectItem>
+                {fileTypes.map((type) => (
+                  <SelectItem key={type} value={type}>{type}</SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
         </CardContent>
       </Card>
@@ -284,7 +257,7 @@ export default function QuotationsPage() {
         <CardHeader>
           <CardTitle>Quotation List</CardTitle>
           <CardDescription>
-            {filteredQuotations.length} quotation(s) found
+            {pagination.total} quotation(s) found
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -292,7 +265,7 @@ export default function QuotationsPage() {
             <div className="flex items-center justify-center py-8">
               <RefreshCw className="w-6 h-6 animate-spin text-muted-foreground" />
             </div>
-          ) : filteredQuotations.length > 0 ? (
+          ) : quotations.length > 0 ? (
             <div className="rounded-md border">
               <Table>
                 <TableHeader>
@@ -309,7 +282,7 @@ export default function QuotationsPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {filteredQuotations.map((quotation) => (
+                  {quotations.map((quotation) => (
                     <TableRow key={quotation.id}>
                       <TableCell className="font-medium">
                         {quotation.quotationNumber || <span className="text-muted-foreground italic">Not generated</span>}
@@ -371,6 +344,60 @@ export default function QuotationsPage() {
             <div className="text-center py-8 text-muted-foreground">
               <FileText className="w-12 h-12 mx-auto mb-3 opacity-50" />
               <p>No quotations found</p>
+            </div>
+          )}
+
+          {/* Pagination */}
+          {pagination.totalPages > 1 && (
+            <div className="flex items-center justify-between mt-4 pt-4 border-t">
+              <p className="text-sm text-muted-foreground">
+                Showing {((pagination.page - 1) * pagination.limit) + 1} to {Math.min(pagination.page * pagination.limit, pagination.total)} of {pagination.total} quotations
+              </p>
+              <div className="flex gap-2">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fetchQuotations(pagination.page - 1)}
+                  disabled={pagination.page <= 1}
+                >
+                  <ChevronLeft className="w-4 h-4 mr-1" />
+                  Previous
+                </Button>
+                <div className="flex items-center gap-1">
+                  {Array.from({ length: Math.min(5, pagination.totalPages) }, (_, i) => {
+                    let pageNum = i + 1
+                    if (pagination.totalPages > 5) {
+                      if (pagination.page <= 3) {
+                        pageNum = i + 1
+                      } else if (pagination.page >= pagination.totalPages - 2) {
+                        pageNum = pagination.totalPages - 4 + i
+                      } else {
+                        pageNum = pagination.page - 2 + i
+                      }
+                    }
+                    return (
+                      <Button
+                        key={pageNum}
+                        variant={pagination.page === pageNum ? "default" : "outline"}
+                        size="sm"
+                        onClick={() => fetchQuotations(pageNum)}
+                        className="w-8 h-8 p-0"
+                      >
+                        {pageNum}
+                      </Button>
+                    )
+                  })}
+                </div>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => fetchQuotations(pagination.page + 1)}
+                  disabled={pagination.page >= pagination.totalPages}
+                >
+                  Next
+                  <ChevronRight className="w-4 h-4 ml-1" />
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>

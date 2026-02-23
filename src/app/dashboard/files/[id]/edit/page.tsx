@@ -79,16 +79,6 @@ const fileEditSchema = z.object({
   title: z.string().optional(),
   titleType: z.enum(["FREEHOLD", "LEASEHOLD", "STRATA", ""]).optional(),
 
-  // Financial Details
-  totalQuotation: z.string().optional(),
-  legalFees: z.string().optional(),
-  disbursement: z.string().optional(),
-  sst: z.string().optional(),
-  stampDuty: z.string().optional(),
-  balanceUnpaid: z.string().optional(),
-  paidToDate: z.string().optional(),
-  statusPayment: z.string().optional(),
-
   // SPA-specific fields
   actingFor: z.enum(["PURCHASER", "VENDOR", "P&V", ""]).optional(),
   bank: z.string().optional(),
@@ -365,16 +355,6 @@ export default function FileEditPage() {
           title: file.property?.title || "",
           titleType: file.property?.titleType?.trim() || "",
 
-          // Financial Details
-          totalQuotation: file.financial?.totalQuotation?.toString() || "",
-          legalFees: file.financial?.legalFees?.toString() || "",
-          disbursement: file.financial?.disbursement?.toString() || "",
-          sst: file.financial?.sst?.toString() || "",
-          stampDuty: file.financial?.stampDuty?.toString() || "",
-          balanceUnpaid: file.financial?.balanceUnpaid?.toString() || "",
-          paidToDate: file.financial?.paidToDate?.toString() || "",
-          statusPayment: file.financial?.statusPayment?.trim() || "",
-
           // SPA-specific fields
           actingFor: file.actingFor?.trim() || "",
           bank: file.bank || "",
@@ -467,18 +447,8 @@ export default function FileEditPage() {
           titleType: data.titleType,
         },
 
-        // Financial fields
-        financial: {
-          totalQuotation: data.totalQuotation ? parseFloat(data.totalQuotation) : null,
-          legalFees: data.legalFees ? parseFloat(data.legalFees) : null,
-          disbursement: data.disbursement ? parseFloat(data.disbursement) : null,
-          sst: data.sst ? parseFloat(data.sst) : null,
-          stampDuty: data.stampDuty ? parseFloat(data.stampDuty) : null,
-          balanceUnpaid: data.balanceUnpaid ? parseFloat(data.balanceUnpaid) : null,
-          paidToDate: data.paidToDate ? parseFloat(data.paidToDate) : null,
-          statusPayment: data.statusPayment,
-          remarks: data.remarks,
-        },
+        // Remarks only (financial details managed separately)
+        remarks: data.remarks,
       }
 
       console.log('📤 Sending file update request:', updateData)
@@ -732,7 +702,7 @@ export default function FileEditPage() {
                   )}
                 />
 
-                {/* Quotation Number */}
+                {/* Quotation Number - Read Only */}
                 <FormField
                   control={form.control}
                   name="quotationNumber"
@@ -740,7 +710,12 @@ export default function FileEditPage() {
                     <FormItem>
                       <FormLabel>Quotation Number</FormLabel>
                       <FormControl>
-                        <Input placeholder="Enter quotation number" {...field} />
+                        <Input
+                          placeholder="Auto-generated"
+                          {...field}
+                          disabled
+                          className="bg-muted cursor-not-allowed"
+                        />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -1198,331 +1173,6 @@ export default function FileEditPage() {
                       <FormControl>
                         <Input placeholder="Title details" {...field} />
                       </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              </div>
-            </CardContent>
-          </Card>
-
-          {/* Financial Details Card */}
-          <Card>
-            <CardHeader>
-              <CardTitle>Financial Details</CardTitle>
-              <CardDescription>Fees, payments, and financial information</CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                {/* Total Quotation */}
-                <FormField
-                  control={form.control}
-                  name="totalQuotation"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Total Quotation (RM)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="0.00"
-                          value={field.value || ""}
-                          onChange={(e) => {
-                            const value = e.target.value
-                            // Check if value has more than 2 decimal places
-                            const parts = value.split('.')
-                            if (parts.length === 2 && parts[1].length > 2) {
-                              return // Prevent input if more than 2 decimal places
-                            }
-                            field.onChange(e.target.value)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                              e.preventDefault()
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const value = parseFloat(e.target.value)
-                            if (!isNaN(value)) {
-                              field.onChange(value.toFixed(2))
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Legal Fees */}
-                <FormField
-                  control={form.control}
-                  name="legalFees"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Legal Fees (RM)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="0.00"
-                          value={field.value || ""}
-                          onChange={(e) => {
-                            const value = e.target.value
-                            // Check if value has more than 2 decimal places
-                            const parts = value.split('.')
-                            if (parts.length === 2 && parts[1].length > 2) {
-                              return // Prevent input if more than 2 decimal places
-                            }
-                            field.onChange(e.target.value)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                              e.preventDefault()
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const value = parseFloat(e.target.value)
-                            if (!isNaN(value)) {
-                              field.onChange(value.toFixed(2))
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Disbursement */}
-                <FormField
-                  control={form.control}
-                  name="disbursement"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Disbursement (RM)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="0.00"
-                          value={field.value || ""}
-                          onChange={(e) => {
-                            const value = e.target.value
-                            // Check if value has more than 2 decimal places
-                            const parts = value.split('.')
-                            if (parts.length === 2 && parts[1].length > 2) {
-                              return // Prevent input if more than 2 decimal places
-                            }
-                            field.onChange(e.target.value)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                              e.preventDefault()
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const value = parseFloat(e.target.value)
-                            if (!isNaN(value)) {
-                              field.onChange(value.toFixed(2))
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* SST */}
-                <FormField
-                  control={form.control}
-                  name="sst"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>SST (RM)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="0.00"
-                          value={field.value || ""}
-                          onChange={(e) => {
-                            const value = e.target.value
-                            // Check if value has more than 2 decimal places
-                            const parts = value.split('.')
-                            if (parts.length === 2 && parts[1].length > 2) {
-                              return // Prevent input if more than 2 decimal places
-                            }
-                            field.onChange(e.target.value)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                              e.preventDefault()
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const value = parseFloat(e.target.value)
-                            if (!isNaN(value)) {
-                              field.onChange(value.toFixed(2))
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Stamp Duty */}
-                <FormField
-                  control={form.control}
-                  name="stampDuty"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Stamp Duty (RM)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="0.00"
-                          value={field.value || ""}
-                          onChange={(e) => {
-                            const value = e.target.value
-                            // Check if value has more than 2 decimal places
-                            const parts = value.split('.')
-                            if (parts.length === 2 && parts[1].length > 2) {
-                              return // Prevent input if more than 2 decimal places
-                            }
-                            field.onChange(e.target.value)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                              e.preventDefault()
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const value = parseFloat(e.target.value)
-                            if (!isNaN(value)) {
-                              field.onChange(value.toFixed(2))
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Balance Unpaid */}
-                <FormField
-                  control={form.control}
-                  name="balanceUnpaid"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Balance Unpaid (RM)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="0.00"
-                          value={field.value || ""}
-                          onChange={(e) => {
-                            const value = e.target.value
-                            // Check if value has more than 2 decimal places
-                            const parts = value.split('.')
-                            if (parts.length === 2 && parts[1].length > 2) {
-                              return // Prevent input if more than 2 decimal places
-                            }
-                            field.onChange(e.target.value)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                              e.preventDefault()
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const value = parseFloat(e.target.value)
-                            if (!isNaN(value)) {
-                              field.onChange(value.toFixed(2))
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Paid to Date */}
-                <FormField
-                  control={form.control}
-                  name="paidToDate"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Paid to Date (RM)</FormLabel>
-                      <FormControl>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          min="0"
-                          placeholder="0.00"
-                          value={field.value || ""}
-                          onChange={(e) => {
-                            const value = e.target.value
-                            // Check if value has more than 2 decimal places
-                            const parts = value.split('.')
-                            if (parts.length === 2 && parts[1].length > 2) {
-                              return // Prevent input if more than 2 decimal places
-                            }
-                            field.onChange(e.target.value)
-                          }}
-                          onKeyDown={(e) => {
-                            if (e.key === '-' || e.key === 'e' || e.key === 'E') {
-                              e.preventDefault()
-                            }
-                          }}
-                          onBlur={(e) => {
-                            const value = parseFloat(e.target.value)
-                            if (!isNaN(value)) {
-                              field.onChange(value.toFixed(2))
-                            }
-                          }}
-                        />
-                      </FormControl>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-
-                {/* Status Payment */}
-                <FormField
-                  control={form.control}
-                  name="statusPayment"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>Payment Status</FormLabel>
-                      <Select onValueChange={field.onChange} value={field.value || ""}>
-                        <FormControl>
-                          <SelectTrigger className="cursor-pointer">
-                            <SelectValue placeholder="Select status">
-                              {field.value || "Select status"}
-                            </SelectValue>
-                          </SelectTrigger>
-                        </FormControl>
-                        <SelectContent>
-                          <SelectItem value="Paid">Paid</SelectItem>
-                          <SelectItem value="Partial">Partial</SelectItem>
-                          <SelectItem value="Unpaid">Unpaid</SelectItem>
-                          <SelectItem value="Overdue">Overdue</SelectItem>
-                        </SelectContent>
-                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}

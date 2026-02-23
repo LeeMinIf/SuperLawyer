@@ -168,11 +168,93 @@ export async function GET(
 
     const allStagesRows = await query(allStagesSQL, [category, companyId])
 
-    // Add file stages and all stages to file object
+    // Check if quotations table exists
+    let useQuotationsTable = false
+    try {
+      await query('SELECT 1 FROM quotations LIMIT 1')
+      useQuotationsTable = true
+    } catch {
+      useQuotationsTable = false
+    }
+
+    let quotationsData: any[] = []
+    let quotationItemsRows: any[] = []
+
+    if (useQuotationsTable) {
+      // NEW FLOW: Fetch quotations from quotations table
+      const quotationsSQL = `
+        SELECT
+          q.id,
+          q.quotationNumber,
+          q.purpose,
+          q.legalFees,
+          q.disbursement,
+          q.reimbursement,
+          q.sst,
+          q.totalQuotation,
+          q.status,
+          q.validUntil,
+          q.remarks,
+          q.createdAt
+        FROM quotations q
+        WHERE q.fileId = ? AND q.deletedAt IS NULL
+        ORDER BY q.createdAt DESC
+      `
+      quotationsData = await query(quotationsSQL, [fileId])
+
+      // Fetch quotation items with quotationId
+      const quotationItemsSQL = `
+        SELECT
+          qi.id,
+          qi.quotationId,
+          qi.itemCode,
+          qi.name,
+          qi.description,
+          qi.billItemType,
+          qi.quantity,
+          qi.unitPrice,
+          qi.amount,
+          qi.taxRate,
+          qi.taxAmount,
+          qi.totalAmount,
+          qi.measurement,
+          qi.sortOrder
+        FROM quotation_items qi
+        WHERE qi.fileId = ?
+        ORDER BY qi.quotationId, qi.billItemType, qi.sortOrder ASC
+      `
+      quotationItemsRows = await query(quotationItemsSQL, [fileId])
+    } else {
+      // LEGACY FLOW: Fetch quotation items without quotationId
+      const quotationItemsSQL = `
+        SELECT
+          qi.id,
+          qi.itemCode,
+          qi.name,
+          qi.description,
+          qi.billItemType,
+          qi.quantity,
+          qi.unitPrice,
+          qi.amount,
+          qi.taxRate,
+          qi.taxAmount,
+          qi.totalAmount,
+          qi.measurement,
+          qi.sortOrder
+        FROM quotation_items qi
+        WHERE qi.fileId = ?
+        ORDER BY qi.billItemType, qi.sortOrder ASC
+      `
+      quotationItemsRows = await query(quotationItemsSQL, [fileId])
+    }
+
+    // Add file stages, all stages, quotations, and quotation items to file object
     const fileWithStages = {
       ...file,
       fileStages,
-      allStages: allStagesRows
+      allStages: allStagesRows,
+      quotations: quotationsData,
+      quotationItems: quotationItemsRows
     }
 
     // Note: No activity logging for viewing files (Front Desk policy)

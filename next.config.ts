@@ -26,6 +26,15 @@ const nextConfig: NextConfig = {
         fs: false,
       };
     }
+    // Exclude pdfmake from webpack bundling on server side
+    // This allows pdfmake to use native Node.js modules properly
+    if (isServer) {
+      config.externals = config.externals || [];
+      config.externals.push({
+        'pdfmake': 'commonjs pdfmake',
+        'pdfmake/src/printer': 'commonjs pdfmake/src/printer',
+      });
+    }
     return config;
   },
 };

@@ -447,6 +447,37 @@ Step 3: Accounts Processes ◄─────────────┘
 
 ---
 
+### Phase 6️⃣: Quotation (PIC Convey & PIC Litigation)
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│                      QUOTATION WORKFLOW                         │
+├─────────────────────────────────────────────────────────────────┤
+│                                                                 │
+│  WHO CAN ACCESS:                                                │
+│  ├── PIC Conveyancing ✅                                       │
+│  ├── PIC Litigation ✅                                         │
+│  └── Accounts Department ✅                                    │
+│                                                                 │
+│  FEATURES:                                                      │
+│  ├── Select Bill Items from Bill Listing                       │
+│  ├── Add custom bill items                                     │
+│  ├── Generate quotation for client                            │
+│  └── Link quotation to file                                   │
+│                                                                 │
+└─────────────────────────────────────────────────────────────────┘
+```
+
+**Quotation Flow:**
+```
+PIC selects file → Choose bill items → Set quantities/prices → Generate Quotation
+                                                                      │
+                                                                      ▼
+                                                              Send to client
+```
+
+---
+
 ### 🎯 Complete Flow Diagram
 
 ```
@@ -493,17 +524,19 @@ Step 3: Accounts Processes ◄─────────────┘
 
 ### Access Matrix by Role
 
-| Feature | Front Desk | PIC | Manager | Accounts | Admin |
-|:--------|:----------:|:---:|:-------:|:--------:|:-----:|
-| Create Files | ✅ | ❌ | ❌ | ❌ | ✅ |
-| View Files | ✅ | 📁 Assigned | 📁 Dept | ✅ All | ✅ All |
-| Work on Stages | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Submit Stages | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Approve Stages | ❌ | ❌ | ✅ | ❌ | ✅ |
-| Create Payment Req | ❌ | ✅ | ❌ | ❌ | ❌ |
-| Approve Payment Req | ❌ | ❌ | ✅ | ❌ | ✅ |
-| Process Payments | ❌ | ❌ | ❌ | ✅ | ✅ |
-| Assign PIC | ❌ | ❌ | ✅ | ❌ | ✅ |
+| Feature | Front Desk | PIC Convey | PIC Litigation | Manager | Accounts | Admin |
+|:--------|:----------:|:----------:|:--------------:|:-------:|:--------:|:-----:|
+| Create Files | ✅ | ❌ | ❌ | ❌ | ❌ | ✅ |
+| View Files | ✅ | 📁 Assigned | 📁 Assigned | 📁 Dept | ✅ All | ✅ All |
+| View Property | ✅ | ✅ | ❌ | ❌ | ❌ | ✅ |
+| Work on Stages | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Submit Stages | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Approve Stages | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
+| **Quotation** | ❌ | ✅ | ✅ | ❌ | ✅ | ✅ |
+| Create Payment Req | ❌ | ✅ | ✅ | ❌ | ❌ | ❌ |
+| Approve Payment Req | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
+| Process Payments | ❌ | ❌ | ❌ | ❌ | ✅ | ✅ |
+| Assign PIC | ❌ | ❌ | ❌ | ✅ | ❌ | ✅ |
 
 ### Department Isolation
 
@@ -597,6 +630,18 @@ Step 3: Accounts Processes ◄─────────────┘
 | Conveyancing | ✅ | ❌ | ✅ | ❌ |
 | Litigation | ✅ | ❌ | ✅ | ❌ |
 | HR | ✅ | ❌ | ❌ | ✅ |
+
+### Quotation Access Rules
+
+| Role | Department | Access Level |
+|:-----|:-----------|:-------------|
+| Admin | Any | All quotations in company |
+| Manager | Any | All quotations in company |
+| PIC | Conveyancing | Only their assigned files' quotations |
+| PIC | Litigation | Only their assigned files' quotations |
+| User | Accounts | All quotations in company |
+
+> **Note**: PICs in Conveyancing and Litigation departments can only view quotations for files where they are assigned as the Person-In-Charge (picId). This ensures data isolation and file ownership control.
 
 ---
 
@@ -803,7 +848,7 @@ npm run lint     # Run ESLint
 ---
 
 <p align="center">
-  <strong>Built with ❤️ by Rubix Solutions</strong>
+  <strong>Built with ❤️ by Rubix Technology (M) sdn. bhd.</strong>
 </p>
 
 <p align="center">
